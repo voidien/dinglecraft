@@ -120,6 +120,10 @@ group (`node scripts/gate.mjs --once --group <g>`, which builds with `--strict` 
 (`node tools/scan_secrets.mjs`). The Release 1.0 scans above run in the `repo` job, and `u_scale.js` and `u_title.js` in the
 `core` job. CI does not run the history scan: contributors' commits keep their own identities and zones.
 
+A change of docs only (Markdown anywhere, everything under `docs/`) runs the `repo` group and the scan, which are what
+read docs, and skips the other groups and the brain: a first job asks `tools/ci_changes.mjs`, and any doubt (a new
+branch, a force push, a git error) runs everything. `tests/repo/r_ci_changes.js` keeps the rule and the wiring.
+
 ### Optional steps
 
 The gate runs these only when their inputs exist: the brain self-test (when `brain/node_modules` is installed), the
