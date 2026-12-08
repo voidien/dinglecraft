@@ -16,6 +16,10 @@ tokens.json
 *.jsonl
 # the owner's private terms for the privacy scans (local only; tools/lib/private_terms.cjs)
 *.local.txt
+# machine notes (ports, the Chrome path, the private mirror's address, worktree folders; CLAUDE.md rule 7) and
+# per-machine agent settings: local only
+*.local.md
+.claude/settings.local.json
 # build outputs (reproducible from the sources)
 /build/
 /dist/
