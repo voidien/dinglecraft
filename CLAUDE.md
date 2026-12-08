@@ -112,7 +112,8 @@ under the rules, not a replacement for them.
    seen to fail** while the feature is broken: break it on purpose, run the test, put it back.
 5. **Iterate** with `npm run test:quick` (about 30 s) and the one suite you are changing. Repeat a changed smoke 3
    times. Flakes are real and almost always rig bugs (`docs/TESTING.md`, the field manual). The full run is CI's job,
-   not this machine's. A red test stops the line.
+   not this machine's. A red test stops the line. Before a push, `tools/verify.sh` (the quick tier, the scan and the
+   branch's progress notes, about 40 s; `--plan` shows what it would run, `--groups` adds the gate groups touched).
 6. **HTML.** UI markup and CSS in `html/`. A new key or mouse action adds a row in the Controls screen
    (`html/dom/help.html`, controls only, no feature blurbs).
 7. **Look at it**, muted, in a real browser, in OG and Hyperreal, if it is visual (section 7).

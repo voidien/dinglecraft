@@ -10,6 +10,7 @@ tools/
   scan_history.mjs                                         the same rules over the whole git history (npm run scan:history)
   hooks/   pre-commit  pre-push                            git hooks (npm run hooks): UTC commit dates + the scans
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
+  verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
   grep-safe.sh                                             a recursive grep that skips build output and generated files
   progress_fold.mjs                                        folds the PR notes in docs/progress/ into PROGRESS.md
   lib/private_terms.cjs                                    loads the owner's private terms (local, untracked) for the scans
