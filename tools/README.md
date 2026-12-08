@@ -10,6 +10,7 @@ tools/
   scan_history.mjs                                         the same rules over the whole git history (npm run scan:history)
   hooks/   pre-commit  pre-push                            git hooks (npm run hooks): UTC commit dates + the scans
   grep-safe.sh                                             a recursive grep that skips build output and generated files
+  progress_fold.mjs                                        folds the PR notes in docs/progress/ into PROGRESS.md
   lib/private_terms.cjs                                    loads the owner's private terms (local, untracked) for the scans
   assets/  unpack.mjs  repack.mjs                          packed art <-> the packers' generated scripts (npm run repack)
   art/     dcpaths.py  fal.mjs  fal_selftest.mjs           shared paths, the fal client (PAID), its free self-test
