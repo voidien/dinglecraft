@@ -3,10 +3,13 @@
 # against a fake upstream with a sentinel key, and the scan only reads the checkout.
 # A change of docs only (Markdown anywhere, everything under docs/: tools/ci_changes.mjs) runs the repo group and the scan,
 # which are what read docs; anything else, or any doubt, runs everything.
+# It runs once per change: on a pull request, and on main after the merge. A push to a branch runs nothing on its own (the
+# PR covers it), so each PR's checks run once, not twice.
 name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
