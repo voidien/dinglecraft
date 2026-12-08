@@ -9,6 +9,7 @@ tools/
   scan_secrets.mjs  scan_baseline.json  scan_selftest.mjs   the secrets + privacy scan (npm run scan) and its allow-list
   scan_history.mjs                                         the same rules over the whole git history (npm run scan:history)
   hooks/   pre-commit  pre-push                            git hooks (npm run hooks): UTC commit dates + the scans
+  claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
   grep-safe.sh                                             a recursive grep that skips build output and generated files
   progress_fold.mjs                                        folds the PR notes in docs/progress/ into PROGRESS.md
   lib/private_terms.cjs                                    loads the owner's private terms (local, untracked) for the scans
@@ -65,6 +66,17 @@ noreply addresses).
 `npm run hooks` sets `core.hooksPath` to `tools/hooks/` (once per clone). `pre-commit` refuses a commit whose author or
 committer date is not in UTC or whose email is not the placeholder or a GitHub noreply address (commit with
 `TZ=UTC0 git commit ...`), then runs `npm run scan`. `pre-push` runs `npm run scan:history --range <remote>..<local>`.
+
+## The Claude Code guard (`tools/claude/guard.mjs`)
+
+`.claude/settings.json` runs `guard.mjs` before every Bash, Read, Edit, MultiEdit, Write and NotebookEdit call an agent
+makes in this repo. It refuses the plain breaks of `CLAUDE.md`'s hard rules and says which rule and what to do instead:
+touching a `.env` file or a key, running `fal.mjs` or an art driver or the brain in real mode, editing the frozen quartet
+or a shipped html, printing the big generated files without cutting their lines, pushing to `main`, force-pushing,
+pushing upstream, opening a PR without `--repo` naming the fork, and a git command that writes a commit (commit, rebase,
+cherry-pick, revert, am, merge or pull) without `TZ=UTC0`. Shell commands are matched by pattern (a heredoc's
+body is text, not commands), so it is a net under the rules, not a replacement for them. `tests/repo/r_guard.js` holds
+the cases it must refuse and the everyday ones it must let through; add a case with every change.
 
 ## `tools/grep-safe.sh`
 

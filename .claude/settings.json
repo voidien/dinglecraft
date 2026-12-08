@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build)",
+      "Bash(npm run build *)",
+      "Bash(npm run test:quick)",
+      "Bash(npm run test:brain)",
+      "Bash(npm run scan)",
+      "Bash(npm run changelog *)",
+      "Bash(node scripts/build.mjs *)",
+      "Bash(node scripts/gate.mjs *)",
+      "Bash(node tests/*)",
+      "Bash(tools/grep-safe.sh *)",
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git show *)",
+      "Bash(git fetch *)",
+      "Bash(git branch *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./brain/data/**)",
+      "Bash(node tools/art/fal.mjs *)",
+      "Bash(npm run brain)",
+      "Bash(npm run brain:launch)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push origin main)",
+      "Bash(git push upstream *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/claude/guard.mjs\"" }
+        ]
+      }
+    ]
+  }
+}
