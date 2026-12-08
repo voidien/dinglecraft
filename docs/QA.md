@@ -77,6 +77,28 @@ missed on both): it now passes 10 of 10. `texpacks/tC_browser.js` knows the alie
 The purgatory photo rigs (`boss_rig.js`, `cast_pg.js`, `photo_pg.js`) write their sheets under `$DC_OUT_DIR/qa/sheets`
 when it is set (else `out/qa/sheets`), so lanes working at once do not overwrite each other's sheets.
 
+## The CPU bench
+
+`npm run bench -- --launch` (`tools/bench/bench.mjs`) measures where the game spends CPU time, muted, on this machine. It
+is one heavy job: it takes the same lock as `tools/verify.sh`, and it never runs in CI. Each scenario in
+`tools/bench/scenarios.mjs` (idle, flying into new terrain, a mob crowd, midnight torches, Hyperreal at each tier,
+Purgatory) gets a fresh page, a seeded world and a fixed 40 ms clock, waits for render distance to be built, warms up,
+then runs two passes: one timing the frame loop's systems (each direct callee of `frame()`, wrapped from outside, so no
+game code changes) and the chunk work per call, and one under Chrome's CPU profiler, rolled up by source file through the
+build's line map. `--only a,b` picks scenarios; `--frames N` sets the pass length (300).
+
+- **Software WebGL.** Agents render with SwiftShader, so only CPU time means anything. Frames are paced with
+  `gl.finish()` between them, outside the timing. A frame over 250 ms spent mostly inside rendering is a
+  software-renderer stall (it builds a GPU pipeline the first time a new render state is drawn, which takes seconds) and
+  is listed and left out; a slow frame in game code stays in. In the profile, native WebGL calls are their own area, and
+  the game's own share is given as a share of JavaScript.
+- **Baselines.** The counts of the settled scenarios (draw calls, triangles, chunks, geometries, textures) are the same on
+  any machine within a little noise, so they are committed in `tools/bench/baseline.json` (`--bless-counts` rewrites
+  it) and flagged past 2%. Timings belong to one machine: `--save-baseline` writes `out/bench/baseline.local.json`, and
+  the frame median is flagged past 15%.
+- **Output.** `out/bench/<time>/result.json` and `summary.md`; `node tools/bench/report.mjs <result.json>` redoes the
+  summary. `tests/repo/r_bench.js` checks the arithmetic and the scenario list without a browser.
+
 ## Rules of thumb
 
 - **Put `tp:'og'` back** when you finish. `vx_vox_settings` is shared by every page on the same origin, so a saved
