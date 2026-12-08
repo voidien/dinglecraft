@@ -83,6 +83,14 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   // ---- 1. every file a commit would hold -------------------------------------------------------------------------------
   const files = R.list();
+  /* the list follows every git ignore rule, a nested .gitignore included (a tool's own ignored folder, such as a session
+     handoff note, is not repo content): no file git ignores is listed, and every listed file is one git would commit */
+  { let gitAll = null, gitIgn = null;
+    try { const g = (...a) => execFileSync('git', ['-C', P.REPO, 'ls-files', '-z', ...a], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean);
+      gitAll = new Set(g('--cached', '--others', '--exclude-standard')); gitIgn = g('--others', '--ignored', '--exclude-standard'); } catch (e) { gitAll = null; }
+    if (!gitAll) skip('the file list follows git ignore rules', 'no git repository');
+    else { const inList = new Set(files), ign = gitIgn.filter((f) => inList.has(f)), extra = files.filter((f) => !gitAll.has(f));
+      ok('the file list follows git ignore rules (' + ign.length + ' ignored listed, ' + extra.length + ' listed that git would not commit)', ign.length === 0 && extra.length === 0); } }
   const found = {};           /* group -> ['path:line rule'] */
   const put = (g, s) => (found[g] = found[g] || []).push(s);
   const groupOf = (rel) => rel.split('/')[0].includes('.') || !rel.includes('/') ? 'top-level files' : rel.split('/')[0] + '/';
