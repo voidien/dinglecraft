@@ -21,6 +21,7 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 | Decisions page | **A new Running Decisions page for DINGLECRAFT** | Separate from Void Reclaimer's. Its link goes in `HANDOFF.md` |
 | More than 3 open questions | **A decisions page** (checkbox options, recommended first, a notes box). 3 or fewer through AskUserQuestion | As in Void Reclaimer |
 | Rules layout | **Rewrite `CLAUDE.md` as one merged set**, under 27,000 characters, with detail moved to `docs/` | Dan's privacy rules are kept word for word. Rules his tooling enforces are respected. His other conventions merge with ours as the audit's rules table recommends, adjusted by these answers |
+| Release label | **`Void Fork 0.1`** for 6.10 (owner, 2026-12-08) | Later fork releases count up: 0.2, 0.3 |
 | Commits | **Dan's prefixes** (`feat:`, `fix:`, `test:`, `build:`, `tools:`, `docs:`, `release:`), with a scope when useful | Plus `TZ=UTC0` and the noreply identity, as the hooks require |
 | Patch-note voice | **Keep Dan's playful voice** in `PATCH_LOG` | Commits, docs and code stay plain |
 | Conflict fixes | **Yes, early in Phase 3** | A tick list appended once to the `frame()` line, an export list spread once into `__vox`, and patch-note fragments folded into `PATCH_LOG` by the orchestrator at a release. No change to OG behaviour |
@@ -36,8 +37,6 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 
 ## Still open (small, for the next batch of questions)
 
-- The fork's `RELEASE_LABEL`: `npm run bump` requires one, and it is a public name on the title screen. It is a new name,
-  so it is the owner's.
 - Which machines run sessions (Phase 4).
 
 ## How this changes Phase 3
