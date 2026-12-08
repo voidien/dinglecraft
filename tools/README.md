@@ -8,7 +8,7 @@ variables (`.env.example` lists every name). Nothing here holds a key, and the p
 tools/
   scan_secrets.mjs  scan_baseline.json  scan_selftest.mjs   the secrets + privacy scan (npm run scan) and its allow-list
   scan_history.mjs                                         the same rules over the whole git history (npm run scan:history)
-  hooks/   pre-commit  pre-push                            git hooks (npm run hooks): UTC commit dates + the scans
+  hooks/   pre-commit  commit-msg  pre-push                git hooks (npm run hooks): UTC dates, no model names, the scans
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
   grep-safe.sh                                             a recursive grep that skips build output and generated files
@@ -66,7 +66,9 @@ noreply addresses).
 
 `npm run hooks` sets `core.hooksPath` to `tools/hooks/` (once per clone). `pre-commit` refuses a commit whose author or
 committer date is not in UTC or whose email is not the placeholder or a GitHub noreply address (commit with
-`TZ=UTC0 git commit ...`), then runs `npm run scan`. `pre-push` runs `npm run scan:history --range <remote>..<local>`.
+`TZ=UTC0 git commit ...`), then runs `npm run scan`. `commit-msg` refuses a message that names a model: a
+`Co-Authored-By` line for Claude or Anthropic, or Claude followed by a model family (CLAUDE.md section 1); a
+`Claude-Session` line is fine. `pre-push` runs `npm run scan:history --range <remote>..<local>`.
 
 ## The Claude Code guard (`tools/claude/guard.mjs`)
 

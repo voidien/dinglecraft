@@ -1,0 +1,14 @@
+#!/bin/sh
+# DINGLECRAFT commit-msg hook (install once: npm run hooks). Refuses a commit message that names a model: no model names in
+# commits, PRs or code (CLAUDE.md section 1). That covers a Co-Authored-By line for Claude or Anthropic (an agent harness
+# suggests one, and a session once followed it) and "Claude" followed by a model family's name. Claude-Session lines are fine.
+# Usage by git: commit-msg <message file>. Lines git strips (comments) are not checked.
+msg=${1:?commit-msg: no message file}
+named=$(grep -v '^#' "$msg" | grep -inE '^co-authored-by:.*(claude|anthropic)|claude[ -]+(opus|sonnet|haiku|fable)\b' | cut -c1-160)
+if [ -n "$named" ]; then
+  echo "commit-msg: these lines name a model (CLAUDE.md section 1: no model names in commits, PRs or code):" >&2
+  printf '%s\n' "$named" | head -5 | sed 's/^/            line /' >&2
+  echo "            take them out; a Claude-Session line is fine. Nothing was committed." >&2
+  exit 1
+fi
+exit 0
