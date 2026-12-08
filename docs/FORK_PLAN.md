@@ -14,6 +14,7 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 | Forgejo | **A private Forgejo mirror**, the owner's call. The audit flagged it as a grey area under `LICENSE` §2.1 (§9: a breach ends the licence) | The mirror's address goes only in the local machine file, never in a tracked file. GitHub stays the canonical home, where PRs, issues and CI live |
 | Block ids | **Widen chunks to 16-bit now**, as an early game PR | About 20 `Uint8Array` sites, the mesher, the atlas and the texture-pack arrays; old saves still load (edits are JSON numbers); og_trace re-blessed with a reason. It gets the reviewer agent, and a save round-trip suite with worlds from 6.9 |
 | Merge gate and CI | **GitHub Actions on every PR; a PR merges on green CI.** Agents run in local sessions | The owner enables Actions on the fork (GitHub keeps them off on a fork by default). Dan's `ci.yml` (one job per gate group, the brain self-test and the scan) is the gate. Locally, `test:quick` while iterating and a fast pre-push check; the heavy suites run on Actions, not on the owner's machines |
+| Merging | **Automatic once CI is green** (owner, 2026-12-08), replacing "ask before merging until `tools/land.sh` exists" | Every PR merges with a merge commit as soon as every check passes, and its branch is deleted; a red check is fixed in the same PR. `tools/land.sh` will do the same steps |
 | Agents on Actions | **No.** Claude runs only in local sessions | No API key or token as a repo secret |
 | Machines | Not settled: the owner pointed the heavy work at Actions instead | Phase 4 asks again which machines run sessions |
 | Coordination | **GitHub issues, labels and PR comments** on the fork | The backlog is issues; labels mark claimed, blocked and needs-owner; handoffs are PR comments. Nothing important lives only in one session. The fork is public, so no machine details go there |
@@ -30,8 +31,6 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 
 ## Waiting on the owner
 
-- `gh auth login`: the GitHub CLI token on this machine is invalid, so no PR can be opened yet.
-- Enable GitHub Actions on the fork.
 - Fill `tools/private_terms.local.txt`: every machine name, the tailnet name, private folder names.
 - Set up the Forgejo push mirror on the owner's side.
 
