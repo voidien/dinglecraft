@@ -15,7 +15,9 @@ list).
 
 ## 0. Hard rules (never break these)
 
-These are Dan's, kept as he wrote them (rule 4 adapted to the fork's version scheme, section 1).
+These are Dan's, kept as he wrote them (rule 4 adapted to the fork's version scheme, section 1). A hook
+(`tools/claude/guard.mjs`, wired in `.claude/settings.json`) refuses their plain breaks before a tool runs; it is a net
+under the rules, not a replacement for them.
 
 1. **Testing is always muted.** The owner may be at the machine. In any browser: your own headless Chrome with
    `--mute-audio`, `vx_vox_settings` merged with `{snd:0,mus:0,tp:'og'}` before the page runs (merge, never wipe), and
