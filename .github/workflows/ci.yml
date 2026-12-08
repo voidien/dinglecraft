@@ -1,6 +1,8 @@
 # DINGLECRAFT CI: the node suites, one gate group per job (scripts/gate.mjs over tests/gate.json), the hermetic brain selftest
 # and the secrets/privacy scan. No secrets are used anywhere: the game suites never touch the network, the brain selftest runs
 # against a fake upstream with a sentinel key, and the scan only reads the checkout.
+# A change of docs only (Markdown anywhere, everything under docs/: tools/ci_changes.mjs) runs the repo group and the scan,
+# which are what read docs; anything else, or any doubt, runs everything.
 name: ci
 
 on:
@@ -15,8 +17,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: docs only?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: node tools/ci_changes.mjs "$BASE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
   game:
     name: gate ${{ matrix.group }}
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -34,7 +56,22 @@ jobs:
         if: always()
         run: cat out/gate_run.json || true
 
+  docs:
+    name: gate repo (docs only)
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/gate.mjs --once --group repo
+
   brain:
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

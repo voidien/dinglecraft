@@ -10,6 +10,7 @@
   ],
   "groups": ["repo", "core", "texpacks", "purgatory", "pilot", "creativity", "malgorath", "og_trace"],
   "entries": [
+    { "group": "repo", "name": "r_ci_changes.js", "suite": "tests/repo/r_ci_changes.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_build.js", "suite": "tests/repo/r_build.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_gate.js", "suite": "tests/repo/r_gate.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_hooks.js", "suite": "tests/repo/r_hooks.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
@@ -85,6 +86,7 @@
   ],
   "added": {
     "_doc": "Suites added after the split (no legacy count exists for them). r_gate accepts a gate suite without a legacy count only when it is listed here with the release that added it and why.",
+    "r_ci_changes.js": "Void Fork 0.1 (fork, game v6.10), CI skips the game groups and the brain self-test for a docs-only change (tools/ci_changes.mjs) and runs everything otherwise or on any doubt; the repo group and the scan always run",
     "p8_saves.js": "Release 1.0 (game v6.4), lead: old v6.1-v6.3 saves load after the recast ids (save.dim, MP keys, Headliner Trunks, bot dims, stock symbols), both ways",
     "p8_recast.js": "Release 1.0 (game v6.4), TESTS: the purgatory recast by name (the name contract tables, items, lines), by shape and colour (every OG rig, the real Hyperreal models in a child process) and by animation contract (the v6.3 s fields)",
     "r_ipscan.js": "Release 1.0 (game v6.4), TESTS: the banned-names scan (ROT13 list tests/fixtures/ip_banned.json) over the whole repo, every file name and the shipped build (since v6.8 src/features/part47-50.js and the og_trace goldens are scanned like any other file); no allow-list",
