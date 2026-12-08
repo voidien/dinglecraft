@@ -114,7 +114,8 @@ fires and that none of the Release 1.0 names matches it. Old names that the code
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request with a read-only token and no secrets: one job per gate
+`.github/workflows/ci.yml` runs on every pull request and on every push to `main` (not on a branch push: its PR covers
+it, so the checks run once) with a read-only token and no secrets: one job per gate
 group (`node scripts/gate.mjs --once --group <g>`, which builds with `--strict` first), the brain's self-test
 (`npm ci --prefix brain` then `node brain/selftest.mjs`, against a fake upstream), and the secrets and privacy scan
 (`node tools/scan_secrets.mjs`). The Release 1.0 scans above run in the `repo` job, and `u_scale.js` and `u_title.js` in the
