@@ -57,8 +57,8 @@ These are Dan's, kept as he wrote them (rule 4 adapted to the fork's version sch
   stacked unless a change needs one that has not landed. Never push to `main`. Never let a branch collect unrelated
   work.
 - **CI on GitHub Actions gates every merge** (`.github/workflows/ci.yml`: one job per gate group, the brain self-test
-  and the secrets scan). A PR merges on green CI only. **Until `tools/land.sh` exists, ask the owner before merging
-  anything.** Delete the branch after the merge. A red `main` is the next thing fixed. A flaky test gets a root-cause
+  and the secrets scan). A PR merges on green CI only, and **once every check is green it merges without asking**
+  (owner, 2026-12-08): a merge commit, then the branch is deleted. A red check is fixed in the same PR, never merged. A red `main` is the next thing fixed. A flaky test gets a root-cause
   fix, never a re-run or a skip.
 - **Versions.** `main` sits on one dev version (`6.10`, label `Void Fork 0.1`), which is not in `shipped.json`. Until
   the bump PR lands, `main` is still the shipped 6.9, and any change to the build output fails the frozen check.
