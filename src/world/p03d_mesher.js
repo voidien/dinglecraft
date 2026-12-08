@@ -27,6 +27,30 @@ function buildFaces(){
   });
 }
 const FACES=buildFaces();
+/* meshChunk's fast path: the chunk plus a one-block border of its eight neighbours, copied into one padded array (x, z from -1 to
+   CH, y from -1 to WH), so every neighbour a face or its corner shading looks at is one array read. Same blocks as gb() returns:
+   bedrock below the world, air above it and where no chunk is loaded. Block flags are read from DEFS at each call. */
+const MESH_SY=CH+2,MESH_SX=(WH+2)*(CH+2);
+const MESH_PAD=new Uint8Array((CH+2)*MESH_SX);
+const MESH_OPQ=new Uint8Array(256),MESH_CULL=new Uint8Array(256),MESH_WAT=new Uint8Array(256),MESH_PLAIN=new Uint8Array(256);
+for(const F of FACES){F.pd=F.n[0]*MESH_SX+F.n[1]*MESH_SY+F.n[2];F.pa=F.ao.map(A=>A.map(o=>o[0]*MESH_SX+o[1]*MESH_SY+o[2]));}
+function meshFlags(){
+  for(let i=0;i<256;i++){const d=DEFS[i];
+    MESH_OPQ[i]=d&&d.opq?1:0;MESH_CULL[i]=d&&d.cullSame?1:0;MESH_WAT[i]=d&&d.bucket==='wat'?1:0;
+    MESH_PLAIN[i]=d&&!(d.bed||d.crm||d.pcord||d.rail||d.railup||d.ramp||d.door||d.wt||d.cross)?1:0;}
+}
+function meshPad(ch){
+  const pad=MESH_PAD,nb=[];
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const n=chunks.get(ckey(ch.cx+dx,ch.cz+dz));nb.push(dx===0&&dz===0?ch.bl:(n?n.bl:null));}
+  for(let px=-1;px<=CH;px++)for(let pz=-1;pz<=CH;pz++){
+    const dx=px<0?-1:(px>=CH?1:0),dz=pz<0?-1:(pz>=CH?1:0),src=nb[(dx+1)*3+dz+1],sx=px-dx*CH,sz=pz-dz*CH;
+    const o=(px+1)*MESH_SX+pz+1;
+    pad[o]=B.BEDROCK;
+    if(src)for(let y=0;y<WH;y++)pad[o+(y+1)*MESH_SY]=src[bidx(sx,y,sz)];
+    else for(let y=0;y<WH;y++)pad[o+(y+1)*MESH_SY]=B.AIR;
+    pad[o+(WH+1)*MESH_SY]=B.AIR;
+  }
+}
 function faceVisible(id,nid){
   const d=DEFS[id],nd=DEFS[nid];
   if(id===nid&&d.cullSame)return false;
@@ -78,10 +102,13 @@ function meshChunk(ch){
     if(x>=0&&x<CH&&z>=0&&z<CH)return bl[bidx(x,y,z)];
     return getBlock(x0+x,y,z0+z);
   };
+  meshFlags();meshPad(ch);
+  const pad=MESH_PAD,OPQ=MESH_OPQ;
   for(let lx=0;lx<CH;lx++)for(let lz=0;lz<CH;lz++)for(let y=0;y<WH;y++){
     const id=bl[bidx(lx,y,lz)];
     if(id===B.AIR)continue;
     const d=DEFS[id];
+    if(!MESH_PLAIN[id]){
     if(d.bed){addBed(bufs.cut,lx,y,lz);continue;}
     if(d.crm&&crMesh(bufs,lx,y,lz,d,gb,ch))continue;
     if(d.pcord){piCordMesh(bufs.cut,lx,y,lz,gb,d);continue;}
@@ -91,24 +118,24 @@ function meshChunk(ch){
     if(d.door){addDoor(bufs.cut,lx,y,lz,d);continue;}
     if(d.wt){addWallTorch(bufs.cut,lx,y,lz,d);continue;}
     if(d.cross){addCross(bufs.cut,lx,y,lz,d);continue;}
+    }
+    const pi=(lx+1)*MESH_SX+(y+1)*MESH_SY+lz+1,isOp=d.bucket==='op',cull=MESH_CULL[id],wat=MESH_WAT[id];
     for(let f=0;f<6;f++){
       const F=FACES[f];
-      const nid=gb(lx+F.n[0],y+F.n[1],lz+F.n[2]);
-      if(!faceVisible(id,nid))continue;
+      const nid=pad[pi+F.pd];
+      if((id===nid&&cull)||OPQ[nid]||(wat&&nid===B.WATER))continue;   /* faceVisible(id,nid), from the flags */
       const ti=f===0?d._t.top:(f===1?d._t.bot:d._t.side);
       const br=[0,0,0,0];
       for(let v=0;v<4;v++){
         let ao=3;
-        if(d.bucket==='op'){
-          const A=F.ao[v];
-          const s1=DEFS[gb(lx+A[0][0],y+A[0][1],lz+A[0][2])].opq?1:0;
-          const s2=DEFS[gb(lx+A[1][0],y+A[1][1],lz+A[1][2])].opq?1:0;
-          const cc=DEFS[gb(lx+A[2][0],y+A[2][1],lz+A[2][2])].opq?1:0;
+        if(isOp){
+          const A=F.pa[v];
+          const s1=OPQ[pad[pi+A[0]]],s2=OPQ[pad[pi+A[1]]],cc=OPQ[pad[pi+A[2]]];
           ao=(s1&&s2)?0:3-(s1+s2+cc);
         }
         br[v]=F.sh*(.45+.55*(ao/3));
       }
-      const lower=(id===B.WATER&&f===0&&gb(lx,y+1,lz)!==B.WATER)?.12:0;
+      const lower=(id===B.WATER&&f===0&&pad[pi+MESH_SY]!==B.WATER)?.12:0;
       addQuad(bufs[d.bucket],lx,y,lz,F,tileUV(ti),br,lower);
     }
   }
