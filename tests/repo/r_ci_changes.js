@@ -51,6 +51,7 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
   ok('the game groups skip only on code == false (a missing answer runs them)', /needs: changes/.test(game) && /if: needs\.changes\.outputs\.code != 'false'/.test(game));
   ok('the brain self-test skips only on code == false', /needs: changes/.test(brain) && /if: needs\.changes\.outputs\.code != 'false'/.test(brain));
   ok('a docs-only change still runs the repo group', /if: needs\.changes\.outputs\.code == 'false'/.test(docs) && /scripts\/gate\.mjs --once --group repo/.test(docs));
+  ok('CI runs on pull requests and on pushes to main only (once per change, not twice)', /^on:\n  push:\n    branches: \[main\]\n  pull_request:\n/m.test(ci));
   ok('the secrets scan runs on every change', /tools\/scan_secrets\.mjs/.test(scan) && !/needs:|if:/.test(scan));
 
   console.log(pass + ' passed, ' + fail + ' failed');
