@@ -116,8 +116,10 @@ under the rules, not a replacement for them.
 6. **HTML.** UI markup and CSS in `html/`. A new key or mouse action adds a row in the Controls screen
    (`html/dom/help.html`, controls only, no feature blurbs).
 7. **Look at it**, muted, in a real browser, in OG and Hyperreal, if it is visual (section 7).
-8. **PR.** Push the branch, open the PR, let CI run. Patch-note lines for player-visible changes go in the PR body until
-   the fragment fold exists; the orchestrator writes them into `PATCH_LOG` at a release.
+8. **PR.** Add a progress note, `docs/progress/<slug>.md` (its `README.md` has the shape; check it with
+   `node tools/progress_fold.mjs --check <note>`), push the branch, open the PR, let CI run. Patch-note lines for
+   player-visible changes go in the PR body until the fragment fold exists; the orchestrator writes them into
+   `PATCH_LOG` at a release, and folds the progress notes.
 
 ## 3. Editing discipline
 
