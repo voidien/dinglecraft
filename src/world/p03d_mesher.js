@@ -172,6 +172,11 @@ function applyMesh(ch,bufs){
   if(TP.hr)tpEmit('mesh',ch);
 }
 let RD=8;
+/* A chunk is meshed only once all eight chunks around it hold their blocks, so its faces and corner shading on the chunk edge are
+   final the first time: block data is generated one ring beyond the render distance, and that ring is never meshed until the player
+   comes closer. (Before, a chunk was meshed as soon as it existed and again as each neighbour arrived, about three times each.)
+   createChunk still marks its four neighbours dirty, so a chunk that loses a neighbour to eviction and gets it back is remeshed. */
+const MESH_RING=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 function updateChunks(){
   const t0=performance.now();
   const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);
@@ -185,6 +190,7 @@ function updateChunks(){
     if(performance.now()-t0>8)break;
     let ch=chunks.get(ckey(nd[1],nd[2]));
     if(!ch)ch=createChunk(nd[1],nd[2]);
+    for(const o of MESH_RING)if(!chunks.has(ckey(nd[1]+o[0],nd[2]+o[1])))createChunk(nd[1]+o[0],nd[2]+o[1]);
     if(ch.dirty)applyMesh(ch,meshChunk(ch));
   }
   if(frameCount%180===0){
