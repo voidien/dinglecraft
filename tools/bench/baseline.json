@@ -1,0 +1,48 @@
+{
+ "_doc": "Counts of the stable bench scenarios (tools/bench/report.mjs): the same on any machine. Rewritten by bench.mjs --bless-counts.",
+ "version": "6.9",
+ "scenarios": {
+  "idle": {
+   "drawCalls": 230,
+   "triangles": 262450,
+   "chunks": 289,
+   "geometries": 343,
+   "textures": 17
+  },
+  "night": {
+   "drawCalls": 232,
+   "triangles": 262614,
+   "chunks": 289,
+   "geometries": 343,
+   "textures": 17
+  },
+  "hr_q0": {
+   "drawCalls": 241,
+   "triangles": 263426,
+   "chunks": 289,
+   "geometries": 514,
+   "textures": 135
+  },
+  "hr_q1": {
+   "drawCalls": 321,
+   "triangles": 380040,
+   "chunks": 289,
+   "geometries": 543,
+   "textures": 144
+  },
+  "hr_q2": {
+   "drawCalls": 400,
+   "triangles": 488246,
+   "chunks": 289,
+   "geometries": 585,
+   "textures": 150
+  },
+  "hr_q3": {
+   "drawCalls": 515,
+   "triangles": 707048,
+   "chunks": 289,
+   "geometries": 613,
+   "textures": 151
+  }
+ }
+}
