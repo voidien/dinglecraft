@@ -2,7 +2,7 @@
 // no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
 // the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
 // speed, ship coordinates to world and back, the way out of a cell chosen by a corner's motion, warm starting (a tall tower stands still), sleep (a body at rest stops
-// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs). The game-world runs are tools/spike/ship.mjs (not part of any tier).
+// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs), and the ship-against-ship broadphase. The game-world runs are tools/spike/ship.mjs (not part of any tier).
 // node tests/repo/r_spike.js
 // Last line "N passed, M failed".
 'use strict';
@@ -105,6 +105,22 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     ok('sleep: a sleeping body does not move, even with the floor gone', b.asleep && b.x.x === x.x && b.x.y === x.y && b.x.z === x.z && b.q.w === q.w && b.contacts === 0);
     R.wake(b); for (let f = 0; f < 60; f++) R.step(b, () => false, 1 / 60);
     ok('sleep: wake(b) and it falls (' + b.x.y.toFixed(2) + ')', !b.asleep && b.x.y < x.y - 5); }
+
+  /* ship against ship, the broadphase (broad.mjs): the pairs whose swept boxes overlap, as a brute-force check finds them */
+  { const BP = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'broad.mjs')).href);
+    let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const bs = Array.from({ length: 200 }, () => { const b = R.body(sp, R.v3(rnd() * 300, rnd() * 60, rnd() * 300)); b.v = R.v3((rnd() - 0.5) * 60, (rnd() - 0.5) * 20, (rnd() - 0.5) * 60); b.w = R.v3(rnd() - 0.5, 0, rnd() - 0.5); b.asleep = rnd() < 0.2; return b; });
+    const bp = BP.broad(); let same = true, found = 0;
+    for (let f = 0; f < 60; f++) { for (const b of bs) if (!b.asleep) { b.x.x += b.v.x / 60; b.x.y += b.v.y / 60; b.x.z += b.v.z / 60; }
+      BP.pairs(bs, 1 / 60, bp); const B = bp.box, want = new Set(), got = new Set();
+      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) if (!(bs[i].asleep && bs[j].asleep) && [0, 1, 2].every(a => B[6 * j + a] <= B[6 * i + 3 + a] && B[6 * i + a] <= B[6 * j + 3 + a])) want.add(i + ',' + j);
+      for (let k = 0; k < bp.n; k++) got.add(bp.out[2 * k] + ',' + bp.out[2 * k + 1]);
+      found += got.size; if (want.size !== got.size || [...want].some(x => !got.has(x))) same = false; }
+    ok('broadphase: 200 moving ships, 60 frames, the same pairs as brute force (' + found + ' in all)', same && found > 0);
+    const a = R.body(sp, R.v3(0, 0, 0)), c = R.body(sp, R.v3(sp.radius * 2 + 3, 0, 0)); a.v = R.v3(240, 0, 0);
+    const n0 = BP.pairs([a, c], 0).n, n1 = BP.pairs([a, c], 1 / 60).n;
+    c.x.x = sp.radius; a.asleep = c.asleep = true; const n2 = BP.pairs([a, c], 1 / 60).n; c.asleep = false; const n3 = BP.pairs([a, c], 1 / 60).n;
+    ok('broadphase: a ship at 240 blocks a second meets one 3 blocks beyond its reach within the frame (' + n0 + ' then ' + n1 + '); two asleep never pair, a sleeper and a waker do (' + n2 + ', ' + n3 + ')', n0 === 0 && n1 === 1 && n2 === 0 && n3 === 1); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
