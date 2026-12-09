@@ -28,8 +28,8 @@ The current state only: what is next and what waits on the owner. Rules live in 
   `e_mobfree` leave the cached drop icons (`ICONTEX`, one per item id, kept by design) out of their counts: which item
   first drops depends on loot rolls that shift with the real clock, which made `e_mobfree` flaky (#36).
 - **Upstream performance PRs** (owner, 2026-12-09): a fix merged here is ported clean to `upstream/perf-<slug>` from
-  `upstream/main`, with nothing of the fork in it (CLAUDE.md section 1). The XP orb, mob body, Purgatory visit and
-  chunk mesher fixes are dandingle/dinglecraft#4 to #7. Upstream PRs go without a version bump and say so (owner,
+  `upstream/main`, with nothing of the fork in it (CLAUDE.md section 1). The XP orb, mob body, Purgatory visit,
+  chunk mesher and empty edit map fixes are dandingle/dinglecraft#4 to #8. Upstream PRs go without a version bump and say so (owner,
   2026-12-09): Dan's `CONTRIBUTING.md` asks for one, but his version, title and label are his to choose.
 
 ## Tools added lately
