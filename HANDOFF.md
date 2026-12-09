@@ -71,9 +71,10 @@ Each item is one PR from the latest `main`.
    `new-feature` exist); 16-bit block ids (not now). Built: `tools/fault.mjs` (#81) and the reviewer agent (#82).
    For `new-block`, found so far: `buildAtlas` seeds each core tile's painter from its atlas slot, so a tile added
    among the top-level `tile()` calls shifts every later slot's pixels (og_trace); new tiles register at boot after all
-   others, by name, as `crTiles` does (`src/creativity/c0_contract.js`). Still to learn: a new tile's Hyperreal side
-   and the creative inventory list. For the
-   orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
+   others, by name, as `crTiles` does (`src/creativity/c0_contract.js`). Hyperreal needs nothing: a tile the pack's
+   manifest does not name samples its OG pixels (`tpLutBytes`, `src/texpacks/tA_assets.js`). The creative palette lists
+   every `DEFS` id but air and bedrock without `hide` (`src/ui/p06d_modal_inventory.js`).
+   For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
 5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
 
 Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go.
