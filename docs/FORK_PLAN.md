@@ -11,7 +11,7 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 | Add-ons | **Set aside.** Everything new is built into the game directly. If add-ons come back, they are build-time (`addons/<name>/` folders picked by a build profile) | F14-F18 are not built now. The small conflict fixes are built anyway (below) |
 | Upstream | **Diverge freely** | The core, Dan's `CLAUDE.md` and the og_trace goldens may change when a change is deliberate (a re-bless states its reason). No PRs to Dan's repository, except performance fixes (owner, 2026-12-09: a clean port per fix, from a branch `upstream/perf-<slug>` off `upstream/main`, with nothing of the fork in it). `upstream` stays as a remote for reading his changes; merging them is optional and case by case |
 | Version scheme | **One dev version, `6.10`** | `main` sits on 6.10. Feature PRs never bump. Only the orchestrator bumps, at a fork release. The shipped-bytes check still guards 6.9 and older. The first PR that changes the output moves 6.9 to 6.10 |
-| Forgejo | **A private Forgejo mirror**, the owner's call. The audit flagged it as a grey area under `LICENSE` §2.1 (§9: a breach ends the licence) | The mirror's address goes only in the local machine file, never in a tracked file. GitHub stays the canonical home, where PRs, issues and CI live |
+| Forgejo | **A private Forgejo mirror**, the owner's call. The audit flagged it as a grey area under `LICENSE` §2.1 (§9: a breach ends the licence) | The mirror's address goes only in the local machine file, never in a tracked file. GitHub stays the canonical home, where PRs, issues and CI live. Set up by the owner on 2026-12-09; `tools/land.sh` pushes `main` to the remote `mirror` after each landing (PRs 72 to 76) |
 | Block ids | **Widen chunks to 16-bit now**, as an early game PR | About 20 `Uint8Array` sites, the mesher, the atlas and the texture-pack arrays; old saves still load (edits are JSON numbers); og_trace re-blessed with a reason. It gets the reviewer agent, and a save round-trip suite with worlds from 6.9 |
 | Merge gate and CI | **GitHub Actions on every PR; a PR merges on green CI.** Agents run in local sessions | The owner enables Actions on the fork (GitHub keeps them off on a fork by default). Dan's `ci.yml` (one job per gate group, the brain self-test and the scan) is the gate. Locally, `test:quick` while iterating and a fast pre-push check; the heavy suites run on Actions, not on the owner's machines |
 | Merging | **Automatic once CI is green** (owner, 2026-12-08), replacing "ask before merging until `tools/land.sh` exists" | Every PR merges with a merge commit as soon as every check passes, and its branch is deleted; a red check is fixed in the same PR. `tools/land.sh` will do the same steps |
@@ -33,7 +33,6 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 ## Waiting on the owner
 
 - Fill `tools/private_terms.local.txt`: every machine name, the tailnet name, private folder names.
-- Set up the Forgejo push mirror on the owner's side.
 
 ## Still open (small, for the next batch of questions)
 
