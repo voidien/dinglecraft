@@ -34,7 +34,9 @@ boot.run(async()=>{
   boot.world(V,'soak','1337',step);V.GR.dayCycle=false;V.GR.ghosts=true;V.setTime(0.3);step(160);
   const kinds=KINDS.filter(k=>V.MOBT[k]);
   ok('the six mob kinds exist ('+kinds.join(',')+')',kinds.length===KINDS.length);
-  const ROUNDS=5,WARM=2,rows=[],did={xp:[],killed:[],pg:[],dims:[],save:[]};let base=null;
+  const ROUNDS=5,WARM=2,rows=[],did={xp:[],killed:[],pg:[],dims:[],save:[],stray:[]};let base=null;
+  /* chunkEdits entries with no edits for a chunk not loaded: each chunk made one, and kept it after it was gone */
+  const strayEdits=()=>{let n=0;for(const [k,m] of V.chunkEdits())if(!m.size&&!V.chunks.has(k))n++;return n;};
   for(let r=0;r<ROUNDS;r++){
     TAG=true;
     /* mobs: 30 around Dan, killed */
@@ -47,7 +49,8 @@ boot.run(async()=>{
     {const a=V.mpEnterNow()===true;step(80);const b=V.mpExitNow()===true;V.GR.mobSpawn=false;step(120);did.pg.push(a&&b&&V.getDim()==='over');}
     /* the Nether and the Aether, there and back */
     {const seen=[];V.travelNether();step(60);seen.push(V.getDim());V.travelNether();step(60);seen.push(V.getDim());
-      V.travelAether();step(60);seen.push(V.getDim());V.travelAether();step(60);seen.push(V.getDim());did.dims.push(seen.join(','));}
+      V.travelAether();step(60);seen.push(V.getDim());V.travelAether();step(60);seen.push(V.getDim());did.dims.push(seen.join(','));
+      did.stray.push(strayEdits());}
     /* a save and reload */
     {const s=V.snapshot('soak');const n=JSON.stringify(s).length;V.applySave(JSON.parse(JSON.stringify(s)));V.GR.mobSpawn=false;V.GR.ghosts=true;step(60);
       did.save.push(n>1000&&V.getDim()==='over');}
@@ -63,6 +66,7 @@ boot.run(async()=>{
   ok('every round entered Puppet Purgatory and came back',did.pg.every(Boolean));
   ok('every round went to the Nether and the Aether and back ('+did.dims[0]+')',did.dims.every(s=>s==='nether,over,aether,over'));
   ok('every round saved and reloaded',did.save.every(Boolean));
+  ok('no empty chunkEdits entry outlives its chunk (after each trip: '+did.stray.join(',')+')',did.stray.every(n=>n===0));
   const after=rows.slice(WARM),show=k=>rows.map(x=>x[k]).join(',');
   const flat=k=>after.every(x=>x[k]===after[0][k]);
   ok('no geometry stays behind a round (live after each: '+show('geo')+')'+(flat('geo')?'':'; grew: '+grew(base.geo,sites('geo'))),flat('geo'));
