@@ -1,7 +1,8 @@
 // r_patchnotes: patch-note fragments (docs/patch-notes/<slug>.md) and their fold into the top PATCH_LOG entry
 // (scripts/patch_fold.mjs). Every fragment waiting in docs/patch-notes reads cleanly; the parser refuses what would break
 // a PATCH_LOG string or lose a line; the fold, run on the real p28 source in memory, appends the lines, drops the TODO
-// placeholder and leaves every other entry alone. Writes nothing.
+// placeholder and leaves every other entry alone. npm run release (scripts/release.mjs) refuses while a fragment waits.
+// Writes only throwaway fragments under out/r_patchnotes/ (DC_PATCH_NOTES points the scripts there).
 // node tests/repo/r_patchnotes.js
 // Last line "N passed, M failed".
 'use strict';
@@ -53,6 +54,23 @@ const BS = String.fromCharCode(92);   /* one backslash */
   let threw = '';
   try { PF.foldInto(SRC.replace('{v:GAME_VERSION,label:RELEASE_LABEL,', "{v:'6.10',label:'x',"), ['x']); } catch (e) { threw = e.message; }
   ok('a top entry not on GAME_VERSION is refused (bump first)', /bump/.test(threw));
+
+  // ---- npm run release refuses while fragments wait (DC_PATCH_NOTES and DC_OUT_DIR point at throwaway folders) ----
+  const W = P.outDir('r_patchnotes'), FR = path.join(W, 'frags'), OD = path.join(W, 'out');
+  fs.rmSync(FR, { recursive: true, force: true }); fs.mkdirSync(FR, { recursive: true }); fs.mkdirSync(OD, { recursive: true });
+  fs.writeFileSync(path.join(FR, 'README.md'), '# not a fragment\n');
+  const release = () => { const r = spawnSync(process.execPath, [path.join(P.REPO, 'scripts', 'release.mjs')], { cwd: P.REPO, encoding: 'utf8',
+    env: Object.assign({}, process.env, { DC_PATCH_NOTES: FR, DC_OUT_DIR: OD }) }); return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }; };
+  let rr = release();
+  ok('release with only a README in the fragment folder: no fragment refusal [' + rr.out.trim().split('\n').pop() + ']', !/fragment/.test(rr.out));
+  fs.writeFileSync(path.join(FR, 'b-feature.md'), '- B.\n'); fs.writeFileSync(path.join(FR, 'a-feature.md'), '- A.\n');
+  rr = release();
+  ok('release refuses (exit 1) while fragments wait, names how many and the fold [' + rr.out.trim().split('\n').pop() + ']',
+    rr.code === 1 && /2 patch-note fragment\(s\) wait/.test(rr.out) && /patch_fold\.mjs/.test(rr.out));
+  const ls = spawnSync(process.execPath, ['--input-type=module', '-e', 'const m=await import(' + JSON.stringify(pathToFileURL(path.join(P.REPO, 'scripts', 'patch_fold.mjs')).href) +
+    ');console.log(JSON.stringify(m.fragments().map(f=>f.slice(m.DIR.length+1))))'], { encoding: 'utf8', env: Object.assign({}, process.env, { DC_PATCH_NOTES: FR }) });
+  ok('fragments() lists the waiting ones in file-name order, README left out [' + (ls.stdout || ls.stderr || '').trim() + ']', (ls.stdout || '').trim() === '["a-feature.md","b-feature.md"]');
+  fs.rmSync(W, { recursive: true, force: true });
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

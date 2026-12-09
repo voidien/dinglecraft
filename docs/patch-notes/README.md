@@ -20,4 +20,5 @@ nothing; `tests/repo/r_patchnotes.js` checks every fragment here in the quick ti
 
 **Folding.** At a fork release, after `npm run bump`, the orchestrator runs `node scripts/patch_fold.mjs`: every fragment's lines
 go, in file-name order, into the top `PATCH_LOG` entry (its `TODO patch notes` placeholder goes), and the fragments are
-deleted. Then it edits the lines into one announcement as usual (`docs/RELEASING.md`).
+deleted. Then it edits the lines into one announcement as usual (`docs/RELEASING.md`). `npm run release` refuses while
+any fragment waits here, so none is left out of a release.
