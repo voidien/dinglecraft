@@ -14,7 +14,7 @@ The current state only: what is next and what waits on the owner. Rules live in 
   walking, `updateChunks` went from 7.2 to 1.1 ms a frame, and each chunk is meshed once. OG frames now cost 1-2 ms
   of CPU, 80-90% of it the three.js renderer.
 - **Merging:** a PR merges once every CI check is green, with a merge commit, and its branch is deleted. Never push to
-  `main`, never force-push, never open a PR upstream.
+  `main`, never force-push, never open a PR upstream except a performance fix (CLAUDE.md section 1).
 - **Every PR adds a progress note** (`docs/progress/<slug>.md`); the orchestrator folds them into `PROGRESS.md`.
 - **Choices made alone** are rows on the DINGLECRAFT Running Decisions page (its link is in the local machine notes).
 - **Machine notes** (the Chrome path, the software-WebGL wrapper, ports, the page link) are in `CLAUDE.local.md` at the

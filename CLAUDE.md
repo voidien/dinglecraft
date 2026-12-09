@@ -52,7 +52,10 @@ under the rules, not a replacement for them.
 - **The licence is not open source** (`LICENSE`). The GitHub fork is the canonical home. No builds handed to anyone, no
   hosted playable copy, no other public mirror. The owner keeps a private mirror on their own forge (owner's call,
   2026-12-08): its address lives only in the local file. **No PRs or pushes to Dan's repository** (`upstream` is for
-  reading): a PR there grants Dan a licence to the work (`LICENSE` §6), and the owner chose to diverge.
+  reading): a PR there grants Dan a licence to the work (`LICENSE` §6), and the owner chose to diverge. **The one
+  exception is performance fixes** (owner, 2026-12-09), once merged here. Each is a clean port: a branch
+  `upstream/perf-<slug>` from `upstream/main`, pushed to the fork, with a PR to Dan's repository naming that head. It
+  carries none of the fork: no tooling, label, notes, private or personal details, plain text.
 - **Diverge freely.** The core, these rules and the og_trace goldens may change when a change is deliberate. A re-bless
   states its reason. Merging Dan's later changes is optional and case by case.
 - **Small pull requests.** One change per PR, a few files, reviewable in minutes, branched from the latest `main`, never
