@@ -191,3 +191,19 @@ is the next step, before ship against ship.
   a step's edge can press into a ship face between two corners and go unseen until a corner reaches it, so a big face
   rides the step edges like a bumpy road. Ship against ship needs edge-against-face contacts too, so it is worth
   solving there.
+
+**Step 5, ship against ship, part 1: the broadphase** (`tools/spike/broad.mjs`). `pairs(bodies, dt, bp)` returns the
+pairs of ships whose world boxes overlap. A box is the centre of mass plus the ship's radius each way, grown by how far
+the ship can move in `dt` (velocity, and spin times radius), so a fast ship meets what lies along its path. Sweep and
+prune on x, with the order kept between calls and re-sorted by insertion (nearly linear when ships move a little a
+frame). Two sleeping ships never pair; a sleeper and an awake ship do. No allocation a call once grown. Skiff-sized
+bodies flying at random, 300 frames:
+
+| Ships | ms a call | pairs a frame |
+|---|---|---|
+| 32 | 0.008 | 5.7 |
+| 200 | 0.023 | 19.7 |
+| 1000 | 0.16 | 21.5 |
+
+The pairs match a brute-force check every frame (`r_spike`). Next: the narrowphase (each ship's corners against the
+other's voxels, in its grid, plus edge against face), then the solve with substeps on the relative speed.
