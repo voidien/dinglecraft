@@ -32,9 +32,9 @@ const A = git('rev-parse', 'HEAD');
 git('commit', '-q', '--allow-empty', '-m', 'two');
 const B = git('rev-parse', 'HEAD');
 const Z = '0'.repeat(40);
-function push(lines) {
+function push(lines, remote) {
   fs.rmSync(LOG, { force: true });
-  const r = spawnSync('sh', [HOOK, 'origin', 'https://example.invalid/r.git'], { cwd: REPO, env: ENV, input: lines.join('\n') + '\n', encoding: 'utf8' });
+  const r = spawnSync('sh', [HOOK, remote || 'origin', 'https://example.invalid/r.git'], { cwd: REPO, env: ENV, input: lines.join('\n') + '\n', encoding: 'utf8' });
   return { code: r.status, ranges: fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n') : [] };
 }
 
@@ -47,6 +47,17 @@ r = push(['(delete) ' + Z + ' refs/heads/gone ' + A]);
 ok('a deleted ref publishes nothing and is not scanned', r.code === 0 && r.ranges.length === 0);
 r = push(['refs/heads/main ' + B + ' refs/heads/main ' + A, 'refs/heads/new ' + B + ' refs/heads/new ' + Z]);
 ok('each ref of a push is scanned once', r.code === 0 && r.ranges.length === 2);
+
+/* another remote (the owner's mirror) also skips what origin, the public fork, already holds */
+r = push(['refs/heads/main ' + B + ' refs/heads/main ' + Z], 'mirror');
+ok('a new branch on another remote skips what that remote and origin hold (' + r.ranges.join('|') + ')', r.code === 0 && r.ranges[0] === B + ' --not --remotes=mirror --remotes=origin');
+r = push(['refs/heads/main ' + B + ' refs/heads/main ' + A], 'mirror');
+ok('a branch already on another remote: from its tip, without what origin holds (' + r.ranges.join('|') + ')', r.code === 0 && r.ranges[0] === A + '..' + B + ' --not --remotes=origin');
+git('update-ref', 'refs/remotes/origin/main', A);
+const revs = (range) => git('rev-list', ...range.split(' ')).split('\n').filter(Boolean);
+ok('  ... so with origin at the first commit, only the second is scanned', JSON.stringify(revs(B + ' --not --remotes=mirror --remotes=origin')) === JSON.stringify([B]));
+git('update-ref', 'refs/remotes/origin/main', B);
+ok('  ... and with origin holding both, nothing is', revs(B + ' --not --remotes=mirror --remotes=origin').length === 0);
 
 /* the real scanner takes a range of several rev-list arguments */
 const s = spawnSync(process.execPath, [path.join(P.TOOLS, 'scan_history.mjs'), '--range', 'HEAD --not HEAD'], { cwd: P.REPO, encoding: 'utf8' });
