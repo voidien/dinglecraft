@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /* mods_check.mjs: does this machine run the Claude Code mods DINGLECRAFT's workflow leans on, recent enough, and loaded?
-   The owner's mods are user-level (~/.claude/mods/<name>/), shared by every project, and this repository carries none.
+   The owner's mods are user-level (~/.claude/mods/<name>/), shared by every project, and none of them is kept here.
    They load only when CLAUDE_CODE_PLUGIN_DIRS in the env block of ~/.claude/settings.json names their folders
    (~/.claude/mods/enable-everywhere.sh writes that list); a settings file with no list says nothing, so the check passes
    there. tools/install-mods.sh runs this: the solo mod runs `tools/install-mods.sh --check` before an unattended stretch
    and starts none while it exits 1.
+   The repository also keeps mods of its own (REPO_MODS, under tools/claude-mods/): without --check, one missing from the
+   mods folder or older there than here is copied in (with tools/claude/shell.mjs, the shell reader it shares with the
+   repo guard, as hooks/shell.mjs). --check only reports them and never fails on them. It never creates the mods folder.
      node tools/claude/mods_check.mjs [--check]     one line a mod (ok, MISSING, BEHIND, OFF); exit 1 if any is not ok
    DC_MODS_DIR and DC_CLAUDE_SETTINGS move the two places (tests/repo/r_mods.js uses them). */
 import fs from 'node:fs';
@@ -19,6 +22,12 @@ export const NEED = [
   ['decisions', '0.1.0', 'tells the session what the owner answered on a decisions page'],
   ['jobs', '0.1.0', 'reports the end of a background heavy job (verify.sh, npm test, the bench, the soak)'],
 ];
+
+/* mods kept in this repository, under tools/claude-mods/<name>/ */
+export const REPO_MODS = ['dinglecraft-guard'];
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const REPO_MODS_DIR = path.resolve(HERE, '..', 'claude-mods');
+export const READER = path.join(HERE, 'shell.mjs');
 
 const parts = (v) => String(v).split('.').map((p) => (/^\d+$/.test(p) ? +p : 0));
 export function atLeast(have, need) {
@@ -44,6 +53,54 @@ export function check(o = {}) {
   });
 }
 
+/* The repo's own mods against the mods folder: [{mod, repo, have, action}], action install (missing), update (older
+   there), current, or newer (the mods folder has a later version: left alone). o as for check(). */
+export function plan(o = {}) {
+  const readJSON = o.read || readFile;
+  const modsDir = o.modsDir || process.env.DC_MODS_DIR || path.join(os.homedir(), '.claude', 'mods');
+  const repoDir = o.repoModsDir || REPO_MODS_DIR;
+  return REPO_MODS.map((mod) => {
+    const r = readJSON(path.join(repoDir, mod, '.claude-plugin', 'plugin.json'));
+    const m = readJSON(path.join(modsDir, mod, '.claude-plugin', 'plugin.json'));
+    const repo = r ? String(r.version || '0') : null, have = m ? String(m.version || '0') : null;
+    const action = repo === null ? 'absent' : have === null ? 'install' : !atLeast(have, repo) ? 'update' : have === repo ? 'current' : 'newer';
+    return { mod, repo, have, action, from: path.join(repoDir, mod), to: path.join(modsDir, mod) };
+  });
+}
+
+/* Copies in each repo mod plan() marks install or update. o.ops = {exists(dir), replaceDir(from, to), copyFile(from, to)}
+   stands in for the disk (tests/repo/r_mods.js). Returns plan()'s rows; with no mods folder it copies nothing and
+   returns null. */
+export function install(o = {}) {
+  const ops = o.ops || {
+    exists: (d) => fs.existsSync(d),
+    replaceDir: (from, to) => { fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(from, to, { recursive: true }); },
+    copyFile: (from, to) => fs.copyFileSync(from, to),
+  };
+  const modsDir = o.modsDir || process.env.DC_MODS_DIR || path.join(os.homedir(), '.claude', 'mods');
+  if (!ops.exists(modsDir)) return null;
+  const rows = plan(Object.assign({}, o, { modsDir }));
+  for (const r of rows) {
+    if (r.action !== 'install' && r.action !== 'update') continue;
+    ops.replaceDir(r.from, r.to);
+    ops.copyFile(o.reader || READER, path.join(r.to, 'hooks', 'shell.mjs'));
+  }
+  return rows;
+}
+
+/* plan() or install() rows as lines; done: they were installed (not --check) */
+export function reportRepo(rows, done) {
+  if (rows === null) return 'This repository\'s own mods (' + REPO_MODS.join(', ') + '): no mods folder on this machine, so none installed.';
+  return rows.map((r) => {
+    if (r.action === 'absent') return `MISSING ${r.mod}: not in tools/claude-mods/ of this checkout`;
+    if (r.action === 'current') return `ok      ${r.mod} ${r.have} (kept in this repository)`;
+    if (r.action === 'newer') return `ok      ${r.mod} ${r.have} (newer than this checkout's ${r.repo}; left alone)`;
+    const was = r.action === 'install' ? 'not installed' : 'installed ' + r.have;
+    return done ? `${r.action === 'install' ? 'INSTALLED' : 'UPDATED  '} ${r.mod} ${r.repo} (was ${was}): restart Claude Code to load it; if CLAUDE_CODE_PLUGIN_DIRS lists mods one by one, run ~/.claude/mods/enable-everywhere.sh first`
+      : `info    ${r.mod}: ${was}, this checkout has ${r.repo}; tools/install-mods.sh (without --check) copies it in`;
+  }).join('\n');
+}
+
 export function report(rows) {
   const lines = rows.map((r) => {
     if (r.state === 'ok') return `ok      ${r.mod} ${r.have}`;
@@ -51,14 +108,17 @@ export function report(rows) {
     if (r.state === 'BEHIND') return `BEHIND  ${r.mod}: installed ${r.have}, ${r.need} or later wanted (${r.why})`;
     return `OFF     ${r.mod} ${r.have}: installed, but CLAUDE_CODE_PLUGIN_DIRS in the Claude Code settings does not load it`;
   });
-  if (rows.some((r) => r.state !== 'ok')) lines.push('This repository carries no mods: install or update them from the owner\'s mod pack into ~/.claude/mods, run ~/.claude/mods/enable-everywhere.sh, then restart Claude Code.');
+  if (rows.some((r) => r.state !== 'ok')) lines.push('These are the owner\'s mods, not this repository\'s: install or update them from the owner\'s mod pack into ~/.claude/mods, run ~/.claude/mods/enable-everywhere.sh, then restart Claude Code.');
   return lines.join('\n');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const bad = process.argv.slice(2).filter((a) => a !== '--check');
   if (bad.length) { console.error('mods_check: unknown argument ' + bad[0] + ' (see the header of tools/claude/mods_check.mjs)'); process.exit(2); }
+  const onlyCheck = process.argv.includes('--check');
+  const repoRows = onlyCheck ? plan() : install();
   const rows = check();
   console.log(report(rows));
+  console.log(reportRepo(repoRows, !onlyCheck));
   process.exit(rows.every((r) => r.state === 'ok') ? 0 : 1);
 }
