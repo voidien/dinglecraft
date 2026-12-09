@@ -129,14 +129,51 @@ function rayDepth(solid, px, py, pz, ux, uy, uz, max) {
    close (EDGE_MAX), so a ship resting on a staircase's step edges is held up, not pushed downhill by the risers. */
 export const EDGE_DOT = 0.7, EDGE_MAX = 0.5;
 
+/* the terrain contacts of body b this substep, written to G (stride GS): corner index, r (the corner from the centre of
+   mass) x y z, normal x y z, depth, face code (7: an edge contact, 0: buried). S holds the substep's state: position,
+   velocity, spin, then the rotation matrix row by row. Keeps each corner's place in b.pp and forgets the held face of a
+   corner out of contact (b.warm); step and the world step (world.mjs) share it. Returns the count. */
+export const GS = 9;
+export function terrainContacts(b, solid, S, edges, G) {
+  const sh = b.sh, P = sh.P, np = P.length / 3, PP = b.pp, WS = b.warm;
+  const px = S[0], py = S[1], pz = S[2], vx = S[3], vy = S[4], vz = S[5], wx = S[6], wy = S[7], wz = S[8];
+  const r0 = S[9], r1 = S[10], r2 = S[11], r3 = S[12], r4 = S[13], r5 = S[14], r6 = S[15], r7 = S[16], r8 = S[17];
+  let nc = 0;
+  for (let i = 0; i < np; i++) {
+    const lx = P[3 * i], ly = P[3 * i + 1], lz = P[3 * i + 2];
+    const rx = r0 * lx + r1 * ly + r2 * lz, ry = r3 * lx + r4 * ly + r5 * lz, rz = r6 * lx + r7 * ly + r8 * lz;
+    const wx0 = px + rx, wy0 = py + ry, wz0 = pz + rz;
+    let pv = null; if (b.ppOk) { PV[0] = PP[3 * i]; PV[1] = PP[3 * i + 1]; PV[2] = PP[3 * i + 2]; pv = PV; }
+    PP[3 * i] = wx0; PP[3 * i + 1] = wy0; PP[3 * i + 2] = wz0;                   /* where this corner was, for the next substep */
+    const hit = penInto(solid, wx0, wy0, wz0, PO, pv, WS[4 * i + 3] > 0 && WS[4 * i + 3] < 7 ? WS[4 * i + 3] : 0);
+    if (!hit) { if (WS[4 * i + 3] > 0) WS[4 * i + 3] = 0; continue; }
+    let nx, ny, nz, code = 0;
+    if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = PO[4];
+      if (edges && sh.flat[i]) {
+        const ax = sh.NS[3 * i], ay = sh.NS[3 * i + 1], az = sh.NS[3 * i + 2];
+        const ux = -(r0 * ax + r1 * ay + r2 * az), uy = -(r3 * ax + r4 * ay + r5 * az), uz = -(r6 * ax + r7 * ay + r8 * az);
+        if (nx * ux + ny * uy + nz * uz < EDGE_DOT) {
+          const dS = rayDepth(solid, wx0, wy0, wz0, ux, uy, uz, EDGE_MAX);
+          if (dS <= EDGE_MAX) { nx = ux; ny = uy; nz = uz; PO[0] = dS; code = 7; }
+        }
+      } }
+    else { const ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx, m = Math.hypot(ux, uy, uz);
+      if (m > 1e-6) { nx = -ux / m; ny = -uy / m; nz = -uz / m; } else { nx = 0; ny = 1; nz = 0; } }
+    const o = nc++ * GS;
+    G[o] = i; G[o + 1] = rx; G[o + 2] = ry; G[o + 3] = rz; G[o + 4] = nx; G[o + 5] = ny; G[o + 6] = nz; G[o + 7] = PO[0]; G[o + 8] = code;
+  }
+  return nc;
+}
+const S = new Float64Array(18);
+
 /* one step of dt seconds. opts: g (gravity, blocks/s/s, negative down), e (restitution), mu (friction), iters, warm (warm
    starting), sleep (frames still before sleeping, 0 never), edges (edge contacts), split (split-impulse position correction) */
 export function step(b, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const sh = b.sh, P = sh.P, np = P.length / 3, im = 1 / sh.mass, Ii = sh.Iinv;
   if (b.asleep) { b.contacts = 0; b.substeps = 0; return b; }
-  if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); b.pp = new Float64Array(np * 3); b.ppOk = false; }
-  const C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true;
+  if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); b.pp = new Float64Array(np * 3); b.gbuf = new Float64Array(np * GS); b.ppOk = false; }
+  const GB = b.gbuf, C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true;
   let px = b.x.x, py = b.x.y, pz = b.x.z, vx = b.v.x, vy = b.v.y, vz = b.v.z, wx = b.w.x, wy = b.w.y, wz = b.w.z;
   let qw = b.q.w, qx = b.q.x, qy = b.q.y, qz = b.q.z;
   const speed = Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius;
@@ -161,33 +198,18 @@ export function step(b, solid, dt, opts = {}) {
     const km = (rx, ry, rz, ax, ay, az) => { const cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
       const ix = W0 * cx + W1 * cy + W2 * cz, iy = W3 * cx + W4 * cy + W5 * cz, iz = W6 * cx + W7 * cy + W8 * cz;
       return im + ax * (iy * rz - iz * ry) + ay * (iz * rx - ix * rz) + az * (ix * ry - iy * rx); };
+    S[0] = px; S[1] = py; S[2] = pz; S[3] = vx; S[4] = vy; S[5] = vz; S[6] = wx; S[7] = wy; S[8] = wz;
+    S[9] = r0; S[10] = r1; S[11] = r2; S[12] = r3; S[13] = r4; S[14] = r5; S[15] = r6; S[16] = r7; S[17] = r8;
+    const ng = terrainContacts(b, solid, S, edges, GB);
     let nc = 0;
-    for (let i = 0; i < np; i++) {
-      const lx = P[3 * i], ly = P[3 * i + 1], lz = P[3 * i + 2];
-      const rx = r0 * lx + r1 * ly + r2 * lz, ry = r3 * lx + r4 * ly + r5 * lz, rz = r6 * lx + r7 * ly + r8 * lz;
-      const wx0 = px + rx, wy0 = py + ry, wz0 = pz + rz;
-      let pv = null; if (b.ppOk) { PV[0] = PP[3 * i]; PV[1] = PP[3 * i + 1]; PV[2] = PP[3 * i + 2]; pv = PV; }
-      PP[3 * i] = wx0; PP[3 * i + 1] = wy0; PP[3 * i + 2] = wz0;                   /* where this corner was, for the next substep */
-      const hit = penInto(solid, wx0, wy0, wz0, PO, pv, WS[4 * i + 3] > 0 && WS[4 * i + 3] < 7 ? WS[4 * i + 3] : 0);
-      if (!hit) { if (WS[4 * i + 3] > 0) WS[4 * i + 3] = 0; continue; }
-      let nx, ny, nz, code = 0;
-      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = PO[4];
-        if (edges && sh.flat[i]) {
-          const ax = sh.NS[3 * i], ay = sh.NS[3 * i + 1], az = sh.NS[3 * i + 2];
-          const ux = -(r0 * ax + r1 * ay + r2 * az), uy = -(r3 * ax + r4 * ay + r5 * az), uz = -(r6 * ax + r7 * ay + r8 * az);
-          if (nx * ux + ny * uy + nz * uz < EDGE_DOT) {
-            const dS = rayDepth(solid, wx0, wy0, wz0, ux, uy, uz, EDGE_MAX);
-            if (dS <= EDGE_MAX) { nx = ux; ny = uy; nz = uz; PO[0] = dS; code = 7; }
-          }
-        } }
-      else { const ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx, m = Math.hypot(ux, uy, uz);
-        if (m > 1e-6) { nx = -ux / m; ny = -uy / m; nz = -uz / m; } else { nx = 0; ny = 1; nz = 0; } }
+    for (let k = 0; k < ng; k++) {
+      const q = k * GS, i = GB[q], rx = GB[q + 1], ry = GB[q + 2], rz = GB[q + 3], nx = GB[q + 4], ny = GB[q + 5], nz = GB[q + 6], code = GB[q + 8];
       let tx, ty, tz;
       if (Math.abs(ny) < 0.9) { tx = -nz; ty = 0; tz = nx; } else { tx = 0; ty = nz; tz = -ny; }      /* n x up, or n x east */
       const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
       const sx = ny * tz - nz * ty, sy = nz * tx - nx * tz, sz = nx * ty - ny * tx;
       const o = nc++ * CS;
-      C[o] = rx; C[o + 1] = ry; C[o + 2] = rz; C[o + 3] = nx; C[o + 4] = ny; C[o + 5] = nz; C[o + 6] = PO[0];
+      C[o] = rx; C[o + 1] = ry; C[o + 2] = rz; C[o + 3] = nx; C[o + 4] = ny; C[o + 5] = nz; C[o + 6] = GB[q + 7];
       C[o + 7] = km(rx, ry, rz, nx, ny, nz);
       C[o + 8] = tx; C[o + 9] = ty; C[o + 10] = tz; C[o + 11] = sx; C[o + 12] = sy; C[o + 13] = sz;
       C[o + 14] = km(rx, ry, rz, tx, ty, tz); C[o + 15] = km(rx, ry, rz, sx, sy, sz);
