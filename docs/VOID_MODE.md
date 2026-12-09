@@ -1,0 +1,56 @@
+# Void Mode: the owner's answers
+
+Void Mode is a planned space-and-ships mode for the fork: a zero-G suit with a jetpack, ships built from blocks, and a
+space dimension. It is at the design stage. No code exists for it yet, and none is written until the rest of the new
+feature steps are done (CLAUDE.md section 1): the questions below are answered, a file list follows, and the owner gives
+a go.
+
+The draft plan's phases are numbered from 0: a physics spike (Phase 0), the block-source refactor (Phase 1), ships
+(Phase 4), the portal to space (Phase 5) and Overworld airships (Phase 6), among others. The owner answered its open questions on
+2026-12-09, on a questions page. Each answer is listed with its row id.
+
+## The answers (owner, 2026-12-09)
+
+| id | question | answer |
+|---|---|---|
+| `d1209-vm-physics-route` | Which physics route do ships use? | Decide after the spike (custom JS rigid bodies against the Rapier engine); custom JS if both work. |
+| `d1209-vm-space-height` | How tall is space? | **Raise the height for space only**: "at least double, maybe triple", with soft edges. Not the recommended option (see below). |
+| `d1209-vm-size-budget` | If ships need more html room, what gives? | Lazy textures first (ROADMAP step 3), if the Rapier route wins. The 45 MB cap stays. |
+| `d1209-vm-suit-danger` | What is dangerous about the suit? | A suit charge, filled from dust. Running out means drifting, not dying. |
+| `d1209-vm-hunger-fall` | Hunger and fall damage in space? | Both off in space. |
+| `d1209-vm-gravity-aboard` | How do you get gravity aboard a ship? | A gravity plate block. Its field also switches the player into ship coordinates. |
+| `d1209-vm-route-up` | How does a survival world get to space? | A portal first (it reuses the Nether and Aether portal code); a rocket launch later. |
+| `d1209-vm-story-names` | Who is in the suit, what ruined the Overworld, what are the new blocks called? | **Draft options to pick from**: three options for each, on a page, for the owner to choose. |
+| `d1209-vm-aboard-scope` | What can live aboard a ship at first? | **Everything works aboard from the start.** Not the recommended option: it makes Phase 4 much bigger (see below). |
+| `d1209-vm-dim-table` | Turn dimensions into a table before adding space? | Yes, a dimension table first. |
+| `d1209-vm-order` | What goes first? | The block-source refactor and the dimension table first, then the spike. |
+| `d1209-vm-ship-speed` | How fast can a ship go? | Measure it in the spike (including whether chunk generation keeps up at top speed), then cap speed per dimension. |
+
+## What the answers change in the plan
+
+- **The order.** The block-source refactor and the dimension table come before the physics spike, so the spike runs on
+  real code. Both are pinned by og_trace: an OG change in either is a deliberate re-bless with its reason.
+- **The dimension table** holds, per dimension, the save-key prefix, floor, ceiling, gravity and sky. Today `dimPfx()`
+  sends any dimension that is not the Overworld, the Nether or Puppet Purgatory to the Aether's `'a;'` keys, so a new
+  `space` dimension would share the Aether's chunks and saves; about 89 `DIM==='...'` checks are spread through
+  `src/`. The table keeps every existing save key exactly as it is: old saves, Dan's 6.9 worlds included, must load.
+- **Space is taller than the rest.** The draft kept the 80-block slab everywhere (`WH=80`; nothing above y≈76 works
+  today, as `setBlock` silently no-ops). The owner chose to raise it for space only, to two or three times that (160 to
+  240 blocks), with soft edges that push the player back. So the height becomes a per-dimension value (the table's
+  ceiling) rather than one constant, and the chunk store must hold a taller column in space while every other
+  dimension's chunks and saves keep their 80-block shape. The 16-bit block-id work touches the same array sites, so the
+  two are planned together. The exact height is a number, so it stays the owner's to pick (2× or 3×) when the table
+  lands.
+- **Everything works aboard from the start.** The plan routed collision, raycasts and meshing through a ship's grid, but
+  about 256 other `getBlock` calls in 60 files see only the world: liquids, fire, explosions, drops, mob pathing and the
+  AI players. With this answer each of those needs to be ship-aware in Phase 4 (a Nuke Keg on a deck must break the
+  ship's blocks, not the terrain under it). The block-source refactor is where that starts: one block getter that the
+  world and a ship's grid both answer.
+- **Story and names** (who is in the suit, what ruined the Overworld, the new blocks' names) are drafted as three options
+  each, on a page, before any of them appear in code or text.
+
+## Still the owner's
+
+- The space height: 2× or 3× the slab.
+- The story and names, from the drafted options.
+- The file list and the go, before any code.
