@@ -13,7 +13,8 @@
    never a zone or an address. Exit 1 on any finding.
    node tools/scan_history.mjs [--range <rev-range>] [--json]
    --range limits the commit, path and blob checks to what <rev-range> adds (the pre-push hook passes remote..local, or
-   '<local> --not --remotes=<remote>' for a new branch, so commits already on the remote are not re-judged); it may hold
+   '<local> --not --remotes=<remote>' for a new branch, so commits already on the remote are not re-judged; a push to a
+   remote other than origin also adds --remotes=origin, as what the public fork holds is published already); it may hold
    several rev-list arguments separated by spaces. Without it, everything reachable from any ref. */
 import fs from 'node:fs';
 import path from 'node:path';
