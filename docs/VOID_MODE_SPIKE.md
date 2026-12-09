@@ -170,6 +170,24 @@ is the next step, before ship against ship.
 | 1:6 | 8, 3, 6 of 8 | 8, 5, 6 of 8 |
 | flat | 8, 8, 8 of 8 | 8, 8, 8 of 8 |
 
-- **Still open:** many big cubes dropped from height still tumble down 1:3 to 1:6 stairs for more than 10 s. Some of
-  that is fair (a cube landing on its edge tumbles), but how much is not yet measured: the next probe compares the
-  energy over time, which must never rise without a push. Ship against ship is next in the plan either way.
+- **How much of the tumbling is fair.** Two probes after step 4:
+  - *Energy:* the total energy of each cube (kinetic, spin and height, per voxel) never rises by more than 0.4 blocks²/s²
+    a frame, against about 800 from the drop. Those small rises are the depth pushes lifting the ship, so the
+    solver does not pump energy into tumbling ships, and the Baumgarte guess from step 3 was only half right: it held
+    for a ship resting on step edges (the 4-cube above), not for these drops.
+  - *Rapier on the same stairs:* `tools/spike/stairs.mjs` drops the same cubes from the same starts on both engines (8 a
+    cell, 10 s each; at rest at the end):
+
+| Stairs (4, 8, 16-cubes) | Custom before step 4 | Custom now | Rapier 0.21 |
+|---|---|---|---|
+| 1:3 | 2, 1, 4 | 5, 3, 3 | 5, 2, 5 |
+| 1:4 | 6, 3, 4 | 7, 4, 5 | 8, 3, 5 |
+| 1:6 | 8, 3, 6 | 8, 5, 6 | 8, 8, 7 |
+| flat | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 |
+| all 96 | 61 | 70 | 75 |
+
+  Rapier tumbles down 1:3 and 1:4 stairs as often: that is the physics of a cube landing on an edge, not a fault. The
+  gap left is 1:6 with the 8 and 16-cubes (11 of 16 at rest against 15). The likely cause is the corner-only contact:
+  a step's edge can press into a ship face between two corners and go unseen until a corner reaches it, so a big face
+  rides the step edges like a bumpy road. Ship against ship needs edge-against-face contacts too, so it is worth
+  solving there.
