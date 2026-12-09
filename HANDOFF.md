@@ -57,7 +57,7 @@ Each item is one PR from the latest `main`.
    owner's picks, then the file list for the first step (the block-source
    refactor and the dimension table), then the owner's go.
 3. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); the secrets scanner's user and host rules (audit F4);
-   `.claude/agents/reviewer.md`; skills (`verify`, `new-feature`, `new-block`, `browser-qa`); `tools/fault.mjs`;
+   `.claude/agents/reviewer.md`; skills (`verify` exists; `new-feature`, `new-block`, `browser-qa`); `tools/fault.mjs`;
    the conflict fixes (the per-frame tick list, the export list); patch-note fragments; 16-bit
    block ids.
 
