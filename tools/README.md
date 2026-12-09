@@ -13,6 +13,7 @@ tools/
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
   bench/   bench.mjs  scenarios.mjs  report.mjs            the CPU bench (npm run bench; docs/QA.md)
+           soak.mjs  heavy.mjs                             the memory soak (npm run soak), the shared heavy-job lock
   grep-safe.sh                                             a recursive grep that skips build output and generated files
   progress_fold.mjs                                        folds the PR notes in docs/progress/ into PROGRESS.md
   lib/private_terms.cjs                                    loads the owner's private terms (local, untracked) for the scans

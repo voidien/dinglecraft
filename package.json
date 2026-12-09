@@ -23,6 +23,7 @@
     "scan": "node tools/scan_secrets.mjs",
     "scan:history": "node tools/scan_history.mjs",
     "bench": "node tools/bench/bench.mjs",
+    "soak": "node tools/bench/soak.mjs",
     "hooks": "git config core.hooksPath tools/hooks"
   }
 }

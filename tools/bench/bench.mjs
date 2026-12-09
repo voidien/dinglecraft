@@ -17,9 +17,9 @@
    --launch starts your own Chrome (tools/qa/chrome.sh, binary from $CHROME) on --port and the server on port+100. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
 import { args, connect, REPO, defaultBuild, gameVersion, rel } from '../qa/lib/cdp.mjs';
 import { HARNESS, SCENARIOS } from './scenarios.mjs';
+import { heavy } from './heavy.mjs';
 import { stats, lineMap, attribute, systems, compare, countBaseline, timeBaseline, summarize, readJSON, COUNT_BASELINE, TIME_BASELINE } from './report.mjs';
 
 const A = args(), PORT = +(A.port || 9361), SRV = +(A.server || PORT + 100), BUILD = A.build || defaultBuild(), FRAMES = +(A.frames || 300);
@@ -29,21 +29,9 @@ const LIST = SCENARIOS.filter((s) => !ONLY || ONLY.includes(s.id));
 if (!LIST.length) { console.error('bench: no scenario matches --only ' + A.only + ' (have ' + SCENARIOS.map((s) => s.id).join(', ') + ')'); process.exit(2); }
 if (!fs.existsSync(path.join(REPO, BUILD))) { console.error(`bench: ${BUILD} not found: run npm run build first`); process.exit(2); }
 const OUT = path.resolve(A.out || path.join(REPO, 'out', 'bench', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- one heavy job per machine: the lock tools/verify.sh takes ------------------------------------------------------
-const common = execFileSync('git', ['-C', REPO, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim();
-const LOCK = path.resolve(REPO, common, 'dinglecraft-verify.lock');
-try { fs.mkdirSync(LOCK); } catch (e) {
-  let pid = 0; try { pid = +fs.readFileSync(path.join(LOCK, 'pid'), 'utf8'); } catch (e2) {}
-  let alive = false; try { if (pid) { process.kill(pid, 0); alive = true; } } catch (e3) {}
-  if (alive) { console.error(`bench: another heavy job is running (pid ${pid}); one heavy job per machine`); process.exit(2); }
-  fs.rmSync(LOCK, { recursive: true, force: true }); fs.mkdirSync(LOCK);
-}
-fs.writeFileSync(path.join(LOCK, 'pid'), String(process.pid));
-const kids = [];
-const cleanup = () => { for (const k of kids) { try { process.kill(k, 'SIGTERM'); } catch (e) {} } try { fs.rmSync(LOCK, { recursive: true, force: true }); } catch (e) {} };
-process.on('exit', cleanup); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { cleanup(); process.exit(130); });
+// ---- one heavy job per machine: the lock tools/verify.sh takes (heavy.mjs) ------------------------------------------
+const job = heavy('bench');
 
 // ---- the line map: built html line -> source file --------------------------------------------------------------------
 const B = path.join(REPO, 'build'), S = path.join(REPO, 'src');
@@ -58,13 +46,7 @@ const RANGES = lineMap(parts, three);
   if (!html.startsWith(parts[0].text) || html.length < head) { console.error('bench: build/ does not match ' + BUILD + ': run npm run build first'); process.exit(2); }
 }
 
-if (A.launch) {
-  const prof = path.resolve(A.profile || path.join(REPO, 'out', 'qa', 'chrome_' + PORT));
-  kids.push(+execFileSync(path.join(REPO, 'tools', 'qa', 'chrome.sh'), [String(PORT), prof], { encoding: 'utf8' }).trim());
-  const srv = spawn(process.execPath, [path.join(REPO, 'scripts', 'serve.mjs'), '--port', String(SRV)], { cwd: REPO, stdio: 'ignore' });
-  kids.push(srv.pid);
-  for (let i = 0; i < 50; i++) { try { if (await fetch(`http://127.0.0.1:${SRV}/`)) break; } catch (e) {} await sleep(100); }
-}
+if (A.launch) await job.launch(PORT, SRV, A.profile);
 
 fs.mkdirSync(OUT, { recursive: true });
 const C = await connect(PORT);
