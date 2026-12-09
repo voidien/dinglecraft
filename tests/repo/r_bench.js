@@ -100,6 +100,23 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
   ok('npm run bench runs the bench', (pkg.scripts || {}).bench === 'node tools/bench/bench.mjs');
   const drv = fs.readFileSync(path.join(P.TOOLS, 'bench', 'bench.mjs'), 'utf8');
   const hv = fs.readFileSync(path.join(P.TOOLS, 'bench', 'heavy.mjs'), 'utf8');
+  // ---- --headed: the owner's GPU run, in a window ----------------------------------------------------------------------------
+  const { spawnSync } = require('child_process');
+  const bench = (...a) => spawnSync(process.execPath, [path.join(P.TOOLS, 'bench', 'bench.mjs'), ...a], { encoding: 'utf8', timeout: 30000 });
+  let hb = bench('--headed');
+  ok('--headed without --launch: exit 2, says why, before the lock or a browser', hb.status === 2 && /--headed needs --launch/.test(hb.stderr));
+  hb = bench('--headed', '--launch', '--bless-counts');
+  ok('--headed refuses --bless-counts (exit 2)', hb.status === 2 && /refuses --bless-counts/.test(hb.stderr));
+  ok('a headed run has its own time baseline beside the usual one', R.timeBaselineFile(false) === R.TIME_BASELINE &&
+    R.timeBaselineFile(true) === path.join(path.dirname(R.TIME_BASELINE), 'baseline.gpu.local.json'));
+  const hres = (mode) => ({ version: 'x', date: '2026-01-01T00:00', mode, frames: 1, rd: 8, webgl: 'w', scenarios: [{ id: 'idle', title: 't', stable: true, counts: {}, frame: { med: 1, p95: 2 }, systems: [], swGpuMsPerFrame: 3.5 }] });
+  const hmd = R.summarize(hres('headed-gpu'), []), smd0 = R.summarize(hres('headless'), []);
+  ok('the summary of a headed run says so and gives the GPU wait per frame', /Headed, on the GPU/.test(hmd) && !/CPU time only/.test(hmd) && /GPU wait per frame \(gl\.finish\): 3\.5 ms/.test(hmd));
+  ok('a headless summary is as before: CPU time only, no GPU wait line', /CPU time only/.test(smd0) && !/GPU wait/.test(smd0));
+  ok('--headed launches with DC_GL=gpu DC_HEADED=1, records its mode and uses its own baseline to save and compare',
+    /HEADED \? \{ DC_GL: 'gpu', DC_HEADED: '1' \}/.test(drv) && /mode: HEADED \? 'headed-gpu'/.test(drv) && /TBASE = timeBaselineFile\(HEADED\)/.test(drv) &&
+    !/TIME_BASELINE/.test(drv) && /readJSON\(TBASE, null\)/.test(drv));
+  ok('heavy.mjs hands launch() env to chrome.sh', /launch\(port, server, profile, env\)/.test(hv) && /env: Object\.assign\(\{\}, process\.env, env \|\| \{\}\)/.test(hv));
   ok('the bench drives the muted QA client and takes the heavy-job lock', /from '\.\.\/qa\/lib\/cdp\.mjs'/.test(drv) && /heavy\('bench'\)/.test(drv) && /dinglecraft-verify\.lock/.test(hv) && /restoreOG\(\)/.test(drv));
 
   // ---- the soak -------------------------------------------------------------------------------------------------------------------

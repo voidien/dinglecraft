@@ -27,7 +27,7 @@ const FAKE = '#!' + process.execPath + '\n' +
   "process.on('SIGTERM',()=>process.exit(0));setTimeout(()=>process.exit(0),20000);\n";
 const fake = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, FAKE); fs.chmodSync(f, 0o755); return f; };
 const env = (o) => Object.assign({}, process.env, { HOME, R_CHROME_ARGS: ARGS }, o);
-delete process.env.CHROME; delete process.env.DC_GL;
+delete process.env.CHROME; delete process.env.DC_GL; delete process.env.DC_HEADED;
 const which = (o) => { const r = spawnSync('bash', [SH, '--which'], { encoding: 'utf8', env: env(o) }); return { code: r.status, lines: (r.stdout || '').trim().split('\n'), err: r.stderr || '' }; };
 const freePort = () => new Promise((res) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const mac = process.platform === 'darwin';
@@ -73,6 +73,28 @@ const mac = process.platform === 'darwin';
   ok('DC_GL=soft: SwiftShader, no GPU flags', L.a.includes('--use-angle=swiftshader') && L.a.includes('--enable-unsafe-swiftshader') && !L.a.includes('--enable-gpu'));
   L = await launch('gpu');
   ok('DC_GL=gpu: the GPU flags, no SwiftShader, still muted', L.code === 0 && L.a.includes('--enable-gpu') && !L.a.some((x) => /swiftshader/.test(x)) && L.a.includes('--mute-audio'));
+
+  // ---- DC_HEADED=1: a window, for the owner's GPU runs (bench.mjs --headed) -------------------------------------------------
+  const run = async (o, drop) => {
+    const port = await freePort(); try { fs.unlinkSync(ARGS); } catch (e) { /* first run */ }
+    const e = env(Object.assign({ CHROME: own }, o)); for (const k of drop || []) delete e[k];
+    const r = spawnSync('bash', [SH, String(port), path.join(W, 'prof_headed')], { encoding: 'utf8', env: e, timeout: 30000 });
+    const pid = +(r.stdout || '').trim();
+    if (pid > 0) try { process.kill(pid, 'SIGTERM'); } catch (e2) { /* gone */ }
+    let a = null; try { a = JSON.parse(fs.readFileSync(ARGS, 'utf8')); } catch (e3) { a = null; }
+    return { code: r.status, err: r.stderr || '', a };
+  };
+  let H = await run({ DC_HEADED: '1', DISPLAY: ':99' });
+  ok('DC_HEADED=1 with a display: a window (no --headless), still muted', H.code === 0 && H.a && !H.a.some((x) => /^--headless/.test(x)) && H.a.includes('--mute-audio'));
+  H = await run({ DC_HEADED: '0' });
+  ok('DC_HEADED=0 is headless as before', H.code === 0 && H.a && H.a.includes('--headless=new'));
+  if (mac) console.log('(1 skipped: macOS needs no DISPLAY for a window)');
+  else {
+    H = await run({ DC_HEADED: '1' }, ['DISPLAY', 'WAYLAND_DISPLAY']);
+    ok('DC_HEADED=1 on Linux with no display: exit 2, says why, starts nothing', H.code === 2 && /needs a display/.test(H.err) && H.a === null);
+  }
+  H = await run({ DC_HEADED: 'yes' });
+  ok('an unknown DC_HEADED is refused (exit 2)', H.code === 2 && /DC_HEADED is 0 or 1/.test(H.err) && H.a === null);
 
   // ---- the rigs that start Chrome go through chrome.sh ---------------------------------------------------------------------
   for (const f of ['tools/bench/heavy.mjs', 'tools/qa/boot_check.mjs', 'tools/qa/ui/ui_qa.mjs'])

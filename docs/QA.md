@@ -31,7 +31,9 @@ browser and compare them with the Node render. Debug → "Malgorath: sounds" exi
   with `kill <pid>` when you are done. It finds the browser itself: `CHROME` if set, else the macOS app, Playwright's
   newest Chromium (`npx playwright install chromium`), then `google-chrome` or `chromium` on PATH (`chrome.sh --which`
   prints its pick). `DC_GL=soft` renders in software (SwiftShader: the same picture on any machine; the default on
-  Linux, what agents use), `DC_GL=gpu` on the GPU (the default on macOS).
+  Linux, what agents use), `DC_GL=gpu` on the GPU (the default on macOS). `DC_HEADED=1` opens a window instead (still
+  muted; on Linux it needs `DISPLAY` or `WAYLAND_DISPLAY`, or it exits 2): the owner's GPU runs, such as
+  `node tools/bench/bench.mjs --launch --headed`. Agents have no display and stay headless.
 - `tools/qa/lib/cdp.mjs` is the shared devtools-protocol driver. It does the mute injection on every new document,
   re-mutes after every evaluation, freezes `requestAnimationFrame` from the page's first line (so stepping frames with
   `__vox.frameStep` does not stack up animation loops), points `window.__DINGLE_BRAIN` at a dead port so no AI call is

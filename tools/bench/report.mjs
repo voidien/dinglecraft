@@ -136,7 +136,9 @@ export function summarize(result, flags) {
   const f = (x) => (x == null ? '-' : String(x));
   L.push(`# Bench ${result.version}, ${result.date.slice(0, 16).replace('T', ' ')} UTC`);
   L.push('');
-  L.push(`Up to ${result.frames} frames per pass (Hyperreal fewer; every pass stops after 60 s of wall time), render distance ${result.rd}, ${result.webgl}. CPU time only (this machine).`);
+  const gpu = result.mode === 'headed-gpu';
+  L.push(`Up to ${result.frames} frames per pass (Hyperreal fewer; every pass stops after 60 s of wall time), render distance ${result.rd}, ${result.webgl}. ` +
+    (gpu ? 'Headed, on the GPU (this machine): frame times are the CPU work with the real driver; the GPU wait per frame is the GPU\'s share. Compared with the GPU baseline only.' : 'CPU time only (this machine).'));
   L.push('');
   L.push('| scenario | frame ms med | p95 | max | draw calls | triangles | chunks | heap MB |');
   L.push('|---|---|---|---|---|---|---|---|');
@@ -151,6 +153,7 @@ export function summarize(result, flags) {
     L.push(''); L.push(`## ${sc.id}: ${sc.title}`); L.push('');
     if (sc.framesTimed != null) L.push(`Frames: ${sc.framesTimed} timed, ${sc.framesProfiled != null ? sc.framesProfiled : '-'} profiled, of ${sc.frames}; settled in ${sc.settleFrames} frames.`);
     if ((sc.stalls && sc.stalls.length) || (sc.warmStalls && sc.warmStalls.length)) L.push(`Software-renderer stalls (${sc.rendererBound ? 'kept: renderer-bound' : 'left out'}): ${(sc.warmStalls || []).length} in warm-up, ${(sc.stalls || []).length} in the timed pass${sc.stalls && sc.stalls.length ? ' (' + sc.stalls.map((s) => s[1] + ' ms').join(', ') + ')' : ''}.`);
+    if (gpu && sc.swGpuMsPerFrame != null) L.push(`GPU wait per frame (gl.finish): ${sc.swGpuMsPerFrame} ms.`);
     L.push('Systems (ms per frame): ' + sc.systems.slice(0, 8).map((r) => `${r.name} ${r.msPerFrame} (${r.pct}%)`).join(', '));
     if (sc.chunk && Object.keys(sc.chunk).length) L.push('Chunk work per call (ms): ' + Object.entries(sc.chunk).map(([k, v]) => `${k} n=${v.n} med ${v.med} p95 ${v.p95}`).join(', '));
     if (sc.profile) {
@@ -169,6 +172,8 @@ export function summarize(result, flags) {
 export function readJSON(file, dflt) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return dflt; } }
 export const COUNT_BASELINE = path.join(REPO, 'tools', 'bench', 'baseline.json');
 export const TIME_BASELINE = path.join(REPO, 'out', 'bench', 'baseline.local.json');
+/* The frame-median baseline for a mode: a headed GPU run (bench.mjs --headed) is never compared with a headless one. */
+export const timeBaselineFile = (headed) => (headed ? TIME_BASELINE.replace(/\.local\.json$/, '.gpu.local.json') : TIME_BASELINE);
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const file = process.argv[2];
@@ -176,7 +181,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const result = readJSON(file, null);
   if (!result) { console.error('report: cannot read ' + file); process.exit(2); }
   const cur = Object.fromEntries(result.scenarios.filter((s) => !s.error).map((s) => [s.id, s]));
-  const flags = compare(cur, readJSON(COUNT_BASELINE, {}).scenarios, readJSON(TIME_BASELINE, null));
+  const flags = compare(cur, readJSON(COUNT_BASELINE, {}).scenarios, readJSON(timeBaselineFile(result.mode === 'headed-gpu'), null));
   const md = summarize(result, flags);
   fs.writeFileSync(path.join(path.dirname(file), 'summary.md'), md);
   process.stdout.write(md);
