@@ -66,8 +66,8 @@ Each item is one PR from the latest `main`.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). Next: the physics spike
    (Phase 0) on that code.
-4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); `.claude/agents/reviewer.md`; skills (`verify`,
-   `browser-qa` and `new-feature` exist; `new-block`); `tools/fault.mjs`; 16-bit block ids (not now). For the
+4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); the `new-block` skill (`verify`, `browser-qa` and
+   `new-feature` exist); 16-bit block ids (not now). Built: `tools/fault.mjs` (#81) and the reviewer agent. For the
    orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
 5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
 
