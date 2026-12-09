@@ -23,6 +23,8 @@ tokens.json
 # what the owner's Claude Code mods write into a checkout (handoff, solo): session notes, never committed
 .claude/handoffs/
 .claude/solo-questions.md
+# a fault tools/fault.mjs has not put back yet (its --restore does)
+.fault-backup.json
 # build outputs (reproducible from the sources)
 /build/
 /dist/
