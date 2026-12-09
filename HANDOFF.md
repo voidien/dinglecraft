@@ -67,7 +67,7 @@ Each item is one PR from the latest `main`.
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
-   (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`, custom JS by the owner's rule. Next: Phase 1 on the owner's go.
+   (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`, custom JS by the owner's rule. Next: the later phases on the owner's go (ships are Phase 4).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).

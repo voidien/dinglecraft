@@ -63,7 +63,7 @@ Both engines work: neither let a ship through a wall, both bring ships to rest. 
 per ship region kept in step with every block edit, and stalls its first step. The custom body is small, reads the world
 directly and stays under 1 ms a frame for a 4,096-voxel ship.
 
-**Gaps in the custom body, to close in Phase 1:**
+**Gaps in the custom body, to close before ships (Phase 4):**
 
 - Friction on slopes is weaker: the 16-cube slid twice as far as on Rapier and had not stopped at 10 s.
 - No ship-against-ship collision and no joints yet.

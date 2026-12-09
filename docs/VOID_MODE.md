@@ -71,5 +71,5 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   where Rapier is 4.3 MB against 2.47 MB of headroom. The player aboard lives in ship coordinates and the existing
   `moveBody` works unchanged. The chunk loader keeps up to about 112 blocks/s at 30 fps (node, no GPU upload). Waiting
   on the owner: the route's confirmation and the speed caps per dimension.
-- **Next:** Phase 1 on the owner's go: the body in the game, with the spike's gaps (slope friction, ship against ship,
-  sleep) first. The height (160 in space), the story and the names are picked (above).
+- **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4), its gaps
+  (slope friction, ship against ship, sleep) closed first. The height (160 in space), the story and the names are picked (above).
