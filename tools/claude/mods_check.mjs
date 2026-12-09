@@ -7,10 +7,11 @@
    and starts none while it exits 1.
    The repository also keeps mods of its own (REPO_MODS, under tools/claude-mods/): without --check, one missing from the
    mods folder or older there than here is copied in (with tools/claude/shell.mjs, the shell reader it shares with the
-   repo guard, as hooks/shell.mjs). It never creates the mods folder. They count like the owner's (owner, 2026-12-09): one
-   missing, older than this checkout's or not loaded fails the check, so a stretch waits until tools/install-mods.sh has
-   copied it in and Claude Code has been restarted.
-     node tools/claude/mods_check.mjs [--check]     one line a mod (ok, MISSING, BEHIND, OFF); exit 1 if any is not ok
+   repo guard, as hooks/shell.mjs). It never creates the mods folder. They are reported only (owner, 2026-12-09): one missing,
+   older than this checkout's or not loaded gets its MISSING, BEHIND or OFF line saying what to run, but the check still
+   passes, so a stretch never waits on them.
+     node tools/claude/mods_check.mjs [--check]     one line a mod (ok, MISSING, BEHIND, OFF); exit 1 if one of the
+                                                    owner's mods is not ok
    DC_MODS_DIR and DC_CLAUDE_SETTINGS move the two places (tests/repo/r_mods.js uses them). */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -105,9 +106,16 @@ export function repoOk(rows, done) {
   return rows !== null && rows.every((r) => r.action !== 'absent' && !r.off && (done || r.action === 'current' || r.action === 'newer'));
 }
 
+/* the script's exit code: 1 if one of the owner's mods (check() rows) is not ok. The repository's own mods are reported
+   only (owner, 2026-12-09): they never fail the check */
+export function exitCode(rows) {
+  return rows.every((r) => r.state === 'ok') ? 0 : 1;
+}
+
 /* plan() or install() rows as lines; done: they were installed (not --check) */
 export function reportRepo(rows, done) {
   if (rows === null) return 'This repository\'s own mods (' + REPO_MODS.join(', ') + '): no mods folder on this machine, so none installed.';
+  const tail = repoOk(rows, done) ? '' : '\nReported only: this repository\'s own mods do not fail the check (owner, 2026-12-09).';
   const OFF = (r) => `OFF     ${r.mod}: installed, but CLAUDE_CODE_PLUGIN_DIRS in the Claude Code settings does not load it: run ~/.claude/mods/enable-everywhere.sh, then restart Claude Code`;
   return rows.map((r) => {
     if (r.action === 'absent') return `MISSING ${r.mod}: not in tools/claude-mods/ of this checkout`;
@@ -117,7 +125,7 @@ export function reportRepo(rows, done) {
     const was = r.action === 'install' ? 'not installed' : 'installed ' + r.have;
     return done ? `${r.action === 'install' ? 'INSTALLED' : 'UPDATED  '} ${r.mod} ${r.repo} (was ${was}): restart Claude Code to load it; if CLAUDE_CODE_PLUGIN_DIRS lists mods one by one, run ~/.claude/mods/enable-everywhere.sh first`
       : `${r.action === 'install' ? 'MISSING' : 'BEHIND '} ${r.mod}: ${was}, this checkout has ${r.repo}: run tools/install-mods.sh (without --check) to copy it in, then restart Claude Code`;
-  }).join('\n');
+  }).join('\n') + tail;
 }
 
 export function report(rows) {
@@ -139,5 +147,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const rows = check();
   console.log(report(rows));
   console.log(reportRepo(repoRows, !onlyCheck));
-  process.exit(rows.every((r) => r.state === 'ok') && repoOk(repoRows, !onlyCheck) ? 0 : 1);
+  process.exit(exitCode(rows));
 }

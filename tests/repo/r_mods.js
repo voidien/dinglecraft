@@ -1,7 +1,8 @@
 // r_mods: tools/install-mods.sh (tools/claude/mods_check.mjs) tells whether this machine runs the Claude Code mods the
 // workflow leans on (solo, handoff, decisions, jobs), recent enough and loaded; the owner's solo mod refuses a stretch while
 // its --check exits 1. The checker reads fake mod folders and settings from memory (check({read})); the script itself runs
-// only against folders that do not exist (DC_MODS_DIR, DC_CLAUDE_SETTINGS). Nothing is read outside the repo or written.
+// against folders that do not exist (DC_MODS_DIR, DC_CLAUDE_SETTINGS), and once against fake mod folders it writes under
+// out/r_mods/ and removes. Nothing is read outside the repo or written outside out/.
 // Also: installing the repo's own mods (tools/claude-mods/) on fake disk operations, and that git ignores what the handoff
 // and solo mods write into the checkout.
 // node tests/repo/r_mods.js
@@ -55,6 +56,16 @@ function script(env, args) {
   let r = script(none, ['--check']);
   ok('tools/install-mods.sh --check exits 1 with nothing installed, one MISSING line a mod, the repo\'s own included', r.code === 1 &&
     (r.out.match(/^MISSING /gm) || []).length === 5 && /^MISSING dinglecraft-guard: not installed, this checkout has [\d.]+: run tools\/install-mods\.sh/m.test(r.out));
+  {
+    const fs = require('fs'), base = P.outDir('r_mods'), md = path.join(base, 'mods');
+    fs.rmSync(base, { recursive: true, force: true });
+    for (const [m, v] of Object.entries(CUR)) { fs.mkdirSync(path.join(md, m, '.claude-plugin'), { recursive: true }); fs.writeFileSync(path.join(md, m, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: m, version: v })); }
+    fs.writeFileSync(path.join(base, 'settings.json'), JSON.stringify({ env: { CLAUDE_CODE_PLUGIN_DIRS: Object.keys(CUR).map((m) => path.join(md, m)).join(':') } }));
+    const o = script({ DC_MODS_DIR: md, DC_CLAUDE_SETTINGS: path.join(base, 'settings.json') }, ['--check']);
+    ok('--check passes with the owner\'s mods ok and the repo\'s own missing, reporting it (owner, 2026-12-09)', o.code === 0 &&
+      /^MISSING dinglecraft-guard: not installed/m.test(o.out) && /^Reported only/m.test(o.out));
+    fs.rmSync(base, { recursive: true, force: true });
+  }
   r = script(none, []);
   ok('without --check and with no mods folder it installs nothing and says so', r.code === 1 && /no mods folder on this machine, so none installed/.test(r.out));
 
@@ -86,7 +97,7 @@ function script(env, args) {
   ok('plan() alone copies nothing', M.plan(m.o)[0].action === 'install' && m.did.length === 0);
   ok('an unknown argument exits 2', script(none, ['--install']).code === 2);
 
-  // ---- the repo's own mods count like the owner's (owner, 2026-12-09): missing, older or not loaded fails --------------
+  // ---- the repo's own mods are reported only (owner, 2026-12-09): repoOk says whether they are fine, exitCode ignores it
   const chk = (installed, listed) => { const p = M.plan(repoMachine(installed, listed).o); return { ok: M.repoOk(p, false), text: M.reportRepo(p, false) }; };
   let c = chk(null);
   ok('--check: a repo mod not installed fails, saying how to install it', !c.ok && /^MISSING dinglecraft-guard: not installed, this checkout has 0\.2\.0: run tools\/install-mods\.sh/.test(c.text));
@@ -102,6 +113,10 @@ function script(env, args) {
   ok('install: a fresh copy with no settings list passes', M.repoOk(rr, true));
   ok('install: no mods folder fails', !M.repoOk(null, true));
   ok('a checkout without the mod\'s folder fails', !M.repoOk([{ mod: 'x', action: 'absent', off: false }], false));
+  c = chk(null);
+  ok('reported only: a repo mod not ok adds the report-only line, and the owner\'s mods alone set the exit code',
+    /^Reported only: this repository's own mods do not fail the check/m.test(c.text) && !/Reported only/.test(chk('0.2.0').text) &&
+    M.exitCode(M.check(machine(CUR))) === 0 && M.exitCode(M.check(machine(noJobs))) === 1);
 
   // ---- what the handoff and solo mods write into the checkout stays out of git ---------------------------------------
   const ignored = (f) => spawnSync('git', ['check-ignore', '-q', f], { cwd: P.REPO }).status === 0;
