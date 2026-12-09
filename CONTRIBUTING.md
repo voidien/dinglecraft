@@ -142,7 +142,8 @@ Every build has two version names, and they never mix:
   stores, read the old value through an alias in the load path and re-save under the new name (Release 1.0's recast:
   `mpLegacyKeys`, `mpDimAlias`, `hnTrunkMigrate`, `stoxMigrate`; tested both ways by `tests/purgatory/p8_saves.js`).
 
-Patch notes are playful and per feature; the announcement adds the test counts that `npm run release` prints.
+Patch notes are playful and per feature; the announcement adds the test counts that `npm run release` prints. A PR
+adds its lines as a fragment in `docs/patch-notes/` (its `README.md`), and the release folds them into `PATCH_LOG`.
 `npm run release` refuses while they still say `TODO`. Full flow: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Commits
