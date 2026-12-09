@@ -26,6 +26,8 @@
     { "group": "repo", "name": "r_progress.js", "suite": "tests/repo/r_progress.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_context.js", "suite": "tests/repo/r_context.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_verify.js", "suite": "tests/repo/r_verify.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
+    { "group": "repo", "name": "r_names.js", "suite": "tests/repo/r_names.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
+    { "group": "repo", "name": "r_worktree.js", "suite": "tests/repo/r_worktree.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
 
     { "group": "core", "name": "test.js", "suite": "tests/core/test.js", "runIn": "build", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "core", "name": "smoke.js", "suite": "tests/core/smoke.js", "runIn": "build", "repeat": 6, "clock": "real" },
@@ -104,6 +106,8 @@
     "r_ipscan.js": "Release 1.0 (game v6.4), TESTS: the banned-names scan (ROT13 list tests/fixtures/ip_banned.json) over the whole repo, every file name and the shipped build (since v6.8 src/features/part47-50.js and the og_trace goldens are scanned like any other file); no allow-list",
     "r_ipassets.js": "Release 1.0 (game v6.4), TESTS: the removed images stay removed (sha1/sha256 denylist from the v6.3 pack, ids, the build's embedded payloads; the old creeper core is denylisted too and boomer_core is a repaint), the renames and recolours landed, the pack matches the models",
     "r_context.js": "Void Fork 0.1 (fork, game v6.10), the session-start files stay small (CLAUDE.md under 27,000 characters, HANDOFF.md under 8,000), every doc in its Where to look table exists, every section it cites exists",
+    "r_names.js": "Void Fork 0.1 (fork, game v6.10), no two top-level functions in src/ share a name, nor a function and a var, let, const or class (a second declaration silently replaces the first in the one classic script); a tokenizer that skips strings, templates, comments and regex literals finds them",
+    "r_worktree.js": "Void Fork 0.1 (fork, game v6.10), tools/worktree.sh on a throwaway repository under out/: a worktree per session on its own branch, a port pair handed out once and kept, held or busy ports skipped, the local files copied with the ports added, remove keeps the branch and frees the pair, a dirty worktree is kept",
     "r_guard.js": "Void Fork 0.1 (fork, game v6.10), the Claude Code guard hook (tools/claude/guard.mjs) refuses the plain breaks of the hard rules (secrets, paid tools, the frozen quartet and shipped html, printing big generated text, pushes to main or upstream) and lets everyday commands through; .claude/settings.json wires it",
     "r_mods.js": "Void Fork 0.1 (fork, game v6.10), tools/install-mods.sh tells whether the owner's Claude Code mods the workflow leans on (solo, handoff, decisions, jobs) are installed, recent enough and loaded, on fake mod folders, and installs the repo's own mods (fake disk operations); git ignores what the handoff and solo mods write into the checkout",
     "r_dcguard.js": "Void Fork 0.1 (fork, game v6.10), the dinglecraft-guard Claude Code mod kept in tools/claude-mods/ (installed by tools/install-mods.sh): its rules refuse a second heavy job and edits in a checkout on main, warn on the orchestrator's hot spots, and pause with /guard off; checked as plain functions without Claude Code",

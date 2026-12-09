@@ -16,6 +16,7 @@ tools/
   claude-mods/dinglecraft-guard/                           the repo's own Claude Code mod: stateful guard rules (below)
   install-mods.sh                                          runs mods_check, installs claude-mods/ (solo calls it with --check)
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
+  worktree.sh                                              a worktree per session: its own branch and port pair (add, ports, list, remove)
   bench/   bench.mjs  scenarios.mjs  report.mjs            the CPU bench (npm run bench; docs/QA.md)
            soak.mjs  heavy.mjs                             the memory soak (npm run soak), the shared heavy-job lock
   grep-safe.sh                                             a recursive grep that skips build output and generated files

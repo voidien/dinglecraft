@@ -174,8 +174,8 @@ build/ dist/ out/   gitignored outputs
 
 - **One classic script.** `'use strict'` at the top of `core/p01a_prologue.js` covers all; ~3,800 shared top-level
   names. **A second `function` with an existing name silently replaces the first** (no error): grep every new top-level
-  name first and use your system's prefix. Function declarations hoist across files. Never split into separate script
-  tags.
+  name first and use your system's prefix (`tests/repo/r_names.js` fails on a repeat). Function declarations hoist
+  across files. Never split into separate script tags.
 - **Load order ≠ PART order**: core 1-52, 53, then updates newest first (57, 56, 55, 54), the PART 57 HR block, the cast
   loaders, the export branch. Names from later-loading (older) updates are runtime-only and `typeof`-guarded. New
   updates go immediately before `malgorath/m0_contract.js` in `src/ORDER.txt`, with a section guard in
@@ -237,7 +237,8 @@ every probe (grep `Probe` and `/*DBG*/`) before committing.
 
 ## 7. Browser QA
 
-Your own Chrome on your own port (`tools/qa/chrome.sh <port> [profile]`, prints the PID to kill), your own server on
+Your own Chrome on your own port (`tools/qa/chrome.sh <port> [profile]`, prints the PID to kill; `tools/worktree.sh
+ports` names this checkout's pair, `add <name>` makes a worktree with its own), your own server on
 port+100 (`node scripts/serve.mjs --port <p>`, which sends no-store), the shared driver `tools/qa/lib/cdp.mjs` (mutes on
 every document, freezes rAF so `frameStep` does not stack loops, points the brain at a dead port). Quick check: `node
 tools/qa/boot_check.mjs --launch --port <p>` (starts and stops its own Chrome and server). **Agents use software WebGL**
