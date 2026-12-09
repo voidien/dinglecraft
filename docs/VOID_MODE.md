@@ -82,6 +82,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   on the owner: the speed caps per dimension. The owner confirmed the route and asked for it grown (above).
 - **Growing the custom body (the owner's go, 2026-12-09):** step 1, performance: the solver works on scalars and typed
   arrays, and the bench gains a 32-skiff fleet (`docs/VOID_MODE_SPIKE.md`, "After the spike"). Step 2: warm starting
-  and sleep (32 resting ships cost 0.001 ms a frame). Next: slopes, then ship against ship.
+  and sleep (32 resting ships cost 0.001 ms a frame). Step 3: a corner's way out of a cell follows its motion (no more
+  throws off step edges). Next: friction on slopes (edge contacts), then ship against ship.
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4), its gaps
   (slope friction, ship against ship, sleep) closed first. The height (160 in space), the story and the names are picked (above).

@@ -1,7 +1,7 @@
 // r_spike: the Void Mode physics spike's custom rigid body (tools/spike/rigid.mjs, docs/VOID_MODE_SPIKE.md), on toy worlds with
 // no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
 // the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
-// speed, ship coordinates to world and back, warm starting (a tall tower stands still) and sleep (a body at rest stops
+// speed, ship coordinates to world and back, the way out of a cell chosen by a corner's motion, warm starting (a tall tower stands still) and sleep (a body at rest stops
 // costing anything until wake). The game-world runs are tools/spike/ship.mjs (not part of any tier).
 // node tests/repo/r_spike.js
 // Last line "N passed, M failed".
@@ -31,6 +31,17 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
   ok('pen: a point in the open is null', R.pen(floor, R.v3(0.5, 10.2, 0.5)) === null);
   const all = () => true, b0 = R.pen(all, R.v3(0.5, 0.5, 0.5));
   ok('pen: a point with no open face next to it is buried (no normal)', !!b0 && b0.n === null);
+
+  /* the way out, chosen by the corner's motion: a corner on a cell's side boundary (x 18.0) falling into a step top took the
+     riser beside it (depth 0) as its way out, so ships landing on a step's edge were pushed sideways */
+  const steps = (x, y) => y < 10 + Math.floor(x / 2), q = R.v3(18, 18.9, 0.5);
+  ok('pen: the nearest open face of a corner on the side boundary of a step is the riser (-x, depth 0)', R.pen(steps, q).n.x === -1 && R.pen(steps, q).d === 0);
+  const e1 = R.penFrom(steps, q, R.v3(18, 19.1, 0.5), 0), e2 = R.penFrom(steps, q, null, 3);
+  ok('pen: the same corner, having come in through the step top, leaves up (depth 0.1)', e1.n.y === 1 && e1.f === 3 && Math.abs(e1.d - 0.1) < 1e-9);
+  ok('pen: a corner that held the top face the substep before keeps it', e2.n.y === 1 && e2.f === 3);
+  { const sh = R.shape(cube(4)), b = R.body(sh, R.v3(20, 30, 0)); let hit = -1, vx = 0;
+    for (let f = 0; f < 120; f++) { R.step(b, steps, 1 / 60, { sleep: 0 }); if (hit < 0 && b.contacts) hit = f; if (hit >= 0 && f < hit + 30) vx = Math.max(vx, Math.abs(b.v.x)); }
+    ok('a level 4-cube landing on a step edge of a 1:2 staircase is not thrown sideways (' + vx.toFixed(1) + ' blocks/s at most)', hit > 0 && vx < 10); }
 
   /* coming to rest */
   { const b = R.body(sp, R.v3(0, 15, 0), R.qaxis(R.v3(1, 0, 1), 0.3)); let deep = 0;
