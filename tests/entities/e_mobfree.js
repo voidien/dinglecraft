@@ -20,7 +20,10 @@ for(const k of Object.keys(THREE)){const C=THREE[k];const kind=/Geometry$/.test(
 const boot=require('../lib/hr_boot.js'),{ok}=boot;
 const V=boot({stubs:['C'],models:'fake',seed:7});
 const step=boot.stepper(500000);
-const live=k=>[...LIVE].filter(o=>KIND.get(o)===k).length;
+/* a drop's icon material and its texture are made once per item id and cached for every later drop (ICONTEX): shared, so not
+   counted. Which item first drops inside a counted kill depends on the loot roll, which made this suite flaky before. */
+const iconCache=()=>{const s=new Set(),IC=V.crCore().ICONTEX;for(const id in IC){const m=IC[id];if(!m)continue;s.add(m);if(m.map)s.add(m.map);}return s;};
+const live=k=>{const ic=iconCache();return [...LIVE].filter(o=>KIND.get(o)===k&&!ic.has(o)).length;};
 const tagged=fn=>{TAG=true;try{return fn();}finally{TAG=false;}};
 /* a body's resources, as three.js would upload them */
 const resOf=G=>{const s=new Set();G.traverse(o=>{if(o.geometry)s.add(o.geometry);for(const m of [].concat(o.material||[])){if(!m)continue;s.add(m);if(m.map)s.add(m.map);}});return s;};
@@ -69,7 +72,7 @@ boot.run(async()=>{
   /* ---- a world reload (resetWorld) frees the bodies too ---- */
   tagged(()=>{for(let k=0;k<6;k++)V.spawnMob(KINDS[k],...near(3+k,2));});
   const s=V.snapshot('mobfree');V.applySave(JSON.parse(JSON.stringify(s)));step(25);
-  ok('a world reload frees the bodies it drops (respawned mobs get new ones)',live('geo')===0&&live('mat')===0&&live('tex')<=1);
+  ok('a world reload frees the bodies it drops (respawned mobs get new ones; geo '+live('geo')+', mat '+live('mat')+', tex '+live('tex')+')',live('geo')===0&&live('mat')===0&&live('tex')<=1);
   for(const e of V.entities)if(e.t==='mob'&&!e.dead)V.removeEnt(e);step(2);
 
   /* ---- a snake's grown segments ---- */

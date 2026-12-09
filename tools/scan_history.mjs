@@ -12,8 +12,9 @@
    Prints `commit <short> <rule>`, `blob <short> <path>:<line> <rule>` or `path <path> <rule>`: never a value, never a line,
    never a zone or an address. Exit 1 on any finding.
    node tools/scan_history.mjs [--range <rev-range>] [--json]
-   --range limits the commit, path and blob checks to what <rev-range> adds (the pre-push hook passes remote..local, so
-   contributors' merged commits already on the remote are not re-judged); without it, everything reachable from any ref. */
+   --range limits the commit, path and blob checks to what <rev-range> adds (the pre-push hook passes remote..local, or
+   '<local> --not --remotes=<remote>' for a new branch, so commits already on the remote are not re-judged); it may hold
+   several rev-list arguments separated by spaces. Without it, everything reachable from any ref. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -25,6 +26,7 @@ const REPO = path.resolve(HERE, '..');
 const ARGV = process.argv.slice(2);
 const JSON_OUT = ARGV.includes('--json');
 const RANGE = ARGV.includes('--range') ? ARGV[ARGV.indexOf('--range') + 1] : null;
+const RANGE_ARGS = RANGE ? RANGE.trim().split(/\s+/) : null;
 const git = (args, opts = {}) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 const OKMAIL = /(?:^|@)(?:dinglecraft\.invalid|users\.noreply\.github\.com|noreply\.github\.com)$|^noreply@(?:github|anthropic)\.com$/i;
 
@@ -52,7 +54,7 @@ function main() {
       for (const l of raw.split('\n\n').slice(1).join('\n\n').split('\n')) for (const [rule] of textHits(l)) add('tag', name, 'message ' + rule); } }
 
   /* commits */
-  const commits = git(['rev-list', ...(RANGE ? [RANGE] : ['--all'])]).split('\n').filter(Boolean);
+  const commits = git(['rev-list', ...(RANGE ? RANGE_ARGS : ['--all'])]).split('\n').filter(Boolean);
   for (const c of commits) {
     const raw = git(['cat-file', 'commit', c]);
     const cut = raw.indexOf('\n\n'), head = raw.slice(0, cut < 0 ? raw.length : cut).split('\n'), msg = cut < 0 ? '' : raw.slice(cut + 2);
@@ -67,7 +69,7 @@ function main() {
   }
 
   /* every object reachable from any ref: paths and blobs */
-  const objs = git(['rev-list', '--objects', ...(RANGE ? [RANGE] : ['--all'])]).split('\n').filter(Boolean).map((l) => { const i = l.indexOf(' '); return i < 0 ? [l, ''] : [l.slice(0, i), l.slice(i + 1)]; });
+  const objs = git(['rev-list', '--objects', ...(RANGE ? RANGE_ARGS : ['--all'])]).split('\n').filter(Boolean).map((l) => { const i = l.indexOf(' '); return i < 0 ? [l, ''] : [l.slice(0, i), l.slice(i + 1)]; });
   const paths = new Set(), blobPaths = new Map();
   for (const [sha, p] of objs) if (p) { paths.add(p); if (!blobPaths.has(sha)) blobPaths.set(sha, new Set()); blobPaths.get(sha).add(p); }
   for (const p of paths) { for (const [rule] of textHits(p)) add('path', p, rule); for (const r of fileRules(p, 0)) add('path', p, r); }

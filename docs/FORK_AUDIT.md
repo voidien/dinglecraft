@@ -263,7 +263,7 @@ one copy), *better* (adopt, maybe in Void Reclaimer too), *conflicts* (which sho
 | Stretch status command at the start of a session | Carry over as `tools/stretch-status.sh` (Phase 3 or 4) |
 | Use the waits; keep context small | Carry over. It matters more here, given the giant files |
 | Reports per stretch | Carry over |
-| The T14 and Omen lanes | Does not apply. Machines are a Phase 2 question |
+| The per-machine lanes | Does not apply. Machines are a Phase 2 question |
 | Agent tiers (model and effort per spawn), "spend on building, not checking" | Carry over (Phase 4) |
 | Other mods' code; Retro Diffusion | Do not apply. Their spirit is covered by Dan's no-paid-calls rule |
 | Where text goes: `CLAUDE.md` under 27,000 characters, `HANDOFF.md` under 8,000 (`ContextSizeTest`) | Carry over. Dan's `CLAUDE.md` is 14,958 characters; a merged set must stay under the cap |
