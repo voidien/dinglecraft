@@ -45,7 +45,8 @@ The current state only: what is next and what waits on the owner. Rules live in 
   blob (owner, 2026-12-09: no rewrite).
 - `tools/land.sh N --watch` waits for green CI and lands; from another branch it stays put and fast-forwards `main`
   (#69, #71).
-- Patch-note fragments (#77): `docs/patch-notes/`, folded into `PATCH_LOG` by `scripts/patch_fold.mjs` at a release.
+- Patch-note fragments (#77): `docs/patch-notes/`, folded into `PATCH_LOG` by `scripts/patch_fold.mjs` at a release;
+  `npm run release` refuses while one waits (#84).
 - New per-frame ticks register with `frameTickAdd` (#68); new test exports go on `VOX_EX` (#70).
 - The `dinglecraft-guard` Claude Code mod (#27), the mods check (#25, #30) and the guard's shell reader (#26, #29).
 
@@ -94,7 +95,5 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
 leave the page, and the answers go into the repo). A row left untouched keeps its default.
 
-- Four decided-alone rows from PRs 74 to 78 (kept unless undone): `d1209-da-land-redact`, `d1209-da-suite-dirs`,
-  `d1209-da-patch-fragments`, `d1209-da-c0-where`.
-- Ideas: `d1209-release-fragments` (`npm run release` refuses while fragments wait). Later: `d1209-debug-lookup` (when
-  the debug list passes about 30 KB).
+- Nothing open (2026-12-09, 18:35 UTC: every row answered; `docs/progress/owner-answers-1209-eve.md`).
+- Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
