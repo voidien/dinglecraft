@@ -1,7 +1,18 @@
 /* ---- dimensions: keys carry an 'n;'/'a;' prefix outside the overworld ---- */
 var DIM='over';
-function dimPfx(){return DIM==='over'?'':(DIM==='nether'?'n;':(DIM==='puppet'?'m;':'a;'));}
-function keyDim(k){return k[1]===';'?(k[0]==='n'?'nether':(k[0]==='m'?'puppet':'aether')):'over';}
+/* The dimension table (Void Mode step 1): one row per dimension. pfx is the save-key prefix, and the only field read so far;
+   floor (the block name at y 0, null for void), ceil (the first y of the roof, WH for none), grav (a factor on GRAV) and sky (the
+   updateSky branch) describe today's code and are pinned to it by tests/world/w_dims.js. A dimension not in the table keeps the
+   Aether's 'a;' keys, as it always has, so every old save loads. */
+const DIMS={
+  over:  {pfx:'',  floor:'BEDROCK',ceil:WH,  grav:1,sky:'day'},
+  nether:{pfx:'n;',floor:'BEDROCK',ceil:WH-3,grav:1,sky:'nether'},
+  aether:{pfx:'a;',floor:null,     ceil:WH,  grav:1,sky:'aether'},
+  puppet:{pfx:'m;',floor:'PG_SKIN',ceil:WH,  grav:1,sky:'puppet'}};
+const DIM_OF_PFX={n:'nether',m:'puppet',a:'aether'};
+function dimPfxOf(d){const r=Object.prototype.hasOwnProperty.call(DIMS,d)?DIMS[d]:null;return r?r.pfx:'a;';}
+function dimPfx(){return dimPfxOf(DIM);}
+function keyDim(k){return k[1]===';'?(DIM_OF_PFX[k[0]]||'aether'):'over';}
 function keyCore(k){return k[1]===';'?k.slice(2):k;}
 function dimP(k){
   if(keyDim(k)!==DIM)return null;
