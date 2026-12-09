@@ -11,7 +11,8 @@
 //     --jobs N      run up to N static/fake-clock entries at once; real-clock smokes always run alone (they budget by wall time)
 //     --no-build    test the existing build (default: scripts/build.mjs --strict first)
 //     --jitter N    run each picked suite N times on a drifting clock, seeds 1..N (tests/lib/jitter.js): finds a suite that leans
-//                   on the real clock; a failure prints the line that reproduces it
+//                   on the real clock; the same seed also seeds Math.random (tests/lib/seed.js); a failure prints the line that
+//                   reproduces it
 //   env: DC_BUILD (build dir, default build/), DC_DIST (default dist/), DC_OUT_DIR (suite outputs, default out/)
 //
 // Prints "name: <last line>" per run, like the legacy gate.sh. On a failure: the FAIL/CRASH/Error/first-divergence lines (<= 40),
@@ -41,6 +42,7 @@ const JOBS = Math.max(1, +(opt('--jobs') || 1) | 0);
 const JIT = has('--jitter') ? Number(opt('--jitter')) : 0;
 if (has('--jitter') && !(Number.isInteger(JIT) && JIT >= 1)) { console.error('gate: --jitter takes a whole number of runs, 1 or more'); process.exit(2); }
 const JITTER_JS = path.join(REPO, 'tests', 'lib', 'jitter.js');
+const SEED_JS = path.join(REPO, 'tests', 'lib', 'seed.js');
 const FULL = !ONCE && !TIER && !GROUPS && !ONLY && !JIT;
 
 const BUILD = path.resolve(process.env.DC_BUILD || path.join(REPO, 'build'));
@@ -101,13 +103,13 @@ const whenWhy = (e) => (e.when.file ? e.when.file + ' missing' : e.when.env + ' 
 function runOne(e, seed) {
   return new Promise((resolve) => {
     const env = { ...process.env, ...(e.env || {}), DC_BUILD: BUILD, DC_DIST: DIST, DC_OUT_DIR: OUT };
-    if (seed && e.kind === 'suite') env.DC_JITTER = seed + ',4'; else delete env.DC_JITTER;
+    if (seed && e.kind === 'suite') { env.DC_JITTER = seed + ',4'; env.DC_SEED = String(seed); } else { delete env.DC_JITTER; delete env.DC_SEED; }
     for (const k of e.unsetEnv || []) delete env[k];
     let cmd, args, cwd = REPO;
     if (e.kind === 'step') { cmd = e.cmd[0] === 'node' ? process.execPath : e.cmd[0]; args = e.cmd.slice(1); }
     else if (e.runIn === 'build') { cmd = process.execPath; args = [path.join(BUILD, path.basename(e.suite)), ...(e.args || [])]; cwd = BUILD; }
     else { cmd = process.execPath; args = [path.join(REPO, e.suite), ...(e.args || [])]; }
-    if (env.DC_JITTER) args = ['-r', JITTER_JS, ...args];
+    if (env.DC_JITTER) args = ['-r', JITTER_JS, '-r', SEED_JS, ...args];
     const t0 = Date.now();
     const p = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -132,7 +134,7 @@ function report(r) {
   if (!r.ok) {
     console.log(r.lines.filter((l) => /FAIL|CRASH|Error|first divergence|^   /.test(l)).slice(0, 40).join('\n'));
     console.log(`${r.e.name}${r.seed ? ' [seed ' + r.seed + ']' : ''}: ${r.last}`);
-    if (r.seed) console.log(`reproduce: npm run build && DC_JITTER=${r.seed},4 node -r ./tests/lib/jitter.js ${r.e.runIn === 'build' ? 'build/' + path.basename(r.e.suite) : r.e.suite}`);
+    if (r.seed) console.log(`reproduce: npm run build && DC_JITTER=${r.seed},4 DC_SEED=${r.seed} node -r ./tests/lib/jitter.js -r ./tests/lib/seed.js ${r.e.runIn === 'build' ? 'build/' + path.basename(r.e.suite) : r.e.suite}`);
     console.log(`GATE FAILED at ${r.e.name}`);
     failed++;
     return false;
