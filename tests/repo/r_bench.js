@@ -1,6 +1,7 @@
 // r_bench: the CPU bench's arithmetic and its scenario list, without a browser (tools/bench/). Stats, the map from a
 // line of the built html to its source file, the profile roll-up (idle and the bench's own GPU drain left out, native
-// WebGL kept apart from the game's JavaScript), the systems table, the baseline comparison, the committed count baseline.
+// WebGL kept apart from the game's JavaScript), the systems table, the baseline comparison, the committed count baseline;
+// and the memory soak (soak.mjs): the collections it finds in src/, the leak rule, its summary and its page code.
 // node tests/repo/r_bench.js
 // Last line "N passed, M failed".
 'use strict';
@@ -98,7 +99,35 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
   const pkg = JSON.parse(fs.readFileSync(path.join(P.REPO, 'package.json'), 'utf8'));
   ok('npm run bench runs the bench', (pkg.scripts || {}).bench === 'node tools/bench/bench.mjs');
   const drv = fs.readFileSync(path.join(P.TOOLS, 'bench', 'bench.mjs'), 'utf8');
-  ok('the bench drives the muted QA client and takes the heavy-job lock', /from '\.\.\/qa\/lib\/cdp\.mjs'/.test(drv) && /dinglecraft-verify\.lock/.test(drv) && /restoreOG\(\)/.test(drv));
+  const hv = fs.readFileSync(path.join(P.TOOLS, 'bench', 'heavy.mjs'), 'utf8');
+  ok('the bench drives the muted QA client and takes the heavy-job lock', /from '\.\.\/qa\/lib\/cdp\.mjs'/.test(drv) && /heavy\('bench'\)/.test(drv) && /dinglecraft-verify\.lock/.test(hv) && /restoreOG\(\)/.test(drv));
+
+  // ---- the soak -------------------------------------------------------------------------------------------------------------------
+  const cols = R.collections([{ name: 'core/a.js', text: 'const A=new Map(),B=new Set([1]);\nlet C=[];\n  const D=new Map();\nconst E=new Foo();\nvar F=[1];\nfunction g(){const H=new Map();}' },
+    { name: 'world/b.js', text: 'const A=new Set();\nconst I=1,J=new Set();' }]);
+  const cn = (n) => cols.find((c) => c.name === n);
+  ok('collections: every top-level Map, Set and empty array, later names in a declaration too', ['A', 'B', 'C', 'J'].every((n) => cn(n)) && cn('B').kind === 'Set' && cn('C').kind === 'Array');
+  ok('collections: not indented, not other classes, not filled arrays, the first file wins', !cn('D') && !cn('E') && !cn('F') && !cn('H') && cn('A').file === 'core/a.js' && cn('A').kind === 'Map');
+  ok('growth: a value rising every round after the warm-up is a leak', R.growth([10, 50, 60, 70, 80, 90]).leak === true);
+  ok('growth: a cache that fills during the warm-up and stays is not', R.growth([10, 500, 500, 501, 500, 500]).leak === false);
+  ok('growth: one jump is not, it must rise in three steps of four', R.growth([10, 10, 10, 10, 10, 50]).leak === false && R.growth([10, 10, 10, 20, 30, 50]).leak === true);
+  ok('growth: up and down is not', R.growth([5, 9, 20, 25, 18, 26, 19]).leak === false);
+  ok('growth: a rise below minAbs is not', R.growth([1, 2, 3, 4, 5], { minAbs: 3 }).leak === false && R.growth([1, 2, 3, 4, 6], { minAbs: 3 }).leak === true);
+  ok('growth: too few rounds after the warm-up says nothing', R.growth([1, 2, 3, 4]).leak === false);
+  const rounds = [0, 1, 2, 3, 4, 5].map((i) => ({ round: i, seconds: 1, metrics: { heapMB: 40 + i * 0.3, geometries: 700 + i * 90, chunks: 361 } }));
+  const fl = R.soakFlags(rounds);
+  ok('soakFlags: geometries rising 90 a round are flagged; 0.3 MB of heap a round and a steady count are not',
+    fl.length === 1 && fl[0].key === 'geometries' && fl[0].perRound === 90);
+  const smd = R.soakSummary({ version: 'x', date: '2026-01-01T00:00', webgl: 'w', round: 'r', rounds, errors: ['round 1: hr: boom'] });
+  ok('the soak summary lists the leaks, every round and the phase errors', /\| geometries \| 700 \| 1150 \|/.test(smd) && /\| 5 \| 41\.5 \|/.test(smd) && /round 1: hr: boom/.test(smd));
+  let sp = true; try { new vm.Script(S.SOAK); } catch (e) { sp = false; }
+  ok('the soak page code parses', sp);
+  ok('the soak round runs every phase, and Hyperreal goes back to OG inside it', ['fly', 'nether', 'aether', 'purgatory', 'hr', 'mobs', 'save'].every((p) => S.SOAK.includes("phase('" + p + "'")) &&
+    /setPack\('hr'\)[^]*setPack\('og'\)/.test(S.SOAK));
+  const sk = fs.readFileSync(path.join(P.TOOLS, 'bench', 'soak.mjs'), 'utf8');
+  ok('npm run soak runs the soak', (pkg.scripts || {}).soak === 'node tools/bench/soak.mjs');
+  ok('the soak is muted, takes the heavy-job lock, caps its rounds and writes under out/', /from '\.\.\/qa\/lib\/cdp\.mjs'/.test(sk) && /heavy\('soak'\)/.test(sk) &&
+    /restoreOG\(\)/.test(sk) && /Math\.min\(40,/.test(sk) && /'out', 'bench'/.test(sk) && /HeapProfiler\.collectGarbage/.test(sk));
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

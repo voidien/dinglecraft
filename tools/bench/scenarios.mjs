@@ -88,3 +88,40 @@ export const SCENARIOS = [
   { id: 'purgatory', title: 'Inside Puppet Purgatory, OG', stable: false,
     setup: `__bench.world('s');if(typeof __vox.mpEnterNow!=='function')throw new Error('no __vox.mpEnterNow');__vox.mpEnterNow();__bench.step(80);` },
 ];
+
+/* The soak round (tools/bench/soak.mjs), on one page that is never reloaded: the same seeded round again and again, so
+   anything the game keeps after a round shows up as growth. Each phase uses the game's own entry points, and a phase that
+   throws is recorded and skipped, never fatal:
+     fly    20 chunks out along +z and back (chunks created, meshed and evicted, the same ground every round)
+     dims   the Nether and the Aether through their portal travel, and Puppet Purgatory in and out
+     hr     Hyperreal tier 0 on, a few frames, then back to OG
+     mobs   30 mobs spawned around the player and killed (their drops despawn on their own, a few rounds later)
+     save   the world saved to storage and loaded back
+   __soak.read(names) returns the counts after a round: three.js memory, scene nodes, entities, chunks, DOM nodes, and the
+   size of every top-level collection named (soak.mjs lists them from src/). */
+export const SOAK = `window.__soak=(function(){
+  const V=__vox,Bn=__bench,S={errors:[]};
+  const phase=async function(name,fn){try{await fn();}catch(e){S.errors.push(name+': '+String(e&&e.message||e).slice(0,160));}};
+  const flags=function(){V.GR.mobSpawn=false;V.GR.dayCycle=false;if('mobGriefing' in V.GR)V.GR.mobGriefing=false;V.GR.god=true;};
+  const fly=function(n,yaw){V.P.yaw=yaw;Bn.onFrame=function(){const P=V.P;P.x-=Math.sin(P.yaw)*0.8;P.z-=Math.cos(P.yaw)*0.8;P.y=72;P.vy=0;};
+    Bn.paced(n);Bn.onFrame=null;};
+  S.start=function(){Bn.seed(1337);Bn.world('c');flags();return Bn.settle(900);};
+  S.round=async function(i){const t0=performance.now(),e0=S.errors.length;
+    await phase('fly',function(){fly(400,Math.PI);fly(400,0);Bn.settle(900);});
+    await phase('nether',function(){V.travelNether();Bn.paced(60);V.travelNether();Bn.settle(900);});
+    await phase('aether',function(){V.travelAether();Bn.paced(60);V.travelAether();Bn.settle(900);});
+    await phase('purgatory',function(){if(typeof V.mpEnterNow!=='function')throw new Error('no __vox.mpEnterNow');V.mpEnterNow();Bn.paced(80);
+      V.mpExitNow();flags();Bn.settle(900);});
+    await phase('hr',async function(){await V.setQuality(0);await V.setPack('hr');Bn.paced(40);await V.setPack('og');Bn.paced(10);});
+    await phase('mobs',function(){const P=V.P,kinds=['zombie','pig','cow','sheep','chicken','spider'].filter(k=>V.MOBT[k]);const mine=[];
+      for(let k=0;k<30;k++){const a=k/30*Math.PI*2,d=5+(k%4)*2;const n=V.entities.length;V.spawnMob(kinds[k%kinds.length],P.x+Math.cos(a)*d,P.y+1,P.z+Math.sin(a)*d);
+        if(V.entities.length>n)mine.push(V.entities[V.entities.length-1]);}
+      Bn.paced(20);for(const e of mine)if(!e.dead){e.hurtT=0;V.hurtMob(e,99999,0,0);}Bn.paced(40);});
+    await phase('save',async function(){if(!(await V.saveToStorage('soak',true)))throw new Error('save failed');await V.loadWorldByName('soak');flags();Bn.settle(900);Bn.paced(10);});
+    return {seconds:+((performance.now()-t0)/1000).toFixed(1),errors:S.errors.slice(e0)};};
+  S.read=function(names){const I=renderer.info,M={geometries:I.memory.geometries,textures:I.memory.textures,programs:I.programs?I.programs.length:null,
+      entities:V.entities.length,chunks:V.chunks.size,domNodes:document.getElementsByTagName('*').length};
+    let n=0;scene.traverse(function(){n++;});M.sceneNodes=n;
+    for(const k of names){try{const v=(0,eval)(k);M['coll:'+k]=v instanceof Map||v instanceof Set?v.size:Array.isArray(v)?v.length:null;}catch(e){}}
+    for(const k in M)if(M[k]==null)delete M[k];return M;};
+  return S;})();`;

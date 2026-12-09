@@ -181,3 +181,58 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   fs.writeFileSync(path.join(path.dirname(file), 'summary.md'), md);
   process.stdout.write(md);
 }
+
+// ---- the soak (tools/bench/soak.mjs) --------------------------------------------------------------------------------------
+
+/* Every collection the game keeps at the top level of its one script: `const|let|var NAME = new Map(...)`, `new Set(...)` or
+   `[]`, including later names in the same declaration. files: [{name, text}] in ORDER.txt order. Returns [{name, kind, file}]. */
+export function collections(files) {
+  const out = new Map();
+  for (const f of files) for (const line of f.text.split('\n')) {
+    if (!/^(const|let|var) /.test(line)) continue;
+    const re = /(?:^(?:const|let|var) |,\s*)([A-Za-z_$][\w$]*)\s*=\s*(new (Map|Set)\(|\[\])/g; let m;
+    while ((m = re.exec(line))) if (!out.has(m[1])) out.set(m[1], { name: m[1], kind: m[3] || 'Array', file: f.name });
+  }
+  return [...out.values()];
+}
+
+/* A probable leak: after the warm-up rounds, the value rose in at least three steps of four and by at least minAbs overall.
+   A cache that fills once and stays, or a count that goes up and down with what is near, is not flagged. */
+export function growth(series, o) {
+  o = o || {}; const skip = o.skip == null ? 2 : o.skip, minAbs = o.minAbs == null ? 3 : o.minAbs;
+  const s = (series || []).slice(skip).filter((v) => typeof v === 'number' && isFinite(v));
+  if (s.length < 3) return { leak: false, rise: 0, ups: 0, steps: Math.max(0, s.length - 1) };
+  let ups = 0; for (let i = 1; i < s.length; i++) if (s[i] > s[i - 1]) ups++;
+  const steps = s.length - 1, rise = +(s[s.length - 1] - s[0]).toFixed(3);
+  return { leak: ups >= Math.ceil(steps * 0.75) && rise >= minAbs, rise, ups, steps, perRound: +(rise / steps).toFixed(3) };
+}
+
+export const SOAK_KEYS = ['heapMB', 'geometries', 'textures', 'programs', 'sceneNodes', 'entities', 'chunks', 'domNodes'];
+
+/* rounds: [{round, metrics: {key: number}}]. Every metric gets growth(); heap in MB needs 2 MB, counts 3. */
+export function soakFlags(rounds) {
+  const keys = new Set(); for (const r of rounds) for (const k in r.metrics) keys.add(k);
+  const flags = [];
+  for (const k of [...keys].sort()) {
+    const s = rounds.map((r) => r.metrics[k]), g = growth(s, { minAbs: k === 'heapMB' ? 2 : 3 });
+    if (g.leak) flags.push(Object.assign({ key: k, first: s[0], last: s[s.length - 1] }, g));
+  }
+  return flags.sort((a, b) => (b.key === 'heapMB') - (a.key === 'heapMB') || b.rise - a.rise);
+}
+
+export function soakSummary(res) {
+  const L = [`# Soak ${res.version}, ${res.date.slice(0, 16).replace('T', ' ')} UTC`, '',
+    `${res.rounds.length} rounds on one page (${res.round}), a garbage collection forced before each reading. ` +
+    `Software WebGL (${res.webgl}); counts are the same on any machine, the heap is this browser's.`, ''];
+  const flags = soakFlags(res.rounds);
+  L.push('## Probable leaks', '');
+  if (!flags.length) L.push('Nothing grew round after round past the warm-up (rounds 0 and 1).');
+  else {
+    L.push('| what | round 0 | last | rise after warm-up | per round | rounds rising |', '|---|---|---|---|---|---|');
+    for (const f of flags) L.push(`| ${f.key} | ${f.first} | ${f.last} | ${f.rise} | ${f.perRound} | ${f.ups} of ${f.steps} |`);
+  }
+  L.push('', '## Every round', '', '| round | ' + SOAK_KEYS.join(' | ') + ' | seconds |', '|' + '---|'.repeat(SOAK_KEYS.length + 2));
+  for (const r of res.rounds) L.push(`| ${r.round} | ` + SOAK_KEYS.map((k) => r.metrics[k] == null ? '-' : r.metrics[k]).join(' | ') + ` | ${r.seconds} |`);
+  if (res.errors && res.errors.length) L.push('', '## Errors', '', ...res.errors.map((e) => '- ' + e));
+  return L.join('\n') + '\n';
+}
