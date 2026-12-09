@@ -62,6 +62,7 @@ Each item is one PR from the latest `main`.
    block entity, each canvas drop held by reference, and Dan's count). Normally the easel goes at f1, the sweep drops
    the canvas at f13 and it lands on the crater floor (y 0) by f66. Read that from the next CI miss rather than guess.
    Ruled out by reading: the nuke's drop sweep, despawn by age, merging, bots.
+   `--jitter` now seeds `Math.random` too (#104).
 2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): the always-run summary
    check is built: the `ci done` job passes only when every job passed or was skipped on purpose by the docs-only
    switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
@@ -97,6 +98,6 @@ Every open question and idea is on the Running Decisions page; answered rows lea
 A row left untouched keeps its default.
 
 - Nothing open. The 21:59 UTC answers (`docs/progress/owner-answers-1209-late.md`): ships at 60 blocks/s everywhere
-  for now; #89 and #90 kept; yes to `d1209-idea-dc-seed` (a `DC_SEED` preload) and to `d1209-idea-seed-c0` (seed
+  for now; #89 and #90 kept; yes to `d1209-idea-dc-seed` (built: `DC_SEED`, #104) and to `d1209-idea-seed-c0` (seed
   `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
