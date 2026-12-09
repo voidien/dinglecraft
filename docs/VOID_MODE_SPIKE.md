@@ -97,5 +97,26 @@ each, node 26:
 | 16-cube drop, mean | 0.40-0.43 | 0.34-0.41 |
 | 16-cube free flight | 0.10 | 0.06 |
 
-At rest the fleet still costs about 2 ms: resting ships solve every contact each frame. Warm starting (keeping each
-contact's impulse between steps) and sleep are the next performance step.
+At rest the fleet still costs about 2 ms: resting ships solve every contact each frame.
+
+**Step 2, warm starting and sleep.**
+
+- **Warm starting:** a corner that touches the same cell face as in the substep before starts with that substep's
+  impulses (scaled when the substep length changes), so a resting contact holds the ship instead of being solved from
+  nothing each time. A 2 x 10 x 2 tower standing on its end jittered at up to 0.16 blocks/s without it and is still
+  with it (`r_spike`). On the terrain the skiff comes to rest at frame 230 instead of 323 and slides 6.6 blocks
+  instead of 14.6.
+- **Sleep:** a body whose every point moves under `SLEEP_V` (0.05 blocks/s) for `SLEEP_FRAMES` (30) steps in a row
+  sleeps: `step()` returns at once and the body keeps its place, whatever the world does. `wake(b)` starts it again;
+  the game will call it on a block edit near a ship, a push or a contact from another ship (Phase 4).
+- The bench takes `--no-warm` and `--no-sleep` to compare. Ms a frame:
+
+| Fleet, 32 skiffs | neither | warm | warm and sleep |
+|---|---|---|---|
+| mean over the run | 1.96 | 1.89 | 0.49 |
+| all at rest | 2.02 | 1.93 | 0.001 |
+
+- **Still open: slopes.** The 16-cube on the hillside slides 41 blocks either way, and on a toy 1:2 staircase a 4-cube
+  reaches 44 blocks/s. Warm starting does not touch it, so the cause is elsewhere, likely the contact normals on stepped
+  terrain (each corner pushes out of the nearest open face of its cell, which on a staircase is often a riser, facing
+  downhill). That is the next step, before ship against ship.

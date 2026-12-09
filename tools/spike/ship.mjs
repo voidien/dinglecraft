@@ -2,7 +2,7 @@
 /* ship.mjs: the Void Mode physics spike (Phase 0). Boots the game headless (tests/lib/c_boot.js), then runs the same ship
    scenarios on the custom JS body (rigid.mjs) and, when it is installed, on the Rapier engine, against the game's own world.
    It also times chunk generation and meshing, for the top speed a ship can fly before the chunk loader falls behind.
-     node tools/spike/ship.mjs [--json]           (npm run build first)
+     node tools/spike/ship.mjs [--json] [--no-warm] [--no-sleep]     (npm run build first)
    Rapier is never part of the repo or the build. To include it, install it into the gitignored out/ folder:
      npm install --prefix out/spike --no-save @dimforge/rapier3d-compat@0.21.0
    Results: docs/VOID_MODE_SPIKE.md. Writes only out/spike/results.json. */
@@ -17,6 +17,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const OUT = path.join(ROOT, 'out/spike');
 const RAPIER_PATH = path.join(OUT, 'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs');
 const JSON_OUT = process.argv.includes('--json');
+/* --no-warm: no warm starting; --no-sleep: bodies never sleep (to compare the custom body with and without them) */
+const OPTS = { warm: !process.argv.includes('--no-warm'), sleep: process.argv.includes('--no-sleep') ? 0 : undefined };
 const log = (...a) => { if (!JSON_OUT) console.log(...a); };
 
 const boot = require('../../tests/lib/c_boot.js');
@@ -80,7 +82,7 @@ function jsDrop(cells, frames = 600) {
   const sh = R.shape(cells), b = R.body(sh, R.v3(DROP.x, DROP.y, DROP.z), R.qaxis(R.v3(1, 0, 0.5), 0.25));
   const ms = [], deep = []; let rest = -1, contacts = 0;
   for (let f = 0; f < frames; f++) {
-    const t = now(); R.step(b, solid, DT); ms.push(now() - t);
+    const t = now(); R.step(b, solid, DT, OPTS); ms.push(now() - t);
     contacts = Math.max(contacts, b.contacts);
     deep.push(depth(sh, b.x, b.q).max);
     if (rest < 0 && f > 30 && Math.hypot(b.v.x, b.v.y, b.v.z) < 0.05 && Math.hypot(b.w.x, b.w.y, b.w.z) < 0.05) rest = f;
@@ -93,21 +95,21 @@ function jsDrop(cells, frames = 600) {
 function jsRam(speed, start = RAM, wall = WALL, frames = 240) {
   const sh = R.shape(skiff()), b = R.body(sh, R.v3(start.x, start.y, start.z)); b.v = R.v3(speed, 0, 0);
   let front = -1e9, maxD = 0; const ms = [];
-  for (let f = 0; f < frames; f++) { const t = now(); R.step(b, solid, DT, { g: 0 }); ms.push(now() - t);
+  for (let f = 0; f < frames; f++) { const t = now(); R.step(b, solid, DT, { ...OPTS, g: 0 }); ms.push(now() - t);
     for (const l of sh.pts) front = Math.max(front, b.x.x + R.qrot(b.q, l).x);
     maxD = Math.max(maxD, depth(sh, b.x, b.q).max); }
   return { speed, wall: wall.x1 - wall.x0 + 1, frontMax: +(front - wall.x0).toFixed(2), through: b.x.x > wall.x1 + 1, maxDepth: +maxD.toFixed(3), ms: stats(ms) };
 }
 function jsFree(cells, frames = 300) {             /* in space, nothing near: the cost of the body alone */
   const sh = R.shape(cells), b = R.body(sh, R.v3(X0, 300, Z0)); b.v = R.v3(5, 0, 2); b.w = R.v3(0.2, 0.5, 0.1);
-  const ms = []; for (let f = 0; f < frames; f++) { const t = now(); R.step(b, solid, DT, { g: 0 }); ms.push(now() - t); }
+  const ms = []; for (let f = 0; f < frames; f++) { const t = now(); R.step(b, solid, DT, { ...OPTS, g: 0 }); ms.push(now() - t); }
   return { voxels: cells.length, corners: sh.pts.length, ms: stats(ms) };
 }
 function jsFleet(frames = 600) {
   const sh = R.shape(skiff()), bs = FLEET.map((s, i) => R.body(sh, R.v3(s.x, s.y, s.z), R.qaxis(R.v3(1, 0, 0.5), 0.25 + i * 0.01)));
   const ms = []; let rest = -1, maxD = 0;
   for (let f = 0; f < frames; f++) {
-    const t = now(); for (const b of bs) R.step(b, solid, DT); ms.push(now() - t);
+    const t = now(); for (const b of bs) R.step(b, solid, DT, OPTS); ms.push(now() - t);
     if (f % 10 === 0) for (const b of bs) maxD = Math.max(maxD, depth(sh, b.x, b.q).max);
     if (rest < 0 && f > 30 && bs.every(b => Math.hypot(b.v.x, b.v.y, b.v.z) < 0.05 && Math.hypot(b.w.x, b.w.y, b.w.z) < 0.05)) rest = f;
   }
@@ -204,7 +206,7 @@ function chunkCost() {
     maxSpeed60fps: +(budget / perCol * 16).toFixed(1), maxSpeed30fps: +(8 * 30 / perCol * 16).toFixed(1) };
 }
 
-const res = { node: process.version, start: { x: X0, z: Z0 }, drop: DROP, ram: RAM, wall: WALL, ram2: RAM2, wall2: WALL2 };
+const res = { node: process.version, opts: OPTS, start: { x: X0, z: Z0 }, drop: DROP, ram: RAM, wall: WALL, ram2: RAM2, wall2: WALL2 };
 res.js = { drop_skiff: jsDrop(skiff()), drop_cube10: jsDrop(cube(10)), drop_cube16: jsDrop(cube(16)),
   ram: [10, 30, 60, 120].map(s => jsRam(s)), ramThin: [10, 30, 60, 120, 240].map(s => jsRam(s, RAM2, WALL2)), free: [skiff(), cube(10), cube(16)].map(c => jsFree(c)), aboard: aboard(), fleet: jsFleet() };
 res.rapier = await rapier();

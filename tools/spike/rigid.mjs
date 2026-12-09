@@ -2,7 +2,8 @@
    voxels moving as one body; the world is any solid(x,y,z) test on integer cells. No game code here: the runner (ship.mjs)
    passes the game's solidAt. Contacts are the corners of the ship's surface voxels found inside a solid world cell; the
    solver is sequential impulses with a Baumgarte bias, and substeps keep each point's move under 0.25 blocks (no tunnelling). step() works on scalars and typed arrays only (after
-   the spike, the owner's go on growing this body: performance first). */
+   the spike, the owner's go on growing this body: performance first), warm-starts each corner's contact from the substep
+   before, and puts a body that stays still to sleep until wake(b). */
 
 export const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z), sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -51,7 +52,7 @@ export function pen(solid, p) {
   return r === 0 ? null : r === 2 ? { d: 1, n: null } : { d: o[0], n: v3(o[1], o[2], o[3]) };   /* 2: buried, no open face next to it */
 }
 
-export function body(sh, pos, q) { return { sh, x: { ...pos }, q: q || qid(), v: v3(), w: v3(), contacts: 0 }; }
+export function body(sh, pos, q) { return { sh, x: { ...pos }, q: q || qid(), v: v3(), w: v3(), contacts: 0, still: 0, asleep: false }; }
 export const worldPoint = (b, l) => add(b.x, qrot(b.q, l));
 
 /* contacts live in one Float64Array per body, CS numbers each: r(0-2) n(3-5) d(6) k(7) t1(8-10) t2(11-13) kt1(14) kt2(15)
@@ -77,13 +78,15 @@ const PO = new Float64Array(4);
 export function step(b, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const sh = b.sh, P = sh.P, np = P.length / 3, im = 1 / sh.mass, Ii = sh.Iinv;
-  if (!b.cbuf || b.cbuf.length < np * CS) b.cbuf = new Float64Array(np * CS);
-  const C = b.cbuf;
+  if (b.asleep) { b.contacts = 0; b.substeps = 0; return b; }
+  if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); }
+  const C = b.cbuf, WS = b.warm, CI = b.cid, warm = opts.warm ?? true;
   let px = b.x.x, py = b.x.y, pz = b.x.z, vx = b.v.x, vy = b.v.y, vz = b.v.z, wx = b.w.x, wy = b.w.y, wz = b.w.z;
   let qw = b.q.w, qx = b.q.x, qy = b.q.y, qz = b.q.z;
   const speed = Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius;
   const n = Math.min(32, Math.max(1, Math.ceil(speed * dt / 0.25)));
-  const h = dt / n;
+  const h = dt / n, hs = b.hPrev ? h / b.hPrev : 1;          /* impulses scale with the substep: rescale last step's */
+  b.hPrev = h;
   let touched = 0;
   for (let s = 0; s < n; s++) {
     vy += g * h;
@@ -108,8 +111,8 @@ export function step(b, solid, dt, opts = {}) {
       const rx = r0 * lx + r1 * ly + r2 * lz, ry = r3 * lx + r4 * ly + r5 * lz, rz = r6 * lx + r7 * ly + r8 * lz;
       const hit = penInto(solid, px + rx, py + ry, pz + rz, PO);
       if (!hit) continue;
-      let nx, ny, nz;
-      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; }
+      let nx, ny, nz, code = 0;
+      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = 1 + (nx ? (nx > 0 ? 0 : 1) : ny ? (ny > 0 ? 2 : 3) : (nz > 0 ? 4 : 5)); }
       else { const ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx, m = Math.hypot(ux, uy, uz);
         if (m > 1e-6) { nx = -ux / m; ny = -uy / m; nz = -uz / m; } else { nx = 0; ny = 1; nz = 0; } }
       let tx, ty, tz;
@@ -121,7 +124,23 @@ export function step(b, solid, dt, opts = {}) {
       C[o + 7] = km(rx, ry, rz, nx, ny, nz);
       C[o + 8] = tx; C[o + 9] = ty; C[o + 10] = tz; C[o + 11] = sx; C[o + 12] = sy; C[o + 13] = sz;
       C[o + 14] = km(rx, ry, rz, tx, ty, tz); C[o + 15] = km(rx, ry, rz, sx, sy, sz);
-      C[o + 16] = 0; C[o + 17] = 0; C[o + 18] = 0; C[o + 19] = NaN;
+      C[o + 19] = (vx + wy * rz - wz * ry) * nx + (vy + wz * rx - wx * rz) * ny + (vz + wx * ry - wy * rx) * nz;
+      /* warm start: the same corner against the same face as the substep before keeps its impulses */
+      CI[nc - 1] = i;
+      if (warm && code && WS[4 * i + 3] === code) { C[o + 16] = WS[4 * i] * hs; C[o + 17] = WS[4 * i + 1] * hs; C[o + 18] = WS[4 * i + 2] * hs; }
+      else { C[o + 16] = 0; C[o + 17] = 0; C[o + 18] = 0; }
+      WS[4 * i + 3] = -code;                                                      /* marked: written back after the solve */
+    }
+    for (let i = 0; i < np; i++) if (WS[4 * i + 3] > 0) WS[4 * i + 3] = 0;        /* a corner out of contact forgets */
+    for (let c = 0; c < nc; c++) {
+      const o = c * CS, i = CI[c]; WS[4 * i + 3] = -WS[4 * i + 3];
+      const jn = C[o + 16], j1 = C[o + 17], j2 = C[o + 18];
+      if (jn === 0 && j1 === 0 && j2 === 0) continue;
+      const rx = C[o], ry = C[o + 1], rz = C[o + 2];
+      const dx = C[o + 3] * jn + C[o + 8] * j1 + C[o + 11] * j2, dy = C[o + 4] * jn + C[o + 9] * j1 + C[o + 12] * j2, dz = C[o + 5] * jn + C[o + 10] * j1 + C[o + 13] * j2;
+      vx += dx * im; vy += dy * im; vz += dz * im;
+      const cx = ry * dz - rz * dy, cy = rz * dx - rx * dz, cz = rx * dy - ry * dx;
+      wx += W0 * cx + W1 * cy + W2 * cz; wy += W3 * cx + W4 * cy + W5 * cz; wz += W6 * cx + W7 * cy + W8 * cz;
     }
     if (nc > touched) touched = nc;
     for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
@@ -133,7 +152,6 @@ export function step(b, solid, dt, opts = {}) {
       const nx = C[o + 3], ny = C[o + 4], nz = C[o + 5];
       let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx;
       const vn = ux * nx + uy * ny + uz * nz;
-      if (C[o + 19] !== C[o + 19]) C[o + 19] = vn;
       const target = Math.max(beta / h * Math.max(0, C[o + 6] - slop), -e * Math.min(C[o + 19], 0));
       let j = (target - vn) / C[o + 7];
       const old = C[o + 16]; C[o + 16] = Math.max(0, old + j); j = C[o + 16] - old;
@@ -148,6 +166,7 @@ export function step(b, solid, dt, opts = {}) {
         if (jt !== 0) apply(dx, dy, dz, jt);
       }
     }
+    for (let c = 0; c < nc; c++) { const o = c * CS, i = CI[c]; WS[4 * i] = C[o + 16]; WS[4 * i + 1] = C[o + 17]; WS[4 * i + 2] = C[o + 18]; }
     px += vx * h; py += vy * h; pz += vz * h;
     /* q += h/2 (0,w) q */
     const dw = -wx * qx - wy * qy - wz * qz, dx = wx * qw + wy * qz - wz * qy, dy = -wx * qz + wy * qw + wz * qx, dz = wx * qy - wy * qx + wz * qw;
@@ -156,8 +175,16 @@ export function step(b, solid, dt, opts = {}) {
   }
   b.x = v3(px, py, pz); b.v = v3(vx, vy, vz); b.w = v3(wx, wy, wz); b.q = { w: qw, x: qx, y: qy, z: qz };
   b.contacts = touched; b.substeps = n;
+  /* sleep: still (every point under SLEEP_V blocks/s) for SLEEP_FRAMES steps in a row. A sleeping body costs nothing
+     until wake(b): the caller wakes it when something changes near it (a block edit, a push, another ship). */
+  const sleepAfter = opts.sleep ?? SLEEP_FRAMES;
+  if (sleepAfter > 0 && Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius < SLEEP_V) {
+    if (++b.still >= sleepAfter) { b.asleep = true; b.v = v3(); b.w = v3(); }
+  } else b.still = 0;
   return b;
 }
+export const SLEEP_V = 0.05, SLEEP_FRAMES = 30;
+export function wake(b) { b.asleep = false; b.still = 0; return b; }
 
 /* the ship as a block source for things aboard (the player in ship coordinates: the Floor Magnet's field). get answers the
    ship's grid only, so the game's own moveBody collides against the deck however the ship moves or turns. */

@@ -69,8 +69,8 @@ Each item is one PR from the latest `main`.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
    (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`. The owner chose custom JS and asked for it grown first (2026-12-09):
-   performance, ship against ship, fixed and hinge joints, islands; 32 awake ships at 60 fps. Step 1 (performance)
-   landed. Then the ships phase (the draft's Phase 4) on the owner's go.
+   performance, ship against ship, fixed and hinge joints, islands; 32 awake ships at 60 fps. Landed: typed arrays,
+   warm starting, sleep. Next: slopes, then ship against ship. At the end, a full write-up (the owner asked).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
