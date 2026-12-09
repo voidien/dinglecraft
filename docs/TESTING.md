@@ -126,6 +126,10 @@ A change of docs only (Markdown anywhere, everything under `docs/`) runs the `re
 read docs, and skips the other groups and the brain: a first job asks `tools/ci_changes.mjs`, and any doubt (a new
 branch, a force push, a git error) runs everything. `tests/repo/r_ci_changes.js` keeps the rule and the wiring.
 
+A last job, `ci done`, always runs and passes only when every other job passed or was skipped on purpose by that
+switch (`tools/ci_changes.mjs --done`): it is the one check branch protection can require for every change, docs-only
+included. `r_ci_changes.js` checks that it needs every job in the workflow.
+
 ### Optional steps
 
 The gate runs these only when their inputs exist: the brain self-test (when `brain/node_modules` is installed), the

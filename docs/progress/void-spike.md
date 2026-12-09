@@ -14,8 +14,8 @@
 
 ## Decisions pending (for the owner)
 
-- (d1209-vm-physics-route) The route: custom JS, by your rule (both engines work). Default: custom JS; Phase 1 waits on
-  your go either way.
+- (d1209-vm-physics-route) The route: custom JS, by your rule (both engines work). Default: custom JS; the ships phase
+  (Phase 4) waits on your go either way.
 - (d1209-vm-ship-speed) The speed cap per dimension. Default until a browser measure: about 60 blocks/s in the
   Overworld, under the 112 blocks/s ceiling at 30 fps; space and the other dimensions use the same cap until measured.
 - (d1209-da-void-spike) The spike's shape, decided alone: a headless bench under `tools/spike/`, Rapier only in the
