@@ -215,5 +215,11 @@ space, and the other ship's corners are flipped, so every normal points from b t
 ship's sphere or box are skipped before any lookup. Two skiffs overlapping by a cabin's width (136 contacts, 272 corners
 each): 0.018 ms a pair. Known gap, as with the terrain: a corner lying exactly on the other ship's side boundary (two
 ships level on the same grid) takes a sideways face at depth 0; the solve will choose the face by relative motion as
-`step` does. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
+`step` does. Measured after the stretch (a scratch probe of `contacts`): this blocks the solve. A 1×1×4 beam resting
+exactly aligned on another, sunk 0.05 or 0.3, gives 8 contacts, every one sideways at depth 0, and none upward, so it
+would sink through. A 4-cube on an aligned 4-cube gives 24 upward and 8 sideways at depth 0, and the sideways ones,
+pointing out of both ends, would hold the top cube against sliding either way. Offset off the grid (0.3, 0.4) or by
+half a block, every contact points up. Two ships flush side by side on the grid get only depth-0 sideways contacts,
+which is right there. So a corner's way out of the other ship must come from their relative motion (the entry face,
+as `penInto` takes `prev` for the terrain), kept per pair, before the solve can rest ships on each other. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
 substeps on the relative speed.
