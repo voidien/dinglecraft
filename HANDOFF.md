@@ -50,8 +50,9 @@ Each item is one PR from the latest `main`.
    not reproduced in 42 local runs, nor in 18 under jittered `performance.now()` clocks (2026-12-09). The canvas comes
    out through `crSweep`/`crLost` once the crater deleted its easel's block entity. Next time: try node 22 (CI's) and
    instrument where that drop goes (`crSpawnWork`, `removeEnt`) rather than guess.
-2. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the draft plan's twelve questions. Before any code: draft
-   three options each for the story and names on a page, then the file list for the first step (the block-source
+2. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the draft plan's twelve questions. The story and name
+   options are drafted on the Running Decisions page (five `d1209-vm-*` rows, 2026-12-09). Before any code: the
+   owner's picks, then the file list for the first step (the block-source
    refactor and the dimension table), then the owner's go.
 3. The rest of Phase 3: `tools/pr.sh` and `tools/land.sh`; the secrets scanner's user and host rules (audit F4);
    `.claude/agents/reviewer.md`; skills (`verify`, `new-feature`, `new-block`, `browser-qa`); `tools/fault.mjs`;
@@ -78,5 +79,6 @@ The Running Decisions page holds each with its options; a row left untouched kee
 
 - `d1209-dcguard-install`: install the guard mod on the owner's other machine.
 - `d1209-vm-height-pick`: space at 2× or 3× the 80-block slab.
+- The Void Mode story and names: one pick in each of the five rows of the page's "Void Mode story and names" group.
 - The private mirror on the owner's forge (its address only ever in a local file).
 - Phase 4: which machines run sessions.

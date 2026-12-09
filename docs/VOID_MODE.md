@@ -52,5 +52,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 ## Still the owner's
 
 - The space height: 2× or 3× the slab.
-- The story and names, from the drafted options.
+- The story and names, from the drafted options: five rows on the Running Decisions page, in the group "Void Mode story
+  and names" (`d1209-vm-name-suit`, `d1209-vm-story-ruin`, `d1209-vm-name-plate`, `d1209-vm-name-dust`,
+  `d1209-vm-name-portal`), three options each, recommended first.
 - The file list and the go, before any code.
