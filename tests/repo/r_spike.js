@@ -1,7 +1,8 @@
 // r_spike: the Void Mode physics spike's custom rigid body (tools/spike/rigid.mjs, docs/VOID_MODE_SPIKE.md), on toy worlds with
 // no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
 // the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
-// speed, and ship coordinates to world and back. The game-world runs are tools/spike/ship.mjs (not part of any tier).
+// speed, ship coordinates to world and back, warm starting (a tall tower stands still) and sleep (a body at rest stops
+// costing anything until wake). The game-world runs are tools/spike/ship.mjs (not part of any tier).
 // node tests/repo/r_spike.js
 // Last line "N passed, M failed".
 'use strict';
@@ -33,12 +34,12 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
 
   /* coming to rest */
   { const b = R.body(sp, R.v3(0, 15, 0), R.qaxis(R.v3(1, 0, 1), 0.3)); let deep = 0;
-    for (let f = 0; f < 300; f++) { R.step(b, floor, 1 / 60); for (const l of sp.pts) { const h = R.pen(floor, R.worldPoint(b, l)); if (h) deep = Math.max(deep, h.d); } }
+    for (let f = 0; f < 300; f++) { R.step(b, floor, 1 / 60, { sleep: 0 }); for (const l of sp.pts) { const h = R.pen(floor, R.worldPoint(b, l)); if (h) deep = Math.max(deep, h.d); } }
     const v = Math.hypot(b.v.x, b.v.y, b.v.z), w = Math.hypot(b.w.x, b.w.y, b.w.z);
     ok('a tilted plate dropped 5 blocks rests flat on the floor (centre 10.5), still, sinking under 0.2 on landing (' + b.x.y.toFixed(3) + ', ' + deep.toFixed(3) + ')',
       Math.abs(b.x.y - 10.5) < 0.02 && v < 0.01 && w < 0.01 && deep < 0.2); }
   { const sh = R.shape(cube(16)), b = R.body(sh, R.v3(0, 30, 0), R.qaxis(R.v3(1, 0, 0.5), 0.25));
-    for (let f = 0; f < 900; f++) R.step(b, floor, 1 / 60);
+    for (let f = 0; f < 900; f++) R.step(b, floor, 1 / 60, { sleep: 0 });
     ok('a turned 16-cube (4096 voxels) comes to rest on its face (centre 18)', Math.abs(b.x.y - 18) < 0.02 && Math.hypot(b.v.x, b.v.y, b.v.z) < 0.01); }
 
   /* no tunnelling */
@@ -59,6 +60,24 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     const back = R.toShip(b, R.toWorld(b, p)), src = R.shipSource(sp, 7, 0);
     ok('ship coordinates to world and back give the same point', Math.hypot(back.x - p.x, back.y - p.y, back.z - p.z) < 1e-9);
     ok('the ship as a block source answers its own grid only', src.get(0, 0, 0) === 7 && src.get(4, 0, 4) === 7 && src.get(5, 0, 0) === 0 && src.get(0, 1, 0) === 0 && src.chunk(0, 0) === null); }
+
+  /* warm starting: each corner keeps its impulse from the substep before, so a tall, narrow ship standing on its end is
+     held still rather than nudged afresh every substep (without it this tower jitters at about 0.16 blocks a second) */
+  { const sh = R.shape(cube(2).flatMap(([i, , k]) => Array.from({ length: 10 }, (_, j) => [i, j, k])).filter((c, n, a) => a.findIndex(d => d.join() === c.join()) === n));
+    const b = R.body(sh, R.v3(1, 15.01, 1)); let maxv = 0;
+    for (let f = 0; f < 900; f++) { R.step(b, floor, 1 / 60, { sleep: 0 }); if (f > 200) maxv = Math.max(maxv, Math.hypot(b.v.x, b.v.y, b.v.z) + Math.hypot(b.w.x, b.w.y, b.w.z)); }
+    ok('warm starting: a 2x10x2 tower (' + sh.mass + ' voxels) standing on a floor stays still (' + maxv.toExponential(1) + ' blocks/s at most after frame 200)',
+      sh.mass === 40 && maxv < 1e-3 && Math.abs(b.x.y - 15) < 0.02); }
+
+  /* sleep */
+  { const b = R.body(sp, R.v3(0, 12, 0)); let at = -1;
+    for (let f = 0; f < 300 && at < 0; f++) { R.step(b, floor, 1 / 60); if (b.asleep) at = f; }
+    ok('sleep: a plate at rest on a floor falls asleep (frame ' + at + ')', at > 0 && at < 300 && b.v.y === 0);
+    const x = { ...b.x }, q = { ...b.q };
+    for (let f = 0; f < 60; f++) R.step(b, () => false, 1 / 60);
+    ok('sleep: a sleeping body does not move, even with the floor gone', b.asleep && b.x.x === x.x && b.x.y === x.y && b.x.z === x.z && b.q.w === q.w && b.contacts === 0);
+    R.wake(b); for (let f = 0; f < 60; f++) R.step(b, () => false, 1 / 60);
+    ok('sleep: wake(b) and it falls (' + b.x.y.toFixed(2) + ')', !b.asleep && b.x.y < x.y - 5); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

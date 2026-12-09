@@ -44,6 +44,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 | `d1209-vm-physics-route` | Which physics route do ships use? | **Custom JS, grown into what Rapier would have given**: performance first, then ship against ship, then joints, then islands, as a bench under `tools/spike/` before ships (Phase 4). |
 | (in chat) | How many awake ships should the body carry at 60 fps? | **32.** |
 | (in chat) | Which joints first? | **Fixed and hinge** (docking and welds; doors, turrets, rotors). |
+| (in chat) | A write-up? | **Yes: when the custom physics is finished, a full write-up, as detailed as it can be**: how the body works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs, testing and debugging, and how it joins the game in Phase 4. |
 
 ## What the answers change in the plan
 
@@ -80,6 +81,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   `moveBody` works unchanged. The chunk loader keeps up to about 112 blocks/s at 30 fps (node, no GPU upload). Waiting
   on the owner: the speed caps per dimension. The owner confirmed the route and asked for it grown (above).
 - **Growing the custom body (the owner's go, 2026-12-09):** step 1, performance: the solver works on scalars and typed
-  arrays, and the bench gains a 32-skiff fleet (`docs/VOID_MODE_SPIKE.md`, "After the spike").
+  arrays, and the bench gains a 32-skiff fleet (`docs/VOID_MODE_SPIKE.md`, "After the spike"). Step 2: warm starting
+  and sleep (32 resting ships cost 0.001 ms a frame). Next: slopes, then ship against ship.
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4), its gaps
   (slope friction, ship against ship, sleep) closed first. The height (160 in space), the story and the names are picked (above).
