@@ -1,0 +1,65 @@
+// r_spike: the Void Mode physics spike's custom rigid body (tools/spike/rigid.mjs, docs/VOID_MODE_SPIKE.md), on toy worlds with
+// no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
+// the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
+// speed, and ship coordinates to world and back. The game-world runs are tools/spike/ship.mjs (not part of any tier).
+// node tests/repo/r_spike.js
+// Last line "N passed, M failed".
+'use strict';
+const path = require('path');
+const { pathToFileURL } = require('url');
+const P = require('../lib/paths.js');
+
+let pass = 0, fail = 0;
+function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } return !!c; }
+
+(async () => {
+  const R = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'rigid.mjs')).href);
+  const plate = []; for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) plate.push([i, 0, k]);
+  const cube = n => { const c = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) c.push([i, j, k]); return c; };
+  const floor = (x, y) => y < 10;
+
+  /* the shape */
+  const sp = R.shape(plate);
+  ok('a 5x1x5 plate has 72 surface corners, its centre of mass mid-plate, mass 25',
+    sp.pts.length === 72 && Math.abs(sp.com.x - 2.5) < 1e-12 && Math.abs(sp.com.y - 0.5) < 1e-12 && sp.mass === 25);
+  ok('a 4-cube leaves out the one corner only its 8 buried voxels share: 124 of the 5x5x5 lattice', R.shape(cube(4)).pts.length === 124);
+
+  /* the way out of a solid cell */
+  const p1 = R.pen(floor, R.v3(0.5, 9.8, 0.5));
+  ok('pen: a point 0.2 under the floor top leaves upward, 0.2 deep', !!p1 && p1.n && p1.n.y === 1 && Math.abs(p1.d - 0.2) < 1e-9);
+  ok('pen: a point in the open is null', R.pen(floor, R.v3(0.5, 10.2, 0.5)) === null);
+  const all = () => true, b0 = R.pen(all, R.v3(0.5, 0.5, 0.5));
+  ok('pen: a point with no open face next to it is buried (no normal)', !!b0 && b0.n === null);
+
+  /* coming to rest */
+  { const b = R.body(sp, R.v3(0, 15, 0), R.qaxis(R.v3(1, 0, 1), 0.3)); let deep = 0;
+    for (let f = 0; f < 300; f++) { R.step(b, floor, 1 / 60); for (const l of sp.pts) { const h = R.pen(floor, R.worldPoint(b, l)); if (h) deep = Math.max(deep, h.d); } }
+    const v = Math.hypot(b.v.x, b.v.y, b.v.z), w = Math.hypot(b.w.x, b.w.y, b.w.z);
+    ok('a tilted plate dropped 5 blocks rests flat on the floor (centre 10.5), still, sinking under 0.2 on landing (' + b.x.y.toFixed(3) + ', ' + deep.toFixed(3) + ')',
+      Math.abs(b.x.y - 10.5) < 0.02 && v < 0.01 && w < 0.01 && deep < 0.2); }
+  { const sh = R.shape(cube(16)), b = R.body(sh, R.v3(0, 30, 0), R.qaxis(R.v3(1, 0, 0.5), 0.25));
+    for (let f = 0; f < 900; f++) R.step(b, floor, 1 / 60);
+    ok('a turned 16-cube (4096 voxels) comes to rest on its face (centre 18)', Math.abs(b.x.y - 18) < 0.02 && Math.hypot(b.v.x, b.v.y, b.v.z) < 0.01); }
+
+  /* no tunnelling */
+  { const wall = x => x === 20, b = R.body(sp, R.v3(0, 5, 2.5)); b.v = R.v3(240, 0, 0); let front = -1e9, n = 0;
+    for (let f = 0; f < 120; f++) { R.step(b, wall, 1 / 60, { g: 0 }); n = Math.max(n, b.substeps); for (const l of sp.pts) front = Math.max(front, R.worldPoint(b, l).x); }
+    ok('at 240 blocks a second (4 a frame) a one-block wall stops the ship: no corner past x 20.3 (' + front.toFixed(3) + '), ' + n + ' substeps a frame',
+      front < 20.3 && b.x.x < 20 && n >= 16); }
+
+  /* free flight */
+  { const b = R.body(sp, R.v3(0, 0, 0)); b.v = R.v3(3, 1, -2); b.w = R.v3(0.4, 0.9, 0.2);
+    for (let f = 0; f < 600; f++) R.step(b, () => false, 1 / 60, { g: 0 });
+    const qn = Math.hypot(b.q.w, b.q.x, b.q.y, b.q.z);
+    ok('in empty space the ship keeps its speed and its rotation stays a unit quaternion',
+      Math.abs(b.v.x - 3) < 1e-12 && Math.abs(b.v.y - 1) < 1e-12 && Math.abs(b.v.z + 2) < 1e-12 && Math.abs(qn - 1) < 1e-9 && Math.abs(b.x.x - 30) < 1e-9); }
+
+  /* ship coordinates */
+  { const b = R.body(sp, R.v3(100, 40, -7), R.qaxis(R.v3(0.3, 1, -0.2), 2.1)), p = R.v3(1.25, 1.0, 3.5);
+    const back = R.toShip(b, R.toWorld(b, p)), src = R.shipSource(sp, 7, 0);
+    ok('ship coordinates to world and back give the same point', Math.hypot(back.x - p.x, back.y - p.y, back.z - p.z) < 1e-9);
+    ok('the ship as a block source answers its own grid only', src.get(0, 0, 0) === 7 && src.get(4, 0, 4) === 7 && src.get(5, 0, 0) === 0 && src.get(0, 1, 0) === 0 && src.chunk(0, 0) === null); }
+
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('CRASH ' + (e && e.stack || e)); console.log(pass + ' passed, ' + (fail + 1) + ' failed'); process.exit(1); });

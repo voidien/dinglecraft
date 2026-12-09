@@ -21,6 +21,7 @@ tools/
   worktree.sh                                              a worktree per session: its own branch and port pair (add, ports, list, remove)
   bench/   bench.mjs  scenarios.mjs  report.mjs            the CPU bench (npm run bench; docs/QA.md)
            soak.mjs  heavy.mjs                             the memory soak (npm run soak), the shared heavy-job lock
+  spike/   rigid.mjs  ship.mjs                             the Void Mode physics spike (docs/VOID_MODE_SPIKE.md), headless
   grep-safe.sh                                             a recursive grep that skips build output and generated files
   progress_fold.mjs                                        folds the PR notes in docs/progress/ into PROGRESS.md
   lib/private_terms.cjs                                    loads the owner's private terms (local, untracked) for the scans

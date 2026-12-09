@@ -66,4 +66,10 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   raycasts, the mesher and the player's own block reads take a source, and the world is the default. og_trace and
   `w_mesh` are unchanged. A ship's grid will be a second source. The about 250 other `getBlock` callers (liquids,
   fire, explosions, drops, mobs, ramps, the AI players) still read the world: they are Phase 4.
-- **Next:** the physics spike (Phase 0) on this code. The height (160 in space), the story and the names are picked (above).
+- **Phase 0, the physics spike (2026-12-09):** `docs/VOID_MODE_SPIKE.md`. Both engines work, so by the owner's rule the
+  route is custom JS (`tools/spike/rigid.mjs`): under 1 ms a frame for a 4,096-voxel ship, no terrain copy, about 8 KB,
+  where Rapier is 4.3 MB against 2.47 MB of headroom. The player aboard lives in ship coordinates and the existing
+  `moveBody` works unchanged. The chunk loader keeps up to about 112 blocks/s at 30 fps (node, no GPU upload). Waiting
+  on the owner: the route's confirmation and the speed caps per dimension.
+- **Next:** Phase 1 on the owner's go: the body in the game, with the spike's gaps (slope friction, ship against ship,
+  sleep) first. The height (160 in space), the story and the names are picked (above).
