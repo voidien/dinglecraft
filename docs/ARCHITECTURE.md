@@ -215,7 +215,11 @@ Grep the names (with `tools/grep-safe.sh`) to find the code.
 `frame(t)` in `src/core/p07h_boot_loop.js` updates the player, chunks, sky, camera and screen shake, then runs **one
 long gated line** of per-system ticks (`if(playing&&!paused){processVillages(dt); ... }`), which includes the update
 ticks (`processPuppet`, `processCrea`, `tickMalg`) and Hyperreal's `tpFrame`, then renders (`hrRender` when Hyperreal is
-live). The order of that line is load-bearing. A new per-frame system is appended to it.
+live). The order of that line is load-bearing. Its last call is `frameTicksRun(dt)`, **the tick list** (fork): a new
+per-frame system registers once with `frameTickAdd(name, fn, order)` (lowest order first, ties in the order added; the same
+name again replaces it; `frameTickRemove(name)`) instead of appending its call to the line, so two systems in flight do
+not both edit it. The list runs while playing and not paused, in every dimension, after every call on the line. Empty,
+it draws no random number, so OG frames are unchanged (`tests/world/w_ticks.js`).
 
 ## 5. Global-scope conventions
 

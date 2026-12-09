@@ -29,6 +29,20 @@ function boot(){
   setInterval(musicTick,300);
   requestAnimationFrame(frame);
 }
+/* The tick list (fork; docs/ARCHITECTURE.md, "The frame"): a new per-frame system registers once with
+   frameTickAdd(name,fn,order) instead of appending its call to frame()'s gated line. frameTicksRun, the last call on that
+   line, runs the list while playing and not paused, in every dimension: lowest order first (0 when none is given), ties
+   in the order they were added. Adding a name again replaces its entry. Empty, it draws no random number and changes
+   nothing, so OG frames stay as they were. Call frameTickAdd at run time or from a file that loads after this one. */
+const FRAME_TICKS=[];
+function frameTickAdd(name,fn,order){
+  if(typeof name!=='string'||!name||typeof fn!=='function')throw new Error('frameTickAdd needs a name and a function');
+  frameTickRemove(name);
+  FRAME_TICKS.push({name,fn,order:Number.isFinite(order)?order:0});
+  FRAME_TICKS.sort((a,b)=>a.order-b.order);   /* stable: ties keep the order they were added in */
+}
+function frameTickRemove(name){const i=FRAME_TICKS.findIndex(k=>k.name===name);if(i>=0)FRAME_TICKS.splice(i,1);return i>=0;}
+function frameTicksRun(dt){if(!FRAME_TICKS.length)return;for(const k of FRAME_TICKS.slice())k.fn(dt);}
 function frame(t){
   requestAnimationFrame(frame);
   const dt=Math.min(0.05,Math.max(0,t-lastT)/1000||0.016)*GAMESPD;lastT=t;
@@ -57,7 +71,7 @@ function frame(t){
     updateDisaster(paused?0:dt);
     if(playing&&!paused)updateStocks(dt);
     trickFrame(paused?0:dt);
-    if(playing&&!paused){if(DIM==='over'){processVillages(dt);processParks(dt);processWD(dt);processCells(dt);tickTitans(dt);processRoosts(dt);tickMalg(dt);tickCompass(dt);}tickSpawners(dt);updateBossBar();updateXPHud();tickFlow(dt);updateArmorHud();tickDragons(dt);tickTrail(dt);tickBPass(dt);updateCut(dt);tickWin(dt);tickNuke(dt);tickMega(dt);tickTerr(dt);tickXray(dt);tickGadgets(dt);tickBig(dt);tickDisp(dt);tickLawns(dt);tickCine(dt);tickSnail(dt);tickScare(dt);tickHorror(dt);processNether(dt);processAether(dt);processPuppet(dt);tickPortal(dt);tickBots(dt);tickPCompass(dt);processCrea(dt);}
+    if(playing&&!paused){if(DIM==='over'){processVillages(dt);processParks(dt);processWD(dt);processCells(dt);tickTitans(dt);processRoosts(dt);tickMalg(dt);tickCompass(dt);}tickSpawners(dt);updateBossBar();updateXPHud();tickFlow(dt);updateArmorHud();tickDragons(dt);tickTrail(dt);tickBPass(dt);updateCut(dt);tickWin(dt);tickNuke(dt);tickMega(dt);tickTerr(dt);tickXray(dt);tickGadgets(dt);tickBig(dt);tickDisp(dt);tickLawns(dt);tickCine(dt);tickSnail(dt);tickScare(dt);tickHorror(dt);processNether(dt);processAether(dt);processPuppet(dt);tickPortal(dt);tickBots(dt);tickPCompass(dt);processCrea(dt);frameTicksRun(dt);}
     const hideCur=playing&&!paused&&P&&!P.dead&&!modalOpen();
     if(hideCur!==curHidden){curHidden=hideCur;$('gl').style.cursor=hideCur?'none':'default';}
     engineSnd(!paused&&!!P.ride&&(P.ride.t==='car'||P.ride.t==='plane'),P.ride?P.ride.spd:0);
