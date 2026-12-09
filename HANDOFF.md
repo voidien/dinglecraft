@@ -91,5 +91,6 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
 leave the page, and the answers go into the repo). A row left untouched keeps its default.
 
-- Nothing open (2026-12-09, 18:35 UTC: every row answered; `docs/progress/owner-answers-1209-eve.md`).
+- One decided-alone row from PR 87 (kept unless undone): `d1209-da-new-block-skill`. Every earlier row was answered
+  at 18:35 UTC (`docs/progress/owner-answers-1209-eve.md`).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
