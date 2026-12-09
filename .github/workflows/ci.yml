@@ -5,6 +5,8 @@
 # which are what read docs; anything else, or any doubt, runs everything.
 # It runs once per change: on a pull request, and on main after the merge. A push to a branch runs nothing on its own (the
 # PR covers it), so each PR's checks run once, not twice.
+# "ci done" always runs last and passes only when every job passed or was skipped on purpose by the docs-only switch: it is
+# the one check that branch protection can require for every change (tools/ci_changes.mjs --done).
 name: ci
 
 on:
@@ -94,3 +96,18 @@ jobs:
         with:
           node-version: '22'
       - run: node tools/scan_secrets.mjs
+
+  done:
+    name: ci done
+    needs: [changes, game, docs, brain, scan]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node tools/ci_changes.mjs --done
