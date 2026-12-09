@@ -2,7 +2,8 @@
 // workflow leans on (solo, handoff, decisions, jobs), recent enough and loaded; the owner's solo mod refuses a stretch while
 // its --check exits 1. The checker reads fake mod folders and settings from memory (check({read})); the script itself runs
 // only against folders that do not exist (DC_MODS_DIR, DC_CLAUDE_SETTINGS). Nothing is read outside the repo or written.
-// Also: git ignores what the handoff and solo mods write into the checkout.
+// Also: installing the repo's own mods (tools/claude-mods/) on fake disk operations, and that git ignores what the handoff
+// and solo mods write into the checkout.
 // node tests/repo/r_mods.js
 // Last line "N passed, M failed".
 'use strict';
@@ -53,8 +54,35 @@ function script(env, args) {
   const none = { DC_MODS_DIR: path.join(P.OUT, 'r_mods_none', 'mods'), DC_CLAUDE_SETTINGS: path.join(P.OUT, 'r_mods_none', 'settings.json') };
   let r = script(none, ['--check']);
   ok('tools/install-mods.sh --check exits 1 with nothing installed, one MISSING line a mod', r.code === 1 && (r.out.match(/^MISSING /gm) || []).length === 4);
+  ok('--check reports the repo mod without failing on it', /^info\s+dinglecraft-guard: not installed/m.test(r.out));
   r = script(none, []);
-  ok('without --check it only checks too (this repo carries no mods)', r.code === 1 && /carries no mods/.test(r.out));
+  ok('without --check and with no mods folder it installs nothing and says so', r.code === 1 && /no mods folder on this machine, so none installed/.test(r.out));
+
+  // ---- the repo's own mods (tools/claude-mods/), installed with fake disk operations ------------------------------------
+  const RM = '/m/repo-mods';
+  function repoMachine(installed) {
+    const files = { [path.join(RM, 'dinglecraft-guard', '.claude-plugin', 'plugin.json')]: { version: '0.2.0' } };
+    if (installed) files[path.join(MD, 'dinglecraft-guard', '.claude-plugin', 'plugin.json')] = { version: installed };
+    const did = [];
+    const ops = { exists: (d) => d === MD, replaceDir: (a, b) => did.push(['dir', a, b]), copyFile: (a, b) => did.push(['file', a, b]) };
+    return { o: { modsDir: MD, repoModsDir: RM, read: (f) => (f in files ? files[f] : null), ops, reader: '/m/shell.mjs' }, did };
+  }
+  ok('the repo keeps dinglecraft-guard, and its folder has a manifest', M.REPO_MODS.join() === 'dinglecraft-guard' &&
+    require('fs').existsSync(path.join(M.REPO_MODS_DIR, 'dinglecraft-guard', '.claude-plugin', 'plugin.json')));
+  let m = repoMachine(null), rr = M.install(m.o);
+  ok('a repo mod not installed is copied in, with the shell reader as hooks/shell.mjs', rr[0].action === 'install' &&
+    m.did.length === 2 && m.did[0][2] === path.join(MD, 'dinglecraft-guard') && m.did[1][1] === '/m/shell.mjs' &&
+    m.did[1][2] === path.join(MD, 'dinglecraft-guard', 'hooks', 'shell.mjs') && /^INSTALLED dinglecraft-guard 0\.2\.0/.test(M.reportRepo(rr, true)));
+  m = repoMachine('0.1.0'); rr = M.install(m.o);
+  ok('an older installed copy is updated', rr[0].action === 'update' && m.did.length === 2 && /^UPDATED/.test(M.reportRepo(rr, true)));
+  m = repoMachine('0.2.0'); rr = M.install(m.o);
+  ok('the same version is left alone', rr[0].action === 'current' && m.did.length === 0);
+  m = repoMachine('0.3.0'); rr = M.install(m.o);
+  ok('a newer installed copy is left alone', rr[0].action === 'newer' && m.did.length === 0 && /left alone/.test(M.reportRepo(rr, true)));
+  m = repoMachine(null); m.o.ops.exists = () => false;
+  ok('with no mods folder nothing is copied', M.install(m.o) === null && m.did.length === 0);
+  m = repoMachine(null);
+  ok('plan() alone copies nothing', M.plan(m.o)[0].action === 'install' && m.did.length === 0);
   ok('an unknown argument exits 2', script(none, ['--install']).code === 2);
 
   // ---- what the handoff and solo mods write into the checkout stays out of git ---------------------------------------

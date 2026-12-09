@@ -1,0 +1,5 @@
+{
+  "name": "dinglecraft-guard",
+  "version": "0.1.0",
+  "description": "DINGLECRAFT's stateful guard, active only in DINGLECRAFT checkouts (found by the git origin): refuses a second heavy job while one runs (the lock tools/verify.sh takes, or a heavy process), refuses an Edit or Write in a checkout on main, and warns Claude after an edit to a file the orchestrator owns. It reads a command as the shell would (the repo guard's reader). /guard off [minutes] pauses it, /guard on resumes. Kept in the DINGLECRAFT repository (tools/claude-mods/) and installed by tools/install-mods.sh."
+}

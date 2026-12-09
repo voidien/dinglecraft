@@ -13,7 +13,8 @@ tools/
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
            shell.mjs                                       the guard's shell reader: a command as the simple commands it runs
            mods_check.mjs                                  are the owner's Claude Code mods here, recent and loaded?
-  install-mods.sh                                          runs mods_check (the solo mod calls it with --check)
+  claude-mods/dinglecraft-guard/                           the repo's own Claude Code mod: stateful guard rules (below)
+  install-mods.sh                                          runs mods_check, installs claude-mods/ (solo calls it with --check)
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
   bench/   bench.mjs  scenarios.mjs  report.mjs            the CPU bench (npm run bench; docs/QA.md)
            soak.mjs  heavy.mjs                             the memory soak (npm run soak), the shared heavy-job lock
@@ -93,13 +94,32 @@ the cases it must refuse and the everyday ones it must let through; add a case w
 ## The Claude Code mods check (`tools/install-mods.sh`)
 
 The owner's Claude Code mods are user-level (`~/.claude/mods/<name>/`) and shared by every project; this repository
-carries none. `tools/install-mods.sh` (`tools/claude/mods_check.mjs`) checks that the ones this workflow leans on
+keeps only its own (below). `tools/install-mods.sh` (`tools/claude/mods_check.mjs`) checks that the ones this workflow leans on
 (`solo`, `handoff`, `decisions`, `jobs`) are installed at a recent enough version and loaded, that is, named in
 `CLAUDE_CODE_PLUGIN_DIRS` in the env block of `~/.claude/settings.json`. It prints one line a mod (`ok`, `MISSING`,
 `BEHIND`, `OFF`) and exits 1 when any is not ok. The solo mod runs it with `--check` before an unattended stretch and
 starts none while it fails. The list and the lowest versions are `NEED` at the top of `mods_check.mjs`. The handoff and
 solo mods write `.claude/handoffs/` and `.claude/solo-questions.md` into the checkout; git ignores both.
 `tests/repo/r_mods.js` checks it on fake mod folders under `out/`.
+
+Without `--check`, the script also installs the mods this repository keeps (`REPO_MODS`, under `tools/claude-mods/`):
+one missing from `~/.claude/mods`, or older there, is copied in with `tools/claude/shell.mjs` as its `hooks/shell.mjs`
+(a newer copy there is left alone, and it never creates the mods folder). A new mod loads after a restart of Claude Code,
+once `CLAUDE_CODE_PLUGIN_DIRS` names it (`~/.claude/mods/enable-everywhere.sh`). `--check` only reports them, so a
+stretch never waits on them.
+
+## The dinglecraft-guard mod (`tools/claude-mods/dinglecraft-guard/`)
+
+The rules the repo hook cannot keep, because they need state: in a DINGLECRAFT checkout (found by a git origin named
+`dinglecraft`), it refuses a heavy job (`tools/verify.sh`, `npm test`, `test:quick`, `gate`, `bench`, `soak`, a rig with
+`--launch`) while another runs (the verify lock is held by a live pid, or a heavy process is in `ps`); refuses an Edit or
+Write of a tracked file in a checkout on `main`; and warns Claude, after the edit, when it touched a hot spot the
+orchestrator owns (`src/core/p01a_prologue.js` for `GAME_VERSION`, `package.json`, `PATCH_LOG`, `scripts/guards.json`,
+`html/dom/help.html`, `src/ORDER.txt`, `PROGRESS.md`). `/guard off [minutes]` pauses it (60 by default), `/guard on`
+resumes, `/guard` says what it does. It reads commands with the repo guard's shell reader, and a check that fails lets
+the call through. The rules are plain functions in `hooks/rules.mjs`, checked by `tests/repo/r_dcguard.js`;
+`hooks/register.ts` wires them to Claude Code. Bump its `plugin.json` version with every change, so the install
+script copies it in.
 
 ## `tools/grep-safe.sh`
 
