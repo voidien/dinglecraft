@@ -29,6 +29,7 @@
     { "group": "repo", "name": "r_names.js", "suite": "tests/repo/r_names.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_worktree.js", "suite": "tests/repo/r_worktree.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_debugtools.js", "suite": "tests/repo/r_debugtools.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
+    { "group": "repo", "name": "r_land.js", "suite": "tests/repo/r_land.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_prepush.js", "suite": "tests/repo/r_prepush.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
 
     { "group": "core", "name": "test.js", "suite": "tests/core/test.js", "runIn": "build", "repeat": 1, "clock": "static", "tiers": ["quick"] },
@@ -113,6 +114,7 @@
     "r_names.js": "Void Fork 0.1 (fork, game v6.10), no two top-level functions in src/ share a name, nor a function and a var, let, const or class (a second declaration silently replaces the first in the one classic script); a tokenizer that skips strings, templates, comments and regex literals finds them",
     "r_worktree.js": "Void Fork 0.1 (fork, game v6.10), tools/worktree.sh on a throwaway repository under out/: a worktree per session on its own branch, a port pair handed out once and kept, held or busy ports skipped, the local files copied with the ports added, remove keeps the branch and frees the pair, a dirty worktree is kept",
     "r_debugtools.js": "Void Fork 0.1 (fork, game v6.10), docs/DEBUG_TOOLS.md names every file under tools/qa/ and tools/bench/, and every tool file it names exists",
+    "r_land.js": "Void Fork 0.1 (fork, game v6.10), tools/land.sh lands a PR only when every check passed or was skipped, and refuses a pending, failed or cancelled check or a PR with no checks; its --dry-run mode only, with LAND_CHECKS standing in for GitHub",
     "r_prepush.js": "Void Fork 0.1 (fork, game v6.10), the pre-push hook scans what a push adds and no more: a branch on the remote from the remote tip, a new branch for the commits no ref of that remote holds yet, a deleted ref not at all (a stub scanner in a throwaway repository under out/), and scan_history takes a range of several rev-list arguments",
     "r_guard.js": "Void Fork 0.1 (fork, game v6.10), the Claude Code guard hook (tools/claude/guard.mjs) refuses the plain breaks of the hard rules (secrets, paid tools, the frozen quartet and shipped html, printing big generated text, pushes to main or upstream) and lets everyday commands through; .claude/settings.json wires it",
     "r_mods.js": "Void Fork 0.1 (fork, game v6.10), tools/install-mods.sh tells whether the owner's Claude Code mods the workflow leans on (solo, handoff, decisions, jobs) are installed, recent enough and loaded, on fake mod folders, and installs the repo's own mods (fake disk operations); git ignores what the handoff and solo mods write into the checkout",
