@@ -238,8 +238,8 @@ Your own Chrome on your own port (`tools/qa/chrome.sh <port> [profile]`, prints 
 port+100 (`node scripts/serve.mjs --port <p>`, which sends no-store), the shared driver `tools/qa/lib/cdp.mjs` (mutes on
 every document, freezes rAF so `frameStep` does not stack loops, points the brain at a dead port). Quick check: `node
 tools/qa/boot_check.mjs --launch --port <p>` (starts and stops its own Chrome and server). **Agents use software WebGL**
-(SwiftShader: `--use-angle=swiftshader --enable-unsafe-swiftshader`): `chrome.sh` reads the binary from `CHROME`, and
-until it gains a software switch, the local machine file names a wrapper that adds those flags. Identical pictures on
+(SwiftShader): `chrome.sh` finds Chrome (or `CHROME`) and renders in software by default on Linux (`DC_GL=soft`;
+`DC_GL=gpu` for the GPU). Identical pictures on
 any machine, and the owner's GPU stays free. Hyperreal on the real GPU is the owner's look,
 in a window. Verify WebGL2 first; built-in editor browser panes have none. Review frames as 5×6 contact sheets, not one
 image at a time. Put `tp:'og'` back at the end.
