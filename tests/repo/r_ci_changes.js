@@ -15,7 +15,7 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
 
 (async () => {
   const TOOL = path.join(P.TOOLS, 'ci_changes.mjs');
-  const { isDoc, needsCode } = await import(pathToFileURL(TOOL).href);
+  const { isDoc, needsCode, ciDone } = await import(pathToFileURL(TOOL).href);
 
   // ---- the rule ---------------------------------------------------------------------------------------------------------
   ok('Markdown anywhere is a doc', isDoc('HANDOFF.md') && isDoc('docs/progress/x.md') && isDoc('brain/README.md') && isDoc('CLAUDE.md'));
@@ -25,6 +25,20 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
   ok('docs only: the game groups are skipped', needsCode(['README.md', 'docs/ROADMAP.md']) === false);
   ok('one code file among docs runs everything', needsCode(['README.md', 'src/ui/p28_patch_notes.js']) === true);
   ok('no files, or files unread, run everything', needsCode([]) === true && needsCode(null) === true && needsCode(undefined) === true);
+
+  // ---- the "ci done" summary: passes only when every job passed or was skipped on purpose -----------------------------------
+  const run = (code, o = {}) => Object.assign({ changes: { result: 'success', outputs: { code } }, scan: { result: 'success' } },
+    code === 'false' ? { game: { result: 'skipped' }, brain: { result: 'skipped' }, docs: { result: 'success' } }
+      : { game: { result: 'success' }, brain: { result: 'success' }, docs: { result: 'skipped' } }, o);
+  ok('ci done: a code change with every job green passes', ciDone(run('true')).length === 0);
+  ok('ci done: a docs-only change (game and brain skipped, docs green) passes', ciDone(run('false')).length === 0);
+  ok('ci done: a failed or cancelled job fails it', ciDone(run('true', { game: { result: 'failure' } })).length === 1
+    && ciDone(run('false', { docs: { result: 'cancelled' } })).length === 1 && ciDone(run('true', { scan: { result: 'failure' } })).length === 1);
+  ok('ci done: a skip the switch did not call for fails it (game skipped on a code change, docs skipped on docs only)',
+    ciDone(run('true', { game: { result: 'skipped' } })).length === 1 && ciDone(run('false', { docs: { result: 'skipped' } })).length === 1);
+  ok('ci done: a failed changes job fails it, and its skips are not excused', ciDone(run('false', { changes: { result: 'failure' } })).length >= 3);
+  ok('ci done: a missing job or no context fails it', ciDone((({ brain, ...r }) => r)(run('true'))).length === 1 && ciDone(null).length === 1
+    && ciDone(undefined).length === 1);
 
   // ---- the CLI on this checkout's own history (read only) ----------------------------------------------------------------
   const cli = (...a) => spawnSync(process.execPath, [TOOL, ...a], { cwd: P.REPO, encoding: 'utf8' });
@@ -53,6 +67,15 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
   ok('a docs-only change still runs the repo group', /if: needs\.changes\.outputs\.code == 'false'/.test(docs) && /scripts\/gate\.mjs --once --group repo/.test(docs));
   ok('CI runs on pull requests and on pushes to main only (once per change, not twice)', /^on:\n  push:\n    branches: \[main\]\n  pull_request:\n/m.test(ci));
   ok('the secrets scan runs on every change', /tools\/scan_secrets\.mjs/.test(scan) && !/needs:|if:/.test(scan));
+  const done = job('done');
+  ok('"ci done" always runs, needs every other job and hands their results to ci_changes --done',
+    /name: ci done/.test(done) && /if: always\(\)/.test(done) && /needs: \[changes, game, docs, brain, scan\]/.test(done)
+    && /NEEDS: \$\{\{ toJSON\(needs\) \}\}/.test(done) && /node tools\/ci_changes\.mjs --done/.test(done));
+  const jobs = [...ci.slice(ci.indexOf('\njobs:\n')).matchAll(/^  ([a-z]+):\n/gm)].map((m) => m[1]).filter((j) => j !== 'done');
+  ok('"ci done" needs every job in the workflow (' + jobs.join(', ') + ')', jobs.length > 0 && jobs.every((j) => new RegExp('needs: \\[[^\\]]*\\b' + j + '\\b').test(done)));
+  const cliDone = (needs) => spawnSync(process.execPath, [TOOL, '--done'], { cwd: P.REPO, encoding: 'utf8', env: { ...process.env, NEEDS: needs } });
+  ok('ci_changes --done exits 0 on a green run and 1 on a red one or bad JSON', cliDone(JSON.stringify(run('false'))).status === 0
+    && cliDone(JSON.stringify(run('true', { brain: { result: 'failure' } }))).status === 1 && cliDone('not json').status === 1);
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

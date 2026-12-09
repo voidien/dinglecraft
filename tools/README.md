@@ -8,7 +8,8 @@ variables (`.env.example` lists every name). Nothing here holds a key, and the p
 tools/
   scan_secrets.mjs  scan_baseline.json  scan_selftest.mjs   the secrets + privacy scan (npm run scan) and its allow-list
   scan_history.mjs                                         the same rules over the whole git history (npm run scan:history)
-  ci_changes.mjs                                           CI: is a change docs only? (then the game groups are skipped)
+  ci_changes.mjs                                           CI: is a change docs only? (then the game groups are skipped);
+                                                           --done: the always-run "ci done" summary check
   hooks/   pre-commit  commit-msg  pre-push                git hooks (npm run hooks): UTC dates, no model names, the scans
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
            shell.mjs                                       the guard's shell reader: a command as the simple commands it runs

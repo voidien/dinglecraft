@@ -61,9 +61,10 @@ Each item is one PR from the latest `main`.
    drop sweep skips works (`crKeepDrop`, `p52_big_dingle.js`), `updateDrop` removes no drop by height and never
    despawns a work, and works never merge. Next: try node 22 (CI's), and instrument where that drop goes
    (`crSpawnWork`, `removeEnt`, `agTryPickup`) rather than guess.
-2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): every CI check required,
-   then GitHub's auto-merge. A docs-only PR skips the gate groups, so it needs one always-run summary check first.
-   **Held** (owner, 2026-12-09): no GitHub settings change while the owner is away.
+2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): the always-run summary
+   check is built: the `ci done` job passes only when every job passed or was skipped on purpose by the docs-only
+   switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
+   alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
    (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`, custom JS by the owner's rule. Next: Phase 1 on the owner's go.
