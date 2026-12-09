@@ -18,6 +18,13 @@
 - Not yet tried in Claude Code: the mod loads only after an install and a restart, which are the owner's to do. Its
   `register.ts` follows the owner's other guard mod's use of the mod API.
 
+## Ideas for the owner
+
+- (d1209-mod-fake-engine) **Run the mods' register.ts in CI against a fake engine**: a small stand-in for Claude Code's
+  `on`/`$` (process.run, store, clock, fs.read) would let `r_dcguard.js` drive the real hooks end to end (a Bash call
+  refused while a fake lock is held, an Edit on main refused, a hot-spot note added), instead of checking
+  `register.ts` by its text. It would have caught an API slip before the first live load.
+
 ## Decisions pending (for the owner)
 
 - (d1209-dcguard-install) Install and load the mod on the owner's machines: run `tools/install-mods.sh`, then
