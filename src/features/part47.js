@@ -48,7 +48,7 @@ function updateSnail(e,dt){
   const dirx=dx/(dist||1),dirz=dz/(dist||1);
   e.vx=dirx*spd;e.vz=dirz*spd;
   e.vy-=GRAV*dt;
-  const ox=e.x,oz=e.z;
+  const ox=e.x,oy=e.y,oz=e.z;
   moveBody(e,e.vx*dt,e.vy*dt,e.vz*dt,false);
   const moved=Math.abs(e.x-ox)+Math.abs(e.z-oz);
   const fx=Math.floor(e.x+dirx*0.9),fz=Math.floor(e.z+dirz*0.9);
@@ -138,8 +138,11 @@ function updateSnail(e,dt){
     setBlock(fx,fy-1,fz,B.DIRT);
     playS('place');
   }
-  /* the touch */
-  if(!P.dead&&Math.hypot(P.x-e.x,P.y-e.y,P.z-e.z)<1.15){
+  /* the touch, measured along this frame's path: a fast fall (he drops through terrain that is not generated yet)
+     must not carry him through you between two frames */
+  const tx=e.x-ox,ty=e.y-oy,tz=e.z-oz,tl=tx*tx+ty*ty+tz*tz;
+  const tt=tl>0?clamp(((P.x-ox)*tx+(P.y-oy)*ty+(P.z-oz)*tz)/tl,0,1):1;
+  if(!P.dead&&Math.hypot(P.x-ox-tx*tt,P.y-oy-ty*tt,P.z-oz-tz*tt)<1.15){
     if(!GR.god){
       P.hurtT=0;
       damagePlayer(9999);

@@ -43,6 +43,7 @@
     { "group": "core", "name": "w_blocksrc.js", "suite": "tests/world/w_blocksrc.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "core", "name": "e_mobfree.js", "suite": "tests/entities/e_mobfree.js", "repeat": 1, "clock": "real" },
     { "group": "core", "name": "e_soak.js", "suite": "tests/entities/e_soak.js", "repeat": 1, "clock": "real" },
+    { "group": "core", "name": "e_snail.js", "suite": "tests/entities/e_snail.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
 
     { "group": "texpacks", "name": "t0_static.js", "suite": "tests/texpacks/t0_static.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "texpacks", "name": "tA_static.js", "suite": "tests/texpacks/tA_static.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
@@ -108,6 +109,7 @@
     "w_blocksrc.js": "Void Fork 0.1 (fork, game v6.10), the block source (WORLD_SRC, Void Mode step 1): with WORLD_SRC or nothing, getBlock, solidAt, boxTouches, boxCollides, raycastB and meshChunk give what the world gives; a toy source drives collision, raycasts, the mesher's padded copy and the player's own block reads",
     "e_mobfree.js": "Void Fork 0.1 (fork, game v6.10), a dead mob gives back the GPU memory of its OG body (geometries, materials, its own textures) whether killed, removed, reloaded, a ghost or stashed by Hyperreal, while shared textures, Purgatory rigs and objects other systems hung on it stay",
     "e_soak.js": "Void Fork 0.1 (fork, game v6.10), the browser soak's leak check headless: five rounds of mob kills (XP orbs, drops, ghosts), a Puppet Purgatory visit, a Nether and Aether round trip and a save and reload, lifetimes aged out; after two warm-up rounds the live geometries, materials, textures and entities stay the same and a failure names where the growth was made",
+    "e_snail.js": "Void Fork 0.1 (fork, game v6.10), the Eternal Snail's touch is measured along the path he moved that frame, so a snail falling fast (through terrain not generated yet) cannot pass through the player untouched, the cause of the frozen smoke's rare \"his touch is the end\" failure; misses to the side, at three metres and in god mode stay misses",
     "p_free.js": "Void Fork 0.1 (fork, game v6.10), a Puppet Purgatory visit gives back the GPU memory it made: the bomber arena deco's canvas faces and the hanging Felt Dan's materials, rebuilt on every visit, are disposed on the way out, and the live counts stay the same visit after visit",
     "r_chrome.js": "Void Fork 0.1 (fork, game v6.10), tools/qa/chrome.sh finds Chrome on Linux (CHROME, the macOS app, Playwright's newest Chromium, then PATH) and starts it muted, in software WebGL by default on Linux (DC_GL=soft) or on the GPU (DC_GL=gpu); a fake Chrome stands in for the browser",
     "r_bench.js": "Void Fork 0.1 (fork, game v6.10), the CPU bench (tools/bench/): its stats, the built-html line map, the profile roll-up, the baseline comparison and the scenario list, without a browser",
