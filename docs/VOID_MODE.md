@@ -37,6 +37,14 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 | `d1209-vm-name-dust` | The dust that fills the suit charge | **Void Dust**. |
 | `d1209-vm-name-portal` | The portal to space | **Void Gate**. |
 
+## After the spike (owner, 2026-12-09, in chat)
+
+| id | question | answer |
+|---|---|---|
+| `d1209-vm-physics-route` | Which physics route do ships use? | **Custom JS, grown into what Rapier would have given**: performance first, then ship against ship, then joints, then islands, as a bench under `tools/spike/` before ships (Phase 4). |
+| (in chat) | How many awake ships should the body carry at 60 fps? | **32.** |
+| (in chat) | Which joints first? | **Fixed and hinge** (docking and welds; doors, turrets, rotors). |
+
 ## What the answers change in the plan
 
 - **The order.** The block-source refactor and the dimension table come before the physics spike, so the spike runs on
@@ -70,6 +78,8 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   route is custom JS (`tools/spike/rigid.mjs`): under 1 ms a frame for a 4,096-voxel ship, no terrain copy, about 8 KB,
   where Rapier is 4.3 MB against 2.47 MB of headroom. The player aboard lives in ship coordinates and the existing
   `moveBody` works unchanged. The chunk loader keeps up to about 112 blocks/s at 30 fps (node, no GPU upload). Waiting
-  on the owner: the route's confirmation and the speed caps per dimension.
+  on the owner: the speed caps per dimension. The owner confirmed the route and asked for it grown (above).
+- **Growing the custom body (the owner's go, 2026-12-09):** step 1, performance: the solver works on scalars and typed
+  arrays, and the bench gains a 32-skiff fleet (`docs/VOID_MODE_SPIKE.md`, "After the spike").
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4), its gaps
   (slope friction, ship against ship, sleep) closed first. The height (160 in space), the story and the names are picked (above).

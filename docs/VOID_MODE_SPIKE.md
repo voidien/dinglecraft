@@ -7,7 +7,7 @@ loader falls behind (`d1209-vm-ship-speed`: measure, then cap per dimension). It
 
 ## The code
 
-- `tools/spike/rigid.mjs` (about 7.8 KB, no game code): a custom rigid body for a voxel ship. A ship's shape is its cells;
+- `tools/spike/rigid.mjs` (about 12 KB, no game code): a custom rigid body for a voxel ship. A ship's shape is its cells;
   collision tests the corners of its surface voxels against the world's solid cells (`pen`: the depth and normal out of a
   cell). The solver is sequential impulses with an accumulated clamp, two friction tangents and a Baumgarte bias (0.25,
   slop 0.01). Substeps keep every corner's move under 0.25 blocks a step (at most 32), so a fast ship cannot pass through a
@@ -31,6 +31,8 @@ loader falls behind (`d1209-vm-ship-speed`: measure, then cap per dimension). It
 - **Aboard:** the game's own `moveBody` moves the player on the skiff's deck through `shipSource`, in ship coordinates,
   while the ship turns, pitches and bobs (the Floor Magnet's field, `d1209-vm-gravity-aboard`).
 - **Chunk cost:** `genChunk` on 60 fresh chunks and `meshChunk` on 60 loaded ones.
+- **Fleet** (added after the spike): 32 skiffs, 8 x 4 and 20 blocks apart, each dropped 16 blocks above its own ground,
+  stepped together for 600 frames: the cost a frame of every ship awake at once. No two touch.
 
 ## The results (node 26, one machine; `out/spike/results.json`)
 
@@ -75,3 +77,25 @@ whichever route wins.
 
 **Speed caps** are numbers, so the owner's. The default until a browser measure: about 60 blocks/s in the Overworld, well
 under the 112 blocks/s ceiling at 30 fps.
+
+## After the spike: growing the custom body
+
+The owner chose the custom body and asked for it grown into what Rapier would have given (2026-12-09, `docs/VOID_MODE.md`,
+"After the spike"): performance first, then ship against ship (a broadphase, voxel against voxel, substeps on the
+relative speed), then fixed and hinge joints as rows in the same solver, then islands that solve and sleep together. The
+target is 32 awake ships at 60 fps. Each step is one PR, measured on the fleet scenario.
+
+**Step 1, performance.** `step()` now works on scalars and one `Float64Array` of contacts per body: the rotation and
+the world inverse inertia are built once a substep, and nothing is allocated a corner. `shape()` keeps its corners in a
+`Float64Array` too. The physics is unchanged: every rest frame, depth and wall result above is the same. Three runs
+each, node 26:
+
+| Measure (ms a frame) | Before | After |
+|---|---|---|
+| Fleet, 32 skiffs, mean | 2.81-2.95 | 1.79-1.98 |
+| Fleet, all at rest (the last 120 frames) | 3.06-3.19 | 1.86-2.02 |
+| 16-cube drop, mean | 0.40-0.43 | 0.34-0.41 |
+| 16-cube free flight | 0.10 | 0.06 |
+
+At rest the fleet still costs about 2 ms: resting ships solve every contact each frame. Warm starting (keeping each
+contact's impulse between steps) and sleep are the next performance step.

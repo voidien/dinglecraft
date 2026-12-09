@@ -1,7 +1,8 @@
 /* rigid.mjs: the Void Mode physics spike's custom JS rigid body (Phase 0, docs/VOID_MODE_SPIKE.md). A ship is a set of unit
    voxels moving as one body; the world is any solid(x,y,z) test on integer cells. No game code here: the runner (ship.mjs)
    passes the game's solidAt. Contacts are the corners of the ship's surface voxels found inside a solid world cell; the
-   solver is sequential impulses with a Baumgarte bias, and substeps keep each point's move under 0.25 blocks (no tunnelling). */
+   solver is sequential impulses with a Baumgarte bias, and substeps keep each point's move under 0.25 blocks (no tunnelling). step() works on scalars and typed arrays only (after
+   the spike, the owner's go on growing this body: performance first). */
 
 export const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z), sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -39,64 +40,121 @@ export function shape(cells) {
   }
   const pts = [...corners.values()].map(p => sub(p, com));
   let radius = 0; for (const p of pts) radius = Math.max(radius, len(p));
-  return { cells, com, mass: cells.length, Iinv: m3inv(I), pts, radius, has, key };
+  const P = new Float64Array(pts.length * 3); pts.forEach((p, i) => { P[3 * i] = p.x; P[3 * i + 1] = p.y; P[3 * i + 2] = p.z; });
+  return { cells, com, mass: cells.length, Iinv: m3inv(I), pts, P, radius, has, key };
 }
 
 /* how deep a world point sits in a solid cell, and the way out: the nearest face whose neighbour is open.
    null when the point is in an open cell. Shared with the Rapier runs so both are measured the same way. */
 export function pen(solid, p) {
-  const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z);
-  if (!solid(cx, cy, cz)) return null;
-  const f = [[cx + 1 - p.x, 1, 0, 0], [p.x - cx, -1, 0, 0], [cy + 1 - p.y, 0, 1, 0], [p.y - cy, 0, -1, 0], [cz + 1 - p.z, 0, 0, 1], [p.z - cz, 0, 0, -1]];
-  let best = null;
-  for (const [d, a, b, c] of f) if (!solid(cx + a, cy + b, cz + c) && (!best || d < best.d)) best = { d, n: v3(a, b, c) };
-  return best || { d: 1, n: null };                                                         /* buried: no open face next to it */
+  const o = new Float64Array(4), r = penInto(solid, p.x, p.y, p.z, o);
+  return r === 0 ? null : r === 2 ? { d: 1, n: null } : { d: o[0], n: v3(o[1], o[2], o[3]) };   /* 2: buried, no open face next to it */
 }
 
 export function body(sh, pos, q) { return { sh, x: { ...pos }, q: q || qid(), v: v3(), w: v3(), contacts: 0 }; }
 export const worldPoint = (b, l) => add(b.x, qrot(b.q, l));
 
+/* contacts live in one Float64Array per body, CS numbers each: r(0-2) n(3-5) d(6) k(7) t1(8-10) t2(11-13) kt1(14) kt2(15)
+   jn(16) jt1(17) jt2(18) vn0(19). The hot loop works on scalars and these arrays only: no objects a corner or a substep. */
+const CS = 20;
+/* pen's search, written into o (depth, normal x, y, z): 0 when the cell is open, 1 with a way out, 2 when buried */
+function penInto(solid, px, py, pz, o) {
+  const cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz);
+  if (!solid(cx, cy, cz)) return 0;
+  let d = 2, nx = 0, ny = 0, nz = 0, q;
+  q = cx + 1 - px; if (q < d && !solid(cx + 1, cy, cz)) { d = q; nx = 1; ny = 0; nz = 0; }
+  q = px - cx; if (q < d && !solid(cx - 1, cy, cz)) { d = q; nx = -1; ny = 0; nz = 0; }
+  q = cy + 1 - py; if (q < d && !solid(cx, cy + 1, cz)) { d = q; nx = 0; ny = 1; nz = 0; }
+  q = py - cy; if (q < d && !solid(cx, cy - 1, cz)) { d = q; nx = 0; ny = -1; nz = 0; }
+  q = cz + 1 - pz; if (q < d && !solid(cx, cy, cz + 1)) { d = q; nx = 0; ny = 0; nz = 1; }
+  q = pz - cz; if (q < d && !solid(cx, cy, cz - 1)) { d = q; nx = 0; ny = 0; nz = -1; }
+  if (d === 2) { o[0] = 1; return 2; }
+  o[0] = d; o[1] = nx; o[2] = ny; o[3] = nz; return 1;
+}
+const PO = new Float64Array(4);
+
 /* one step of dt seconds. opts: g (gravity, blocks/s/s, negative down), e (restitution), mu (friction), iters */
 export function step(b, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
-  const sh = b.sh, speed = len(b.v) + len(b.w) * sh.radius;
+  const sh = b.sh, P = sh.P, np = P.length / 3, im = 1 / sh.mass, Ii = sh.Iinv;
+  if (!b.cbuf || b.cbuf.length < np * CS) b.cbuf = new Float64Array(np * CS);
+  const C = b.cbuf;
+  let px = b.x.x, py = b.x.y, pz = b.x.z, vx = b.v.x, vy = b.v.y, vz = b.v.z, wx = b.w.x, wy = b.w.y, wz = b.w.z;
+  let qw = b.q.w, qx = b.q.x, qy = b.q.y, qz = b.q.z;
+  const speed = Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius;
   const n = Math.min(32, Math.max(1, Math.ceil(speed * dt / 0.25)));
   const h = dt / n;
   let touched = 0;
   for (let s = 0; s < n; s++) {
-    b.v = add(b.v, v3(0, g * h, 0));
-    const R = b.q, Rt = qconj(b.q);
-    const IwInv = a => qrot(R, m3v(sh.Iinv, qrot(Rt, a)));                                 /* world inverse inertia, applied */
-    const cs = [];
-    for (const l of sh.pts) {
-      const r = qrot(R, l), p = add(b.x, r), hit = pen(solid, p);
+    vy += g * h;
+    /* the rotation matrix of q, and the world inverse inertia R Iinv R^T */
+    const xx = qx * qx, yy = qy * qy, zz = qz * qz, xy = qx * qy, xz = qx * qz, yz = qy * qz, wxq = qw * qx, wyq = qw * qy, wzq = qw * qz;
+    const r0 = 1 - 2 * (yy + zz), r1 = 2 * (xy - wzq), r2 = 2 * (xz + wyq);
+    const r3 = 2 * (xy + wzq), r4 = 1 - 2 * (xx + zz), r5 = 2 * (yz - wxq);
+    const r6 = 2 * (xz - wyq), r7 = 2 * (yz + wxq), r8 = 1 - 2 * (xx + yy);
+    const a0 = r0 * Ii[0] + r1 * Ii[3] + r2 * Ii[6], a1 = r0 * Ii[1] + r1 * Ii[4] + r2 * Ii[7], a2 = r0 * Ii[2] + r1 * Ii[5] + r2 * Ii[8];
+    const a3 = r3 * Ii[0] + r4 * Ii[3] + r5 * Ii[6], a4 = r3 * Ii[1] + r4 * Ii[4] + r5 * Ii[7], a5 = r3 * Ii[2] + r4 * Ii[5] + r5 * Ii[8];
+    const a6 = r6 * Ii[0] + r7 * Ii[3] + r8 * Ii[6], a7 = r6 * Ii[1] + r7 * Ii[4] + r8 * Ii[7], a8 = r6 * Ii[2] + r7 * Ii[5] + r8 * Ii[8];
+    const W0 = a0 * r0 + a1 * r1 + a2 * r2, W1 = a0 * r3 + a1 * r4 + a2 * r5, W2 = a0 * r6 + a1 * r7 + a2 * r8;
+    const W3 = a3 * r0 + a4 * r1 + a5 * r2, W4 = a3 * r3 + a4 * r4 + a5 * r5, W5 = a3 * r6 + a4 * r7 + a5 * r8;
+    const W6 = a6 * r0 + a7 * r1 + a8 * r2, W7 = a6 * r3 + a7 * r4 + a8 * r5, W8 = a6 * r6 + a7 * r7 + a8 * r8;
+    /* k along a: 1/m + a . ((Iw (r x a)) x r) */
+    const km = (rx, ry, rz, ax, ay, az) => { const cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
+      const ix = W0 * cx + W1 * cy + W2 * cz, iy = W3 * cx + W4 * cy + W5 * cz, iz = W6 * cx + W7 * cy + W8 * cz;
+      return im + ax * (iy * rz - iz * ry) + ay * (iz * rx - ix * rz) + az * (ix * ry - iy * rx); };
+    let nc = 0;
+    for (let i = 0; i < np; i++) {
+      const lx = P[3 * i], ly = P[3 * i + 1], lz = P[3 * i + 2];
+      const rx = r0 * lx + r1 * ly + r2 * lz, ry = r3 * lx + r4 * ly + r5 * lz, rz = r6 * lx + r7 * ly + r8 * lz;
+      const hit = penInto(solid, px + rx, py + ry, pz + rz, PO);
       if (!hit) continue;
-      let nrm = hit.n;
-      if (!nrm) { const pv = add(b.v, cross(b.w, r)), m = len(pv); nrm = m > 1e-6 ? mul(pv, -1 / m) : v3(0, 1, 0); }
-      const km = a => 1 / sh.mass + dot(a, cross(IwInv(cross(r, a)), r));
-      const t1 = Math.abs(nrm.y) < 0.9 ? cross(nrm, v3(0, 1, 0)) : cross(nrm, v3(1, 0, 0)), t1n = mul(t1, 1 / len(t1)), t2 = cross(nrm, t1n);
-      cs.push({ r, n: nrm, d: hit.d, k: km(nrm), t: [t1n, t2], kt: [km(t1n), km(t2)], jn: 0, jt: [0, 0] });
+      let nx, ny, nz;
+      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; }
+      else { const ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx, m = Math.hypot(ux, uy, uz);
+        if (m > 1e-6) { nx = -ux / m; ny = -uy / m; nz = -uz / m; } else { nx = 0; ny = 1; nz = 0; } }
+      let tx, ty, tz;
+      if (Math.abs(ny) < 0.9) { tx = -nz; ty = 0; tz = nx; } else { tx = 0; ty = nz; tz = -ny; }      /* n x up, or n x east */
+      const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+      const sx = ny * tz - nz * ty, sy = nz * tx - nx * tz, sz = nx * ty - ny * tx;
+      const o = nc++ * CS;
+      C[o] = rx; C[o + 1] = ry; C[o + 2] = rz; C[o + 3] = nx; C[o + 4] = ny; C[o + 5] = nz; C[o + 6] = PO[0];
+      C[o + 7] = km(rx, ry, rz, nx, ny, nz);
+      C[o + 8] = tx; C[o + 9] = ty; C[o + 10] = tz; C[o + 11] = sx; C[o + 12] = sy; C[o + 13] = sz;
+      C[o + 14] = km(rx, ry, rz, tx, ty, tz); C[o + 15] = km(rx, ry, rz, sx, sy, sz);
+      C[o + 16] = 0; C[o + 17] = 0; C[o + 18] = 0; C[o + 19] = NaN;
     }
-    touched = Math.max(touched, cs.length);
-    for (let it = 0; it < iters; it++) for (const c of cs) {
-      const apply = (dir, j) => { b.v = add(b.v, mul(dir, j / sh.mass)); b.w = add(b.w, IwInv(mul(cross(c.r, dir), j))); };
-      const vn = dot(add(b.v, cross(b.w, c.r)), c.n);
-      if (c.vn0 === undefined) c.vn0 = vn;
-      const target = Math.max(beta / h * Math.max(0, c.d - slop), -e * Math.min(c.vn0, 0));
-      let j = (target - vn) / c.k;
-      const old = c.jn; c.jn = Math.max(0, old + j); j = c.jn - old;
-      if (j !== 0) apply(c.n, j);
+    if (nc > touched) touched = nc;
+    for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
+      const o = c * CS, rx = C[o], ry = C[o + 1], rz = C[o + 2];
+      /* apply j along (dx,dy,dz) at r */
+      const apply = (dx, dy, dz, j) => { vx += dx * j * im; vy += dy * j * im; vz += dz * j * im;
+        const cx = (ry * dz - rz * dy) * j, cy = (rz * dx - rx * dz) * j, cz = (rx * dy - ry * dx) * j;
+        wx += W0 * cx + W1 * cy + W2 * cz; wy += W3 * cx + W4 * cy + W5 * cz; wz += W6 * cx + W7 * cy + W8 * cz; };
+      const nx = C[o + 3], ny = C[o + 4], nz = C[o + 5];
+      let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx;
+      const vn = ux * nx + uy * ny + uz * nz;
+      if (C[o + 19] !== C[o + 19]) C[o + 19] = vn;
+      const target = Math.max(beta / h * Math.max(0, C[o + 6] - slop), -e * Math.min(C[o + 19], 0));
+      let j = (target - vn) / C[o + 7];
+      const old = C[o + 16]; C[o + 16] = Math.max(0, old + j); j = C[o + 16] - old;
+      if (j !== 0) apply(nx, ny, nz, j);
       /* friction: two fixed tangents, each impulse kept within mu times the normal impulse */
+      const lim = mu * C[o + 16];
       for (let a = 0; a < 2; a++) {
-        const vt = dot(add(b.v, cross(b.w, c.r)), c.t[a]), lim = mu * c.jn;
-        let jt = -vt / c.kt[a]; const o = c.jt[a]; c.jt[a] = Math.max(-lim, Math.min(lim, o + jt)); jt = c.jt[a] - o;
-        if (jt !== 0) apply(c.t[a], jt);
+        const t = o + 8 + 3 * a, dx = C[t], dy = C[t + 1], dz = C[t + 2];
+        ux = vx + wy * rz - wz * ry; uy = vy + wz * rx - wx * rz; uz = vz + wx * ry - wy * rx;
+        const vt = ux * dx + uy * dy + uz * dz;
+        let jt = -vt / C[o + 14 + a]; const ot = C[o + 17 + a]; C[o + 17 + a] = Math.max(-lim, Math.min(lim, ot + jt)); jt = C[o + 17 + a] - ot;
+        if (jt !== 0) apply(dx, dy, dz, jt);
       }
     }
-    b.x = add(b.x, mul(b.v, h));
-    const wq = { w: 0, x: b.w.x, y: b.w.y, z: b.w.z }, dq = qmul(wq, b.q);
-    b.q = qnorm({ w: b.q.w + 0.5 * h * dq.w, x: b.q.x + 0.5 * h * dq.x, y: b.q.y + 0.5 * h * dq.y, z: b.q.z + 0.5 * h * dq.z });
+    px += vx * h; py += vy * h; pz += vz * h;
+    /* q += h/2 (0,w) q */
+    const dw = -wx * qx - wy * qy - wz * qz, dx = wx * qw + wy * qz - wz * qy, dy = -wx * qz + wy * qw + wz * qx, dz = wx * qy - wy * qx + wz * qw;
+    qw += 0.5 * h * dw; qx += 0.5 * h * dx; qy += 0.5 * h * dy; qz += 0.5 * h * dz;
+    const qn = Math.hypot(qw, qx, qy, qz) || 1; qw /= qn; qx /= qn; qy /= qn; qz /= qn;
   }
+  b.x = v3(px, py, pz); b.v = v3(vx, vy, vz); b.w = v3(wx, wy, wz); b.q = { w: qw, x: qx, y: qy, z: qz };
   b.contacts = touched; b.substeps = n;
   return b;
 }

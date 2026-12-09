@@ -68,7 +68,9 @@ Each item is one PR from the latest `main`.
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
-   (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`, custom JS by the owner's rule. Next: the later phases on the owner's go (ships are the draft's Phase 4).
+   (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`. The owner chose custom JS and asked for it grown first (2026-12-09):
+   performance, ship against ship, fixed and hinge joints, islands; 32 awake ships at 60 fps. Step 1 (performance)
+   landed. Then the ships phase (the draft's Phase 4) on the owner's go.
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
@@ -93,8 +95,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
 leave the page, and the answers go into the repo). A row left untouched keeps its default.
 
-- Void Mode after the spike (#89): `d1209-vm-physics-route` (default: custom JS, by the owner's rule) and
-  `d1209-vm-ship-speed` (default: 60 blocks/s everywhere until a browser measure).
+- Void Mode: `d1209-vm-ship-speed` (default: 60 blocks/s everywhere until a browser measure).
 - Decided alone, kept unless undone: `d1209-da-void-spike` (#89) and `d1209-da-ci-done` (#90).
 - Ideas: `d1209-idea-seed-c0` (#91) and `d1209-idea-dc-seed` (#92).
 - `d1209-da-new-block-skill` was kept (20:00 UTC, `docs/progress/owner-answers-1209-night.md`).

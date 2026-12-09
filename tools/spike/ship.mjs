@@ -64,6 +64,15 @@ V.forceChunksNear(X0 + 10, Z0 + 80); step(30);
 { let g2 = -1; for (let x = X0 - 20; x <= X0 + 30; x++) for (let z = Z0 + 68; z <= Z0 + 93; z++) g2 = Math.max(g2, columnTop(x, z)); RAM2.y = Math.min(70, g2 + 8); }
 const WALL2 = { x0: X0 + 20, x1: X0 + 20, z0: Z0 + 68, z1: Z0 + 92, y0: RAM2.y - 8, y1: RAM2.y + 8 };
 for (let z = WALL2.z0; z <= WALL2.z1; z++) for (let y = WALL2.y0; y <= WALL2.y1; y++) V.setBlock(WALL2.x0, y, z, B.STONE);
+
+/* the fleet: 32 skiffs, 8 x 4, 20 blocks apart, each dropped 16 blocks above its own ground: the cost a frame of every
+   ship awake at once (the owner's target, 2026-12-09: 32 awake ships at 60 fps). Spaced so no two touch: ship against
+   ship is not built yet. */
+const FLEET = [];
+for (let a = 0; a < 8; a++) for (let c = 0; c < 4; c++) FLEET.push({ x: X0 - 70.5 + a * 20, z: Z0 - 110.5 + c * 20 });
+for (const s of FLEET) V.forceChunksNear(Math.floor(s.x), Math.floor(s.z));
+step(30);
+for (const s of FLEET) { let top = -1; for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) top = Math.max(top, columnTop(Math.floor(s.x) + a, Math.floor(s.z) + b)); s.y = top + 16; }
 const DT = 1 / 60;
 
 /* ---------- the custom JS body ---------- */
@@ -93,6 +102,17 @@ function jsFree(cells, frames = 300) {             /* in space, nothing near: th
   const sh = R.shape(cells), b = R.body(sh, R.v3(X0, 300, Z0)); b.v = R.v3(5, 0, 2); b.w = R.v3(0.2, 0.5, 0.1);
   const ms = []; for (let f = 0; f < frames; f++) { const t = now(); R.step(b, solid, DT, { g: 0 }); ms.push(now() - t); }
   return { voxels: cells.length, corners: sh.pts.length, ms: stats(ms) };
+}
+function jsFleet(frames = 600) {
+  const sh = R.shape(skiff()), bs = FLEET.map((s, i) => R.body(sh, R.v3(s.x, s.y, s.z), R.qaxis(R.v3(1, 0, 0.5), 0.25 + i * 0.01)));
+  const ms = []; let rest = -1, maxD = 0;
+  for (let f = 0; f < frames; f++) {
+    const t = now(); for (const b of bs) R.step(b, solid, DT); ms.push(now() - t);
+    if (f % 10 === 0) for (const b of bs) maxD = Math.max(maxD, depth(sh, b.x, b.q).max);
+    if (rest < 0 && f > 30 && bs.every(b => Math.hypot(b.v.x, b.v.y, b.v.z) < 0.05 && Math.hypot(b.w.x, b.w.y, b.w.z) < 0.05)) rest = f;
+  }
+  const late = ms.slice(-120);
+  return { ships: bs.length, voxels: sh.mass * bs.length, ms: stats(ms), restingMs: stats(late), allRestAtFrame: rest, maxDepth: +maxD.toFixed(3) };
 }
 /* the player aboard, in ship coordinates (the Floor Magnet's field): the game's own moveBody against the ship's grid,
    while the ship flies, turns and pitches in the world */
@@ -186,7 +206,7 @@ function chunkCost() {
 
 const res = { node: process.version, start: { x: X0, z: Z0 }, drop: DROP, ram: RAM, wall: WALL, ram2: RAM2, wall2: WALL2 };
 res.js = { drop_skiff: jsDrop(skiff()), drop_cube10: jsDrop(cube(10)), drop_cube16: jsDrop(cube(16)),
-  ram: [10, 30, 60, 120].map(s => jsRam(s)), ramThin: [10, 30, 60, 120, 240].map(s => jsRam(s, RAM2, WALL2)), free: [skiff(), cube(10), cube(16)].map(c => jsFree(c)), aboard: aboard() };
+  ram: [10, 30, 60, 120].map(s => jsRam(s)), ramThin: [10, 30, 60, 120, 240].map(s => jsRam(s, RAM2, WALL2)), free: [skiff(), cube(10), cube(16)].map(c => jsFree(c)), aboard: aboard(), fleet: jsFleet() };
 res.rapier = await rapier();
 res.chunks = chunkCost();
 fs.mkdirSync(OUT, { recursive: true });
