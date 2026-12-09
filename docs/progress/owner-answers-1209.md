@@ -32,5 +32,4 @@
 
 ## Decisions pending (for the owner)
 
-- (d1209-private-mirror) The private mirror on the owner's forge: set up later, or dropped. Default: wait.
-- (d1209-phase4-machines) Which machines run sessions in Phase 4. Default: asked again when Phase 4 is proposed.
+- None new: the owner answered the mirror and Phase 4 machine rows the same day (`docs/progress/owner-answers-1209-pm.md`).

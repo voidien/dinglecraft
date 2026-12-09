@@ -16,7 +16,7 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 | Merge gate and CI | **GitHub Actions on every PR; a PR merges on green CI.** Agents run in local sessions | The owner enables Actions on the fork (GitHub keeps them off on a fork by default). Dan's `ci.yml` (one job per gate group, the brain self-test and the scan) is the gate. Locally, `test:quick` while iterating and a fast pre-push check; the heavy suites run on Actions, not on the owner's machines |
 | Merging | **Automatic once CI is green** (owner, 2026-12-08), replacing "ask before merging until `tools/land.sh` exists" | Every PR merges with a merge commit as soon as every check passes, and its branch is deleted; a red check is fixed in the same PR. `tools/land.sh` will do the same steps |
 | Agents on Actions | **No.** Claude runs only in local sessions | No API key or token as a repo secret |
-| Machines | Not settled: the owner pointed the heavy work at Actions instead | Phase 4 asks again which machines run sessions |
+| Machines | **This machine only** (owner, 2026-12-09): sessions run here; the heavy work stays on Actions | Phase 4 is planned for one machine |
 | Coordination | **GitHub issues, labels and PR comments** on the fork | The backlog is issues; labels mark claimed, blocked and needs-owner; handoffs are PR comments. Nothing important lives only in one session. The fork is public, so no machine details go there |
 | Unattended stretches | **Decide and log, Void Reclaimer style** | Tools, tests, debug aids, wording, hints, layout and invisible implementation details are decided alone, with a one-line reason and a row on the Running Decisions page (Keep / Undo it; an untouched row is kept; an undo is built next). Always questions: numbers and balance, gameplay rules, saved data, new names, story text and art. Ideas go under "Ideas for the owner" |
 | Decisions page | **A new Running Decisions page for DINGLECRAFT** | Separate from Void Reclaimer's. Its link goes in `HANDOFF.md` |
@@ -37,7 +37,7 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 
 ## Still open (small, for the next batch of questions)
 
-- Which machines run sessions (Phase 4).
+- None: which machines run sessions was answered on 2026-12-09 (this machine only).
 
 ## How this changes Phase 3
 

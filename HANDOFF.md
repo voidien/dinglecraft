@@ -54,13 +54,15 @@ Each item is one PR from the latest `main`.
    (`crSpawnWork`, `removeEnt`, `agTryPickup`) rather than guess.
 2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): every CI check required,
    then GitHub's auto-merge. A docs-only PR skips the gate groups, so it needs one always-run summary check first.
+   **Held** (owner, 2026-12-09): no GitHub settings change while the owner is away.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
-   story and the names. Next: the file list for the first step (the block-source refactor and the dimension table),
-   then the owner's go.
-4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); the secrets scanner's user and host rules (audit F4);
-   `.claude/agents/reviewer.md`; skills (`verify`, `browser-qa` and `new-feature` exist; `new-block`); `tools/fault.mjs`;
-   the conflict fixes (the per-frame tick list, the export list); patch-note fragments; 16-bit
-   block ids.
+   story and the names. The dimension table landed (#62, save keys unchanged). Next: the block-source refactor, whose
+   file list is on the decisions page (`d1209-vm-step1-files`), after the owner's go.
+4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); `.claude/agents/reviewer.md`; skills (`verify`,
+   `browser-qa` and `new-feature` exist; `new-block`); `tools/fault.mjs`; the conflict fixes (the per-frame tick
+   list, the export list) and patch-note fragments (the owner said yes, 2026-12-09); 16-bit block ids (not now).
+5. **The GPU bench run in a window** (`d1208-bench-gpu`, the owner said build it): a `--headed` bench option the owner
+   runs on the real GPU.
 
 Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go.
 
@@ -81,8 +83,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
 leave the page, and the answers go into the repo). A row left untouched keeps its default.
 
-- `d1209-dcguard-other`: the guard mod is installed on the other machine; it loads after a restart there.
-- `d1209-audit-f4`: the secrets scan checks user and host names itself?
-- `d1209-private-mirror`: the private mirror on the owner's forge (its address only ever in a local file).
-- `d1209-phase4-machines`: which machines run sessions.
-- Ideas: `d1208-bench-gpu`, `d1209-mod-fake-engine`, `d1209-jitter-clock`, `d1209-debug-lookup`.
+- `d1209-mirror-push`: how `main` reaches the forge mirror (the guard refuses a push of main; recommended: a pull
+  mirror on the forge). The mirror's address is in the local file only.
+- `d1209-vm-step1-files`: Void Mode step 1's file list (the block-source refactor) and the go.
+- Ideas: `d1209-p3-mark-reach`. Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
