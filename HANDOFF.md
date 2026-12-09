@@ -14,6 +14,8 @@ The current state only: what is next and what waits on the owner. Rules live in 
 - **Choices made alone** are rows on the DINGLECRAFT Running Decisions page (its link is in the local machine notes).
 - **Machine notes** (the Chrome path, ports, the page link) are in `CLAUDE.local.md` at the repo root: gitignored,
   loaded automatically by Claude Code, never committed. `tools/private_terms.local.txt` is filled (25 terms).
+- **The private mirror** on the owner's forge (remote `mirror`, address in the local file only) gets `main` from
+  `tools/land.sh` after each landing (#72 to #76); a failed push only warns, and the output hides the host (#74).
 - Two PRs that add a line at the same spot in `tests/gate.json` conflict once the first lands: merge `main` into the
   second with `TZ=UTC0 git merge origin/main`, keep both lines, push. Never rebase and force-push.
 
@@ -38,8 +40,13 @@ The current state only: what is next and what waits on the owner. Rules live in 
 - `tools/worktree.sh`: a worktree and a port pair per session (#34).
 - `tools/qa/chrome.sh`: finds Chrome on Linux and renders in software by default (`DC_GL=soft`; `DC_GL=gpu` for the GPU)
   (#31).
-- The pre-push hook scans only what a push adds; `tests/repo/r_prepush.js` checks it (#36). The public history keeps
-  two machine names in an old `docs/FORK_AUDIT.md` blob (owner, 2026-12-09: no rewrite).
+- The pre-push hook scans only what a push adds; `tests/repo/r_prepush.js` checks it (#36). A push to another remote
+  skips what origin already holds (#76): the public history keeps two machine names in an old `docs/FORK_AUDIT.md`
+  blob (owner, 2026-12-09: no rewrite).
+- `tools/land.sh N --watch` waits for green CI and lands; from another branch it stays put and fast-forwards `main`
+  (#69, #71).
+- Patch-note fragments (#77): `docs/patch-notes/`, folded into `PATCH_LOG` by `scripts/patch_fold.mjs` at a release.
+- New per-frame ticks register with `frameTickAdd` (#68); new test exports go on `VOX_EX` (#70).
 - The `dinglecraft-guard` Claude Code mod (#27), the mods check (#25, #30) and the guard's shell reader (#26, #29).
 
 ## Next, in order
@@ -47,22 +54,22 @@ The current state only: what is next and what waits on the owner. Rules live in 
 Each item is one PR from the latest `main`.
 
 1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once,
-   not reproduced in 42 local runs, nor in 18 under jittered `performance.now()` clocks (2026-12-09). The canvas comes
+   not reproduced in 42 local runs, nor in 18 under jittered `performance.now()` clocks (2026-12-09). Since #78 a miss
+   prints `[where: …]` (each work's record, block entities, entities, inventory): read that from the next CI miss. The canvas comes
    out through `crSweep`/`crLost` once the crater deleted its easel's block entity. Ruled out by reading (2026-12-09): the nuke's own
    drop sweep skips works (`crKeepDrop`, `p52_big_dingle.js`), `updateDrop` removes no drop by height and never
-   despawns a work, and works never merge. Next time: try node 22 (CI's) and instrument where that drop goes
+   despawns a work, and works never merge. Next: try node 22 (CI's), and instrument where that drop goes
    (`crSpawnWork`, `removeEnt`, `agTryPickup`) rather than guess.
 2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): every CI check required,
    then GitHub's auto-merge. A docs-only PR skips the gate groups, so it needs one always-run summary check first.
    **Held** (owner, 2026-12-09): no GitHub settings change while the owner is away.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
-   story and the names. The dimension table landed (#62, save keys unchanged). Next: the block-source refactor, whose
-   file list is on the decisions page (`d1209-vm-step1-files`), after the owner's go.
+   story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). Next: the physics spike
+   (Phase 0) on that code.
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); `.claude/agents/reviewer.md`; skills (`verify`,
-   `browser-qa` and `new-feature` exist; `new-block`); `tools/fault.mjs`; the conflict fixes (the per-frame tick
-   list, the export list) and patch-note fragments (the owner said yes, 2026-12-09); 16-bit block ids (not now).
-5. **The GPU bench run in a window** (`d1208-bench-gpu`, the owner said build it): a `--headed` bench option the owner
-   runs on the real GPU.
+   `browser-qa` and `new-feature` exist; `new-block`); `tools/fault.mjs`; 16-bit block ids (not now). For the
+   orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
+5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
 
 Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go.
 
@@ -83,7 +90,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
 leave the page, and the answers go into the repo). A row left untouched keeps its default.
 
-- `d1209-mirror-push`: how `main` reaches the forge mirror (the guard refuses a push of main; recommended: a pull
-  mirror on the forge). The mirror's address is in the local file only.
-- `d1209-vm-step1-files`: Void Mode step 1's file list (the block-source refactor) and the go.
-- Ideas: `d1209-p3-mark-reach`. Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
+- Four decided-alone rows from PRs 74 to 78 (kept unless undone): `d1209-da-land-redact`, `d1209-da-suite-dirs`,
+  `d1209-da-patch-fragments`, `d1209-da-c0-where`.
+- Ideas: `d1209-release-fragments` (`npm run release` refuses while fragments wait). Later: `d1209-debug-lookup` (when
+  the debug list passes about 30 KB).
