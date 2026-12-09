@@ -145,6 +145,26 @@ else SKIPS.push('gh pr create to the fork (no origin remote)');
   UP('gh pr create --repo maker/game --title x', false, 'a PR to upstream with no --head');
   UP('gh pr create --repo someone/game --head forker:upstream/perf-x --title x', false, 'an upstream/perf-* PR to a third repository');
   UP('git push upstream upstream/perf-xp-orbs', false, 'a push to upstream, even of an upstream/perf-* branch');
+  // the owner's exception (2026-12-09, d1209-mirror-push): main, plainly, to the remote named mirror, when it pushes to
+  // neither GitHub nor origin nor upstream
+  UP('git push mirror main', false, 'main to a mirror remote that does not exist');
+  execFileSync('git', ['-C', D, 'remote', 'add', 'mirror', 'ssh://forge.example/forker/game.git']);
+  UP('git push mirror main', true, 'main to the mirror');
+  UP('git push -q mirror main', true, 'main to the mirror, quietly');
+  UP('git push mirror main:main', true, 'main:main to the mirror');
+  UP('git push mirror refs/heads/main:refs/heads/main', true, 'refs/heads/main to the mirror');
+  UP('git push origin main', false, 'main to origin, with a mirror set up');
+  UP('git push mirror fix/x:main', false, 'another branch onto the mirror\'s main');
+  UP('git push mirror main fix/x:main', false, 'main and another branch onto main at once');
+  UP('git push --force mirror main', false, 'a force-push to the mirror');
+  UP('git push mirror +main', false, 'a + force-push to the mirror');
+  UP('git push --delete mirror main', false, 'deleting the mirror\'s main');
+  UP('git push -o x mirror main', false, 'main to the mirror with another option');
+  execFileSync('git', ['-C', D, 'remote', 'set-url', '--push', 'mirror', 'https://github.com/someone/game.git']);
+  UP('git push mirror main', false, 'main to a mirror whose push URL is GitHub');
+  execFileSync('git', ['-C', D, 'remote', 'set-url', '--push', 'mirror', 'ssh://forge.example/forker/game.git']);
+  execFileSync('git', ['-C', D, 'remote', 'set-url', '--push', 'origin', 'ssh://forge.example/forker/game.git']);
+  UP('git push mirror main', false, 'main to a mirror that pushes where origin does');
   fs.rmSync(D, { recursive: true, force: true }); }
 
 // ---- anything it cannot read passes -----------------------------------------------------------------------------------

@@ -19,7 +19,9 @@
      big text (rule 6)   reading build/hrassets.js, build/*.gen.js, dist/*.html, DINGLECRAFT.html, assets/packed/**, the
                          og_trace goldens; a shell command that prints one without cutting its lines (| cut, | wc, -c, -l)
      UTC (rule 7)        git commit, rebase, cherry-pick, revert, am, merge or pull (not --ff-only) without TZ=UTC0
-     git (section 1)     pushing to main, force-pushing, pushing to upstream; gh pr create without --repo naming the fork,
+     git (section 1)     pushing to main (except main, plainly, to the owner's private mirror: a remote named mirror whose
+                         push URL is not GitHub, origin's or upstream's), force-pushing, pushing to upstream; gh pr create
+                         without --repo naming the fork,
                          except a PR to the upstream repository whose --head is an upstream/perf-* branch (a performance fix)
                          (origin's owner/name, read from git at run time: on a fork gh can default to the parent)
    Test: tests/repo/r_guard.js. */
@@ -37,6 +39,13 @@ const tool = String(ev && ev.tool_name || '');
 const ti = (ev && ev.tool_input) || {};
 
 function refuse(rule, why) { process.stderr.write('guard: refused by CLAUDE.md ' + rule + '. ' + why + '\n'); process.exit(2); }
+/* the remote named mirror pushes to the owner's private forge: a push URL that is set, not GitHub, and not origin's or
+   upstream's (their push URLs too). dir: git -C's folder, or '' for here. Any doubt is false. */
+function mirrorOk(dir) {
+  const url = (r) => { try { return execFileSync('git', [...(dir ? ['-C', dir] : []), 'remote', 'get-url', '--push', r], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } };
+  const m = url('mirror');
+  return !!m && !/github\.com/i.test(m) && m !== url('origin') && m !== url('upstream');
+}
 
 /* paths, repo-relative or absolute */
 const norm = (p) => String(p || '').replace(/\\/g, '/');
@@ -192,6 +201,11 @@ function checkShell(cmd, at, top) {
     const args = s.slice(at + 1);
     if (args.some((a) => /^(?:-f|--force(?:-with-lease)?(?:=.*)?|\+.+)$/.test(a) || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a))) refuse('section 1 (git)', 'Never force-push.');
     if (args.includes('upstream')) refuse('section 1 (git)', 'upstream is for reading only: no pushes or PRs to the original repository.');
+    /* the owner's exception (2026-12-09, d1209-mirror-push): main may go to their private mirror, as git push [-q] mirror
+       main (or main:main), when the remote named mirror pushes somewhere that is not GitHub, origin or upstream */
+    const pos = args.filter((a) => !a.startsWith('-')), flags = args.filter((a) => a.startsWith('-'));
+    if (pos[0] === 'mirror' && pos.length > 1 && flags.every((f) => ['-q', '--quiet', '-v', '--verbose'].includes(f)) &&
+        pos.slice(1).every((a) => /^(?:refs\/heads\/)?main(?::(?:refs\/heads\/)?main)?$/.test(a)) && mirrorOk(at === 3 ? s[2] : '')) continue;
     if (args.some((a) => /^(?:[^:]*:)?(?:refs\/heads\/)?main$/.test(a))) refuse('section 1 (git)', 'Never push to main: open a PR from a branch.');
   }
   const prc = SEGS.filter((s) => s[0] === 'gh' && s[1] === 'pr' && s[2] === 'create');
