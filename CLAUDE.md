@@ -234,7 +234,8 @@ every probe (grep `Probe` and `/*DBG*/`) before committing.
 
 ## 7. Browser QA
 
-Your own Chrome on your own port (`tools/qa/chrome.sh <port> [profile]`, prints the PID to kill), your own server on
+Your own Chrome on your own port (`tools/qa/chrome.sh <port> [profile]`, prints the PID to kill; `tools/worktree.sh
+ports` names this checkout's pair, `add <name>` makes a worktree with its own), your own server on
 port+100 (`node scripts/serve.mjs --port <p>`, which sends no-store), the shared driver `tools/qa/lib/cdp.mjs` (mutes on
 every document, freezes rAF so `frameStep` does not stack loops, points the brain at a dead port). Quick check: `node
 tools/qa/boot_check.mjs --launch --port <p>` (starts and stops its own Chrome and server). **Agents use software WebGL**
