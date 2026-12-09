@@ -10,6 +10,8 @@
 //     --keep-going  report every failure instead of stopping at the first one (exit 1 at the end)
 //     --jobs N      run up to N static/fake-clock entries at once; real-clock smokes always run alone (they budget by wall time)
 //     --no-build    test the existing build (default: scripts/build.mjs --strict first)
+//     --jitter N    run each picked suite N times on a drifting clock, seeds 1..N (tests/lib/jitter.js): finds a suite that leans
+//                   on the real clock; a failure prints the line that reproduces it
 //   env: DC_BUILD (build dir, default build/), DC_DIST (default dist/), DC_OUT_DIR (suite outputs, default out/)
 //
 // Prints "name: <last line>" per run, like the legacy gate.sh. On a failure: the FAIL/CRASH/Error/first-divergence lines (<= 40),
@@ -26,17 +28,20 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const opt = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
-const KNOWN = ['--once', '--tier', '--group', '--only', '--keep-going', '--jobs', '--no-build', '--list', '--help'];
+const KNOWN = ['--once', '--tier', '--group', '--only', '--keep-going', '--jobs', '--no-build', '--list', '--help', '--jitter'];
 for (let i = 0; i < argv.length; i++) {
   if (!KNOWN.includes(argv[i])) { console.error('gate: unknown option ' + argv[i] + ' (see the header of scripts/gate.mjs)'); process.exit(2); }
-  if (['--tier', '--group', '--only', '--jobs'].includes(argv[i])) i++;
+  if (['--tier', '--group', '--only', '--jobs', '--jitter'].includes(argv[i])) i++;
 }
 if (has('--help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0]); process.exit(0); }
 const ONCE = has('--once'), TIER = opt('--tier'), KEEP = has('--keep-going'), NOBUILD = has('--no-build');
 const GROUPS = opt('--group') ? opt('--group').split(',').map((s) => s.trim()).filter(Boolean) : null;
 const ONLY = opt('--only') ? opt('--only').split(',').map((s) => s.trim()).filter(Boolean) : null;
 const JOBS = Math.max(1, +(opt('--jobs') || 1) | 0);
-const FULL = !ONCE && !TIER && !GROUPS && !ONLY;
+const JIT = has('--jitter') ? Number(opt('--jitter')) : 0;
+if (has('--jitter') && !(Number.isInteger(JIT) && JIT >= 1)) { console.error('gate: --jitter takes a whole number of runs, 1 or more'); process.exit(2); }
+const JITTER_JS = path.join(REPO, 'tests', 'lib', 'jitter.js');
+const FULL = !ONCE && !TIER && !GROUPS && !ONLY && !JIT;
 
 const BUILD = path.resolve(process.env.DC_BUILD || path.join(REPO, 'build'));
 const DIST = path.resolve(process.env.DC_DIST || path.join(REPO, 'dist'));
@@ -93,14 +98,16 @@ const whenOk = (e) => {
   return true;
 };
 const whenWhy = (e) => (e.when.file ? e.when.file + ' missing' : e.when.env + ' not set');
-function runOne(e) {
+function runOne(e, seed) {
   return new Promise((resolve) => {
     const env = { ...process.env, ...(e.env || {}), DC_BUILD: BUILD, DC_DIST: DIST, DC_OUT_DIR: OUT };
+    if (seed && e.kind === 'suite') env.DC_JITTER = seed + ',4'; else delete env.DC_JITTER;
     for (const k of e.unsetEnv || []) delete env[k];
     let cmd, args, cwd = REPO;
     if (e.kind === 'step') { cmd = e.cmd[0] === 'node' ? process.execPath : e.cmd[0]; args = e.cmd.slice(1); }
     else if (e.runIn === 'build') { cmd = process.execPath; args = [path.join(BUILD, path.basename(e.suite)), ...(e.args || [])]; cwd = BUILD; }
     else { cmd = process.execPath; args = [path.join(REPO, e.suite), ...(e.args || [])]; }
+    if (env.DC_JITTER) args = ['-r', JITTER_JS, ...args];
     const t0 = Date.now();
     const p = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -113,7 +120,7 @@ function runOne(e) {
       const m = /^(\d+) passed, (\d+) failed$/.exec(last.trim());
       const sk = lines.map((l) => /^\s*\((\d+) skipped: /.exec(l)).filter(Boolean).pop();
       const okRun = code === 0 && (e.kind === 'step' || (!!m && +m[2] === 0));
-      resolve({ e, ok: okRun, code, last, lines, passed: m ? +m[1] : null, failed: m ? +m[2] : null, skipped: sk ? +sk[1] : 0, s: (Date.now() - t0) / 1000 });
+      resolve({ e, seed: env.DC_JITTER ? seed : 0, ok: okRun, code, last, lines, passed: m ? +m[1] : null, failed: m ? +m[2] : null, skipped: sk ? +sk[1] : 0, s: (Date.now() - t0) / 1000 });
     });
   });
 }
@@ -124,18 +131,19 @@ function report(r) {
   if (r.failed) c.failed += r.failed;
   if (!r.ok) {
     console.log(r.lines.filter((l) => /FAIL|CRASH|Error|first divergence|^   /.test(l)).slice(0, 40).join('\n'));
-    console.log(`${r.e.name}: ${r.last}`);
+    console.log(`${r.e.name}${r.seed ? ' [seed ' + r.seed + ']' : ''}: ${r.last}`);
+    if (r.seed) console.log(`reproduce: npm run build && DC_JITTER=${r.seed},4 node -r ./tests/lib/jitter.js ${r.e.runIn === 'build' ? 'build/' + path.basename(r.e.suite) : r.e.suite}`);
     console.log(`GATE FAILED at ${r.e.name}`);
     failed++;
     return false;
   }
-  console.log(`${r.e.name}: ${r.last}`);
+  console.log(`${r.e.name}${r.seed ? ' [seed ' + r.seed + ']' : ''}: ${r.last}`);
   return true;
 }
-async function pool(list, n) {
+async function pool(list, n, seed) {
   const res = []; let i = 0, stop = false;
   await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
-    while (i < list.length && !stop) { const r = await runOne(list[i++]); res.push(r); if (!report(r) && !KEEP) stop = true; }
+    while (i < list.length && !stop) { const r = await runOne(list[i++], seed); res.push(r); if (!report(r) && !KEEP) stop = true; }
   }));
   return !stop;
 }
@@ -147,7 +155,7 @@ const finish = () => {
   // steps_total = the tool steps that print counts (brain selftest, scan/fal self-tests)
   const isStep = new Set((G.steps || []).map((s) => s.name));
   const suites_total = Object.entries(counts).filter(([n]) => !isStep.has(n)).reduce((a, [, c]) => a + (c.passed || 0), 0);
-  const rec = { html_md5: info.html.md5, version: info.version, mode: FULL ? 'full' : ONCE ? 'once' : TIER ? 'tier:' + TIER : 'partial', green: failed === 0,
+  const rec = { html_md5: info.html.md5, version: info.version, mode: FULL ? 'full' : JIT ? 'jitter:' + JIT : ONCE ? 'once' : TIER ? 'tier:' + TIER : 'partial', green: failed === 0,
     groups: GROUPS || G.groups, counts, total, suites_total, steps_total: total - suites_total, executed, seconds: Math.round(secs),
     date: new Date().toISOString(), node: process.version };
   fs.writeFileSync(path.join(OUT, 'gate_run.json'), JSON.stringify(rec, null, 1) + '\n');
@@ -168,13 +176,14 @@ for (const g of G.groups) {
     for (const [why, n] of Object.entries(byWhy)) console.log(`SKIP ${n.join(', ')} (${why})`);
   }
   const live = list.filter(whenOk);
-  const maxR = ONCE ? 1 : Math.max(...live.map((e) => e.repeat || 1), 1);
+  const maxR = JIT || (ONCE ? 1 : Math.max(...live.map((e) => e.repeat || 1), 1));
   for (let k = 1; k <= maxR; k++) {
-    const pass = live.filter((e) => (ONCE ? 1 : e.repeat || 1) >= k);
+    const pass = JIT ? live : live.filter((e) => (ONCE ? 1 : e.repeat || 1) >= k);
+    const seed = JIT ? k : 0;
     if (JOBS > 1) {
-      if (!(await pool(pass.filter((e) => e.clock !== 'real'), JOBS)) && !KEEP) finish();
-      if (!(await pool(pass.filter((e) => e.clock === 'real'), 1)) && !KEEP) finish();
-    } else if (!(await pool(pass, 1)) && !KEEP) finish();
+      if (!(await pool(pass.filter((e) => e.clock !== 'real'), JOBS, seed)) && !KEEP) finish();
+      if (!(await pool(pass.filter((e) => e.clock === 'real'), 1, seed)) && !KEEP) finish();
+    } else if (!(await pool(pass, 1, seed)) && !KEEP) finish();
   }
 }
 finish();
