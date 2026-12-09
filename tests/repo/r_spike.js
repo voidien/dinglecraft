@@ -2,7 +2,7 @@
 // no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
 // the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
 // speed, ship coordinates to world and back, the way out of a cell chosen by a corner's motion, warm starting (a tall tower stands still), sleep (a body at rest stops
-// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs), and ship against ship (the broadphase and the narrowphase). The game-world runs are tools/spike/ship.mjs (not part of any tier).
+// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs), and ship against ship (the broadphase, the narrowphase and the world step's one solve). The game-world runs are tools/spike/ship.mjs (not part of any tier).
 // node tests/repo/r_spike.js
 // Last line "N passed, M failed".
 'use strict';
@@ -155,6 +155,34 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     }
     ok('narrowphase, no memory: the aligned beam still finds only depth-0 side faces (' + bareB.length + '), the gap the memory closes',
       bareB.length === 8 && bareB.every(c => Math.abs(c[4]) < 1e-9 && c[6] < 1e-9)); }
+
+  /* ship against ship, the world step: terrain and pair contacts in one solve */
+  { const W = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'world.mjs')).href), c4 = R.shape(cube(4)), c3 = R.shape(cube(3));
+    const flat = (x, y) => y < 0, none = () => false;
+    const a = R.body(c4, R.v3(0.3, 6, 0.2), R.qaxis(R.v3(1, 0.3, 0.2), 0.4)), b = R.body(c4, R.v3(0.3, 6, 0.2), R.qaxis(R.v3(1, 0.3, 0.2), 0.4));
+    a.v = R.v3(2, 0, 1); b.v = R.v3(2, 0, 1); const w1 = W.world([b]); let fa = -1, fb = -1;
+    for (let f = 0; f < 300; f++) { R.step(a, flat, 1 / 60); W.worldStep(w1, flat, 1 / 60); if (a.asleep && fa < 0) fa = f; if (b.asleep && fb < 0) fb = f; }
+    ok('world: one ship alone moves as step moves it (tumbles to rest at frame ' + fb + ', step ' + fa + ', within 1e-6)',
+      fa > 0 && fa === fb && Math.abs(a.x.x - b.x.x) < 1e-6 && Math.abs(a.x.y - b.x.y) < 1e-6 && Math.abs(a.x.z - b.x.z) < 1e-6);
+    const stack = (sh, h, lo0, hi0, frames) => { const lo = R.body(sh, R.v3(...lo0)), hi = R.body(sh, R.v3(...hi0)), w = W.world([lo, hi]); let rest = -1, woke = 0;
+      for (let f = 0; f < frames; f++) { W.worldStep(w, flat, 1 / 60); woke += w.woken; if (rest < 0 && lo.asleep && hi.asleep) rest = f; }
+      return { gap: hi.x.y - lo.x.y - h, lo: lo.x.y, rest, woke }; };
+    const s1 = stack(c4, 4, [0, 2, 0], [0.7, 9, 0.4], 300);
+    ok('world: a 4-cube dropped 3 onto a 4-cube rests on top (gap ' + s1.gap.toFixed(3) + ', the lower one at ' + s1.lo.toFixed(3) + ') and both sleep (frame ' + s1.rest + ')',
+      Math.abs(s1.gap) < 0.02 && Math.abs(s1.lo - 2) < 0.02 && s1.rest > 0);
+    const beam = R.shape([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]]), s2 = stack(beam, 1, [0, 0.5, 0], [0, 3.5, 0], 240);
+    ok('world: a beam dropped onto a beam on the same grid rests on it (gap ' + s2.gap.toFixed(3) + ') and both sleep (frame ' + s2.rest + ')', Math.abs(s2.gap) < 0.02 && s2.rest > 0);
+    const lo = R.body(c4, R.v3(0, 2, 0)), w0 = W.world([lo]); for (let f = 0; f < 200 && !lo.asleep; f++) W.worldStep(w0, flat, 1 / 60);
+    const was = lo.asleep, hi = R.body(c4, R.v3(0.5, 9, 0.5)), w2 = W.world([lo, hi]); let woke = -1;
+    for (let f = 0; f < 240; f++) { W.worldStep(w2, flat, 1 / 60); if (woke < 0 && w2.woken) woke = f; }
+    ok('world: a ship asleep on the ground wakes when another lands on it (frame ' + woke + ') and holds it up (gap ' + (hi.x.y - lo.x.y - 4).toFixed(3) + ')', was && woke > 0 && Math.abs(hi.x.y - lo.x.y - 4) < 0.02);
+    const p = R.body(c3, R.v3(0, 0, 0)), q2 = R.body(c3, R.v3(5, 0.4, 0.3)); p.v = R.v3(10, 0, 0); const w3 = W.world([p, q2]);
+    for (let f = 0; f < 60; f++) W.worldStep(w3, none, 1 / 60, { g: 0, sleep: 0 });
+    ok('world: two ships colliding in open space keep their momentum (' + [p.v.x + q2.v.x, p.v.y + q2.v.y, p.v.z + q2.v.z].map(v => v.toFixed(6)).join(' ') + ') and the struck one moves off (' + q2.v.x.toFixed(2) + ')',
+      Math.abs(p.v.x + q2.v.x - 10) < 1e-9 && Math.abs(p.v.y + q2.v.y) < 1e-9 && Math.abs(p.v.z + q2.v.z) < 1e-9 && q2.v.x > 4);
+    const f1 = R.body(c3, R.v3(0, 0, 0)), f2 = R.body(c3, R.v3(8, 0.2, 0.1)); f1.v = R.v3(120, 0, 0); const w4 = W.world([f1, f2]); let gap = 9;
+    for (let f = 0; f < 30; f++) { W.worldStep(w4, none, 1 / 60, { g: 0, sleep: 0 }); gap = Math.min(gap, f2.x.x - f1.x.x); }
+    ok('world: a ship at 120 blocks a second rams another and does not pass into it (closest centres ' + gap.toFixed(2) + ' of 3)', gap > 2.5 && f2.x.x > f1.x.x); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

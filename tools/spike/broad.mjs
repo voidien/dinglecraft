@@ -78,12 +78,13 @@ function cornersIn(a, b, out, n, sign, side) {
     if (o + NS > out.length) return -1;
     out[o] = wx; out[o + 1] = wy; out[o + 2] = wz;
     out[o + 3] = sign * (B[0] * PO[1] + B[1] * PO[2] + B[2] * PO[3]); out[o + 4] = sign * (B[3] * PO[1] + B[4] * PO[2] + B[5] * PO[3]); out[o + 5] = sign * (B[6] * PO[1] + B[7] * PO[2] + B[8] * PO[3]);
-    out[o + 6] = PO[0]; n++;
+    out[o + 6] = PO[0]; out[o + 7] = sign > 0 ? 0 : 1; out[o + 8] = i / 3; n++;
   }
   return n;
 }
-/* stride of a ship-against-ship contact: point x y z, normal x y z (from b toward a), depth */
-export const NS = 7;
+/* stride of a ship-against-ship contact: point x y z, normal x y z (from b toward a), depth, whose corner it is (0: a's in
+   b, 1: b's in a) and that corner's index in its ship's shape (for warm starting, with the pair's memory) */
+export const NS = 9;
 /* the narrowphase: where ships a and b overlap. Each ship's corners in the other's voxels (in that ship's own grid, the
    way corners meet the terrain), every normal turned to point from b toward a. Returns the count; out grows as needed
    (pass the returned buffer back in).

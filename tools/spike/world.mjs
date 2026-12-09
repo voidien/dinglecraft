@@ -1,0 +1,216 @@
+import { terrainContacts, GS, SLEEP_V, SLEEP_FRAMES } from './rigid.mjs';
+import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
+
+/* world.mjs: many ships in one world, against the terrain and against each other, in one solve. Each frame: the
+   broadphase (pairs), a sleeper woken when an awake ship touches it, substeps on the fastest ship and the fastest pair,
+   then per substep: gravity, every awake ship's terrain contacts (terrainContacts, as step finds them) and every pair's
+   contacts (contacts, with the pair's memory), all solved together. The same solver as step: split impulse for the
+   depth, then sequential impulses with friction on two tangents, warm started from the substep before (a terrain corner
+   on the same face, a ship's corner on the same face of the same other ship). A pair contact pushes both ships, each by
+   its own mass and inertia. One ship alone in a world moves as step moves it, up to the order of the sums. */
+
+export const WC = 30;   /* stride of a world contact (see the layout in solve) */
+
+export function world(bodies) {
+  return { bodies, bp: broad(), mems: new Map(), out: new Float64Array(64 * NS), C: new Float64Array(256 * WC), side: [],
+    tick: 0, hPrev: 0, substeps: 0, pairs: 0, pairContacts: 0, woken: 0 };
+}
+
+function prep(b) {
+  const np = b.sh.P.length / 3;
+  if (!b.gbuf || b.gbuf.length < np * GS || !b.Wm) {
+    b.warm = new Float64Array(np * 4); b.pp = new Float64Array(np * 3); b.gbuf = new Float64Array(np * GS); b.ppOk = false;
+    b.cbuf = null; b.Rm = new Float64Array(9); b.Wm = new Float64Array(9); b.qv = new Float64Array(6); b.S = new Float64Array(18);
+  }
+}
+/* the rotation matrix and the world inverse inertia R Iinv R^T, for this substep */
+function frame(b) {
+  const { w: qw, x: qx, y: qy, z: qz } = b.q, Ii = b.sh.Iinv, R = b.Rm, W = b.Wm;
+  const xx = qx * qx, yy = qy * qy, zz = qz * qz, xy = qx * qy, xz = qx * qz, yz = qy * qz, wx = qw * qx, wy = qw * qy, wz = qw * qz;
+  R[0] = 1 - 2 * (yy + zz); R[1] = 2 * (xy - wz); R[2] = 2 * (xz + wy);
+  R[3] = 2 * (xy + wz); R[4] = 1 - 2 * (xx + zz); R[5] = 2 * (yz - wx);
+  R[6] = 2 * (xz - wy); R[7] = 2 * (yz + wx); R[8] = 1 - 2 * (xx + yy);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    let s = 0; for (let k = 0; k < 3; k++) for (let l = 0; l < 3; l++) s += R[3 * r + k] * Ii[3 * k + l] * R[3 * c + l];
+    W[3 * r + c] = s;
+  }
+}
+/* the effective inverse mass along a at r: 1/m + a . ((W (r x a)) x r); a sleeper is held where it is (none) */
+function km(b, rx, ry, rz, ax, ay, az) {
+  if (b.asleep) return 0;
+  const W = b.Wm, cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
+  const ix = W[0] * cx + W[1] * cy + W[2] * cz, iy = W[3] * cx + W[4] * cy + W[5] * cz, iz = W[6] * cx + W[7] * cy + W[8] * cz;
+  return 1 / b.sh.mass + ax * (iy * rz - iz * ry) + ay * (iz * rx - ix * rz) + az * (ix * ry - iy * rx);
+}
+/* an impulse j along d at r: on the velocity (v, w), or on the pseudo-velocity (qv) */
+function push(b, rx, ry, rz, dx, dy, dz, j) {
+  if (b.asleep) return;
+  const im = 1 / b.sh.mass, W = b.Wm, v = b.v, w = b.w;
+  v.x += dx * j * im; v.y += dy * j * im; v.z += dz * j * im;
+  const cx = (ry * dz - rz * dy) * j, cy = (rz * dx - rx * dz) * j, cz = (rx * dy - ry * dx) * j;
+  w.x += W[0] * cx + W[1] * cy + W[2] * cz; w.y += W[3] * cx + W[4] * cy + W[5] * cz; w.z += W[6] * cx + W[7] * cy + W[8] * cz;
+}
+function pushQ(b, rx, ry, rz, dx, dy, dz, j) {
+  if (b.asleep) return;
+  const im = 1 / b.sh.mass, W = b.Wm, q = b.qv;
+  q[0] += dx * j * im; q[1] += dy * j * im; q[2] += dz * j * im;
+  const cx = (ry * dz - rz * dy) * j, cy = (rz * dx - rx * dz) * j, cz = (rx * dy - ry * dx) * j;
+  q[3] += W[0] * cx + W[1] * cy + W[2] * cz; q[4] += W[3] * cx + W[4] * cy + W[5] * cz; q[5] += W[6] * cx + W[7] * cy + W[8] * cz;
+}
+const speedOf = b => b.asleep ? 0 : Math.hypot(b.v.x, b.v.y, b.v.z) + Math.hypot(b.w.x, b.w.y, b.w.z) * b.sh.radius;
+const wakeUp = b => { b.asleep = false; b.still = 0; };
+
+/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split. */
+export function worldStep(w, solid, dt, opts = {}) {
+  const B = w.bodies, N = B.length;
+  const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
+  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true;
+  for (const b of B) prep(b);
+  /* the pairs, and the sleepers an awake ship touches */
+  const bp = pairs(B, dt, w.bp), act = [];
+  let n = 1; w.woken = 0;
+  for (let k = 0; k < bp.n; k++) {
+    const i = bp.out[2 * k], j = bp.out[2 * k + 1], a = B[i], b = B[j], key = i * 65536 + j;
+    let mem = w.mems.get(key); if (!mem) { mem = pairMem(); w.mems.set(key, mem); }
+    if (a.asleep !== b.asleep) {
+      const r = contacts(a, b, w.out, null); w.out = r.out;
+      if (!r.n) continue;
+      /* a moving ship wakes the sleeper it touches; a still one rests on it as on the terrain, so the two can sleep in
+         turn without waking each other forever (islands, which sleep together, come later) */
+      if (speedOf(a.asleep ? b : a) >= SLEEP_V) { wakeUp(a.asleep ? a : b); w.woken++; }
+    }
+    act.push(i, j, mem);
+    n = Math.max(n, Math.ceil((speedOf(a) + speedOf(b)) * dt / 0.25));
+  }
+  for (const b of B) n = Math.max(n, Math.ceil(speedOf(b) * dt / 0.25));
+  n = Math.min(32, n);
+  const h = dt / n, hs = w.hPrev ? h / w.hPrev : 1;
+  w.hPrev = h;
+  for (const b of B) b.contacts = 0;
+  let pc = 0;
+  for (let s = 0; s < n; s++) {
+    const tick = ++w.tick;
+    let nc = 0;
+    const add = () => { if ((nc + 1) * WC > w.C.length) { const G = new Float64Array(w.C.length * 2); G.set(w.C); w.C = G; } return nc++ * WC; };
+    /* layout: 0 ia, 1 ib (-1: the terrain), 2-4 ra, 5-7 rb, 8-10 n, 11 depth, 12 kn, 13-15 t1, 16-18 t2, 19 kt1, 20 kt2,
+       21-23 the impulses (normal, t1, t2), 24 the normal speed before the solve, 25 the split impulse, 26 kind (0 terrain,
+       1 pair), 27 corner, 28 face code */
+    const basis = (o) => {
+      const nx = w.C[o + 8], ny = w.C[o + 9], nz = w.C[o + 10]; let tx, ty, tz;
+      if (Math.abs(ny) < 0.9) { tx = -nz; ty = 0; tz = nx; } else { tx = 0; ty = nz; tz = -ny; }
+      const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+      const C = w.C; C[o + 13] = tx; C[o + 14] = ty; C[o + 15] = tz; C[o + 16] = ny * tz - nz * ty; C[o + 17] = nz * tx - nx * tz; C[o + 18] = nx * ty - ny * tx;
+    };
+    const kAlong = (o, d) => { const C = w.C, a = B[C[o]], ib = C[o + 1];
+      let k = km(a, C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2]);
+      if (ib >= 0) k += km(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2]);
+      return k; };
+    /* relative velocity of a's point over b's along d (pseudo: the split velocities) */
+    const rel = (o, d, pseudo) => { const C = w.C, a = B[C[o]], ib = C[o + 1], dx = C[o + d], dy = C[o + d + 1], dz = C[o + d + 2];
+      const rx = C[o + 2], ry = C[o + 3], rz = C[o + 4];
+      let vx, vy, vz, wx, wy, wz;
+      if (a.asleep) { vx = vy = vz = wx = wy = wz = 0; }
+      else if (pseudo) { const q = a.qv; vx = q[0]; vy = q[1]; vz = q[2]; wx = q[3]; wy = q[4]; wz = q[5]; } else { vx = a.v.x; vy = a.v.y; vz = a.v.z; wx = a.w.x; wy = a.w.y; wz = a.w.z; }
+      let u = (vx + wy * rz - wz * ry) * dx + (vy + wz * rx - wx * rz) * dy + (vz + wx * ry - wy * rx) * dz;
+      if (ib >= 0 && !B[ib].asleep) { const b = B[ib], sx = C[o + 5], sy = C[o + 6], sz = C[o + 7];
+        if (pseudo) { const q = b.qv; vx = q[0]; vy = q[1]; vz = q[2]; wx = q[3]; wy = q[4]; wz = q[5]; } else { vx = b.v.x; vy = b.v.y; vz = b.v.z; wx = b.w.x; wy = b.w.y; wz = b.w.z; }
+        u -= (vx + wy * sz - wz * sy) * dx + (vy + wz * sx - wx * sz) * dy + (vz + wx * sy - wy * sx) * dz; }
+      return u; };
+    const imp = (o, d, j, pseudo) => { const C = w.C, f = pseudo ? pushQ : push, ib = C[o + 1];
+      f(B[C[o]], C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2], j);
+      if (ib >= 0) f(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2], -j); };
+    /* gravity, then each awake ship's terrain contacts */
+    for (let bi = 0; bi < N; bi++) {
+      const b = B[bi]; if (b.asleep) continue;
+      b.v.y += g * h; frame(b); b.qv.fill(0);
+      const S = b.S, R = b.Rm; S[0] = b.x.x; S[1] = b.x.y; S[2] = b.x.z; S[3] = b.v.x; S[4] = b.v.y; S[5] = b.v.z; S[6] = b.w.x; S[7] = b.w.y; S[8] = b.w.z;
+      for (let k = 0; k < 9; k++) S[9 + k] = R[k];
+      const ng = terrainContacts(b, solid, S, edges, b.gbuf), G = b.gbuf, WS = b.warm, np = b.sh.P.length / 3;
+      for (let k = 0; k < ng; k++) {
+        const q = k * GS, ci = G[q], code = G[q + 8], o = add(), C = w.C;
+        C[o] = bi; C[o + 1] = -1; C[o + 2] = G[q + 1]; C[o + 3] = G[q + 2]; C[o + 4] = G[q + 3];
+        C[o + 8] = G[q + 4]; C[o + 9] = G[q + 5]; C[o + 10] = G[q + 6]; C[o + 11] = G[q + 7]; C[o + 26] = 0; C[o + 27] = ci; C[o + 28] = code;
+        if (warm && code && WS[4 * ci + 3] === code) { C[o + 21] = WS[4 * ci] * hs; C[o + 22] = WS[4 * ci + 1] * hs; C[o + 23] = WS[4 * ci + 2] * hs; }
+        else { C[o + 21] = 0; C[o + 22] = 0; C[o + 23] = 0; }
+        WS[4 * ci + 3] = -code;
+      }
+      for (let i = 0; i < np; i++) if (WS[4 * i + 3] > 0) WS[4 * i + 3] = 0;   /* a corner out of contact forgets */
+      b.contacts = Math.max(b.contacts, ng);
+    }
+    /* each pair's contacts */
+    for (let k = 0; k < act.length; k += 3) {
+      const i = act[k], j = act[k + 1], mem = act[k + 2], a = B[i], b = B[j];
+      const r = contacts(a, b, w.out, mem); w.out = r.out;
+      for (let c = 0; c < r.n; c++) {
+        const q = c * NS, O = r.out, sd = O[q + 7] ? mem.b : mem.a, ci = O[q + 8], face = sd.f[ci], o = add(), C = w.C;
+        C[o] = i; C[o + 1] = j;
+        C[o + 2] = O[q] - a.x.x; C[o + 3] = O[q + 1] - a.x.y; C[o + 4] = O[q + 2] - a.x.z;
+        C[o + 5] = O[q] - b.x.x; C[o + 6] = O[q + 1] - b.x.y; C[o + 7] = O[q + 2] - b.x.z;
+        C[o + 8] = O[q + 3]; C[o + 9] = O[q + 4]; C[o + 10] = O[q + 5]; C[o + 11] = O[q + 6]; C[o + 26] = 1; C[o + 27] = ci; C[o + 28] = face;
+        if (!sd.wj) { sd.wj = new Float64Array(sd.f.length * 3); sd.wc = new Uint8Array(sd.f.length); sd.wt = new Int32Array(sd.f.length); }
+        if (warm && sd.wt[ci] === tick - 1 && sd.wc[ci] === face) { C[o + 21] = sd.wj[3 * ci] * hs; C[o + 22] = sd.wj[3 * ci + 1] * hs; C[o + 23] = sd.wj[3 * ci + 2] * hs; }
+        else { C[o + 21] = 0; C[o + 22] = 0; C[o + 23] = 0; }
+        w.side[nc - 1] = sd;
+        a.contacts++; b.contacts++;
+      }
+      pc += r.n;
+    }
+    /* the masses along each direction, the speed before the solve, then the warm impulses */
+    const C = w.C;
+    for (let c = 0; c < nc; c++) {
+      const o = c * WC; basis(o);
+      C[o + 12] = kAlong(o, 8); C[o + 19] = kAlong(o, 13); C[o + 20] = kAlong(o, 16);
+      C[o + 24] = rel(o, 8, false);
+      if (C[o + 26] === 0) { const b = B[C[o]], ci = C[o + 27]; b.warm[4 * ci + 3] = -b.warm[4 * ci + 3]; }
+      const jn = C[o + 21], j1 = C[o + 22], j2 = C[o + 23];
+      if (jn || j1 || j2) { imp(o, 8, jn, false); imp(o, 13, j1, false); imp(o, 16, j2, false); }
+    }
+    for (const b of B) if (!b.asleep) b.ppOk = true;
+    /* split impulse: the depth pushed out through the pseudo-velocity, for this substep's move only */
+    if (split) for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
+      const o = c * WC; if (it === 0) C[o + 25] = 0;
+      let j = (beta / h * Math.max(0, C[o + 11] - slop) - rel(o, 8, true)) / C[o + 12];
+      const old = C[o + 25]; C[o + 25] = Math.max(0, old + j); j = C[o + 25] - old;
+      if (j !== 0) imp(o, 8, j, true);
+    }
+    for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
+      const o = c * WC;
+      const target = Math.max(split ? 0 : beta / h * Math.max(0, C[o + 11] - slop), -e * Math.min(C[o + 24], 0));
+      let j = (target - rel(o, 8, false)) / C[o + 12];
+      const old = C[o + 21]; C[o + 21] = Math.max(0, old + j); j = C[o + 21] - old;
+      if (j !== 0) imp(o, 8, j, false);
+      const lim = mu * C[o + 21];
+      for (let t = 0; t < 2; t++) {
+        const d = 13 + 3 * t;
+        let jt = -rel(o, d, false) / C[o + 19 + t]; const ot = C[o + 22 + t];
+        C[o + 22 + t] = Math.max(-lim, Math.min(lim, ot + jt)); jt = C[o + 22 + t] - ot;
+        if (jt !== 0) imp(o, d, jt, false);
+      }
+    }
+    /* keep the impulses for the next substep */
+    for (let c = 0; c < nc; c++) {
+      const o = c * WC, ci = C[o + 27];
+      if (C[o + 26] === 0) { const WS = B[C[o]].warm; WS[4 * ci] = C[o + 21]; WS[4 * ci + 1] = C[o + 22]; WS[4 * ci + 2] = C[o + 23]; }
+      else { const sd = w.side[c]; sd.wj[3 * ci] = C[o + 21]; sd.wj[3 * ci + 1] = C[o + 22]; sd.wj[3 * ci + 2] = C[o + 23]; sd.wc[ci] = C[o + 28]; sd.wt[ci] = tick; }
+    }
+    /* move */
+    for (const b of B) {
+      if (b.asleep) continue;
+      const q = b.qv; b.x.x += (b.v.x + q[0]) * h; b.x.y += (b.v.y + q[1]) * h; b.x.z += (b.v.z + q[2]) * h;
+      const ex = b.w.x + q[3], ey = b.w.y + q[4], ez = b.w.z + q[5], Q = b.q;
+      const dw = -ex * Q.x - ey * Q.y - ez * Q.z, dx = ex * Q.w + ey * Q.z - ez * Q.y, dy = -ex * Q.z + ey * Q.w + ez * Q.x, dz = ex * Q.y - ey * Q.x + ez * Q.w;
+      Q.w += 0.5 * h * dw; Q.x += 0.5 * h * dx; Q.y += 0.5 * h * dy; Q.z += 0.5 * h * dz;
+      const qn = Math.hypot(Q.w, Q.x, Q.y, Q.z) || 1; Q.w /= qn; Q.x /= qn; Q.y /= qn; Q.z /= qn;
+    }
+  }
+  w.substeps = n; w.pairs = act.length / 3; w.pairContacts = pc;
+  /* sleep, as step: still for SLEEP_FRAMES frames in a row */
+  const sleepAfter = opts.sleep ?? SLEEP_FRAMES;
+  for (const b of B) {
+    if (b.asleep) { b.contacts = 0; continue; }
+    b.substeps = n;
+    if (sleepAfter > 0 && speedOf(b) < SLEEP_V) { if (++b.still >= sleepAfter) { b.asleep = true; b.v.x = b.v.y = b.v.z = 0; b.w.x = b.w.y = b.w.z = 0; } }
+    else b.still = 0;
+  }
+  return w;
+}
