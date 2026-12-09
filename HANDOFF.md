@@ -67,13 +67,8 @@ Each item is one PR from the latest `main`.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). Next: the physics spike
    (Phase 0) on that code.
-4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); the `new-block` skill (`verify`, `browser-qa` and
-   `new-feature` exist); 16-bit block ids (not now). Built: `tools/fault.mjs` (#81) and the reviewer agent (#82).
-   For `new-block`, found so far: `buildAtlas` seeds each core tile's painter from its atlas slot, so a tile added
-   among the top-level `tile()` calls shifts every later slot's pixels (og_trace); new tiles register at boot after all
-   others, by name, as `crTiles` does (`src/creativity/c0_contract.js`). Hyperreal needs nothing: a tile the pack's
-   manifest does not name samples its OG pixels (`tpLutBytes`, `src/texpacks/tA_assets.js`). The creative palette lists
-   every `DEFS` id but air and bedrock without `hide` (`src/ui/p06d_modal_inventory.js`).
+4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
+   (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
 5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
 
