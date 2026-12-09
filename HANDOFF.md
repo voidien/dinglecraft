@@ -71,8 +71,8 @@ Each item is one PR from the latest `main`.
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
    (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`. The owner chose custom JS, grown first (2026-12-09):
    performance, ship against ship, fixed and hinge joints, islands; 32 awake ships at 60 fps. Landed: typed arrays,
-   warm starting, sleep, normals, edge contacts, split impulse (slopes near Rapier: `tools/spike/stairs.mjs`), the
-   broad- and narrowphase (#95-#101). Next: the two-body solve, then joints. At the end, a full write-up (owner's ask).
+   warm starting, sleep, edge contacts, split impulse (`tools/spike/stairs.mjs`), broad- and narrowphase, the world
+   step: ship against ship (#95-#109). Next: shock propagation (heavy on light sinks), joints. Then a full write-up.
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
