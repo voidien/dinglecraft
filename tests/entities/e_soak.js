@@ -7,7 +7,9 @@
    warm-up rounds build what is made once (shared orb geometry, a Purgatory door tag); after them the live geometries,
    materials, textures and entities are the same after every round, and the scene's nodes stay within 2. Chunk geometry
    (applyMesh) is left out of the count, and chunk meshes out of the nodes: how many chunks are loaded depends on the real
-   clock. Seen to fail on the two leaks it was built after: one orb geometry per XP orb, and mob bodies never freed. */
+   clock. After each Nether and Aether trip, no empty chunkEdits entry is left for a chunk that is not loaded. Seen to
+   fail on the leaks it was built after: one orb geometry per XP orb, mob bodies never freed, and an empty edit map kept
+   for every chunk ever made. */
 'use strict';
 const P=require('../lib/paths.js');
 require(P.STUBS);
