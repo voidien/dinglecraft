@@ -48,8 +48,10 @@ Each item is one PR from the latest `main`.
 
 1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once,
    not reproduced in 42 local runs, nor in 18 under jittered `performance.now()` clocks (2026-12-09). The canvas comes
-   out through `crSweep`/`crLost` once the crater deleted its easel's block entity. Next time: try node 22 (CI's) and
-   instrument where that drop goes (`crSpawnWork`, `removeEnt`) rather than guess.
+   out through `crSweep`/`crLost` once the crater deleted its easel's block entity. Ruled out by reading (2026-12-09): the nuke's own
+   drop sweep skips works (`crKeepDrop`, `p52_big_dingle.js`), `updateDrop` removes no drop by height and never
+   despawns a work, and works never merge. Next time: try node 22 (CI's) and instrument where that drop goes
+   (`crSpawnWork`, `removeEnt`, `agTryPickup`) rather than guess.
 2. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the draft plan's twelve questions. The story and name
    options are drafted on the Running Decisions page (five `d1209-vm-*` rows, 2026-12-09). Before any code: the
    owner's picks, then the file list for the first step (the block-source
