@@ -18,6 +18,8 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
   in the test, every probe removed before a commit (CLAUDE.md section 6).
 - **`DC_BUILD`**: run a suite against another build, such as a broken prototype under `out/`, to see it fail.
 - **`boot.detClock(V)`**: a fixed clock for long, timing-sensitive runs (the chunk mesher has an 8 ms budget per frame).
+- **The jitter clock** (`tests/lib/jitter.js`, `scripts/gate.mjs --jitter N`): suites on a seeded, drifting
+  `performance.now()`, to find one that leans on the real clock; `DC_JITTER=<seed>,<ms>` reruns one seed.
 - **The mod fake engine** (`tests/lib/mod_engine.js`): runs a Claude Code mod's real `register.ts` in node, with `on`,
   `fire()` and a `$` whose unknown members throw; `tests/repo/r_dcguard.js` drives the guard mod's hooks with it.
 - **og_trace** (`tests/texpacks/og_trace.js`): the OG game against its golden recordings.

@@ -363,15 +363,19 @@ boot.run(async()=>{
 
   /* ===== 19. ambient spawning: caps 8 / 12 / 8, exclusion zones, never an overworld mob ===== */
   {heal();tp(SITE.x,SITE.z);wipe();const P=V.P;P.mode='c';V.GR.mobSpawn=true;
+    /* where each mob spawned, read on its first frame: a Rubber Hen spawned 28 m out can wander inside 16 m before the check */
+    const SP=new WeakMap(),tagSp=()=>{for(const e of V.entities)if(e.t==='mob'&&!e.dead&&!SP.has(e))SP.set(e,[e.x,e.z]);};
     const H=()=>V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&e.hostile&&!V.MOBT[e.mt].pnc).length;
     const Pa=()=>V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&!e.hostile&&!V.MOBT[e.mt].pnc).length;
-    let maxH=0,maxP=0;PS().biomeO='swamp';for(let i=0;i<1400;i++){step(1);maxH=Math.max(maxH,H());maxP=Math.max(maxP,Pa());}
+    let maxH=0,maxP=0;PS().biomeO='swamp';for(let i=0;i<1400;i++){step(1);tagSp();maxH=Math.max(maxH,H());maxP=Math.max(maxP,Pa());}
     ok('SHOW: hostile cap 8 (frogs and the Pelican in the swamp, max '+maxH+')',maxH>=4&&maxH<=8+5);
-    PS().biomeO='woods';PS().cueO='blackout';let mb=0;for(let i=0;i<1600;i++){step(1);mb=Math.max(mb,H());}
+    PS().biomeO='woods';PS().cueO='blackout';let mb=0;for(let i=0;i<1600;i++){step(1);tagSp();mb=Math.max(mb,H());}
     ok('BLACKOUT: the Hands come up and the cap rises to 12 (max '+mb+')',mb>8&&mb<=12+5);
-    const nearL=V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&/^pg/.test(e.mt)&&!V.MOBT[e.mt].npc&&Math.hypot(e.x-MPC.MARK[0],e.z-MPC.MARK[2])<16);
+    /* pmNoSpawn tests the cell corner and the mob stands at its centre (up to 0.71 m nearer), so the bound is 15 m */
+    const spD=e=>{const s=SP.get(e)||[e.x,e.z];return Math.hypot(s[0]-MPC.MARK[0],s[1]-MPC.MARK[2]);};
+    const nearL=V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&/^pg/.test(e.mt)&&!V.MOBT[e.mt].npc&&spD(e)<15);
     const owL=V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&!V.MOBT[e.mt].pmob);
-    ok('never an overworld mob in purgatory; none spawned within 16 m of the Mark'+(nearL.length||owL.length?' ('+nearL.concat(owL).map(e=>e.mt+'@'+e.x.toFixed(0)+','+e.z.toFixed(0)).join(' ')+')':''),owL.length===0&&nearL.length===0);
+    ok('never an overworld mob in purgatory; none spawned within 16 m of the Mark'+(nearL.length||owL.length?' ('+nearL.concat(owL).map(e=>{const s=SP.get(e)||[e.x,e.z];return e.mt+'@'+s[0].toFixed(0)+','+s[1].toFixed(0);}).join(' ')+')':''),owL.length===0&&nearL.length===0);
     PS().cueO='show';PS().biomeO='woods';wipe();let mp=0;for(let i=0;i<1600;i++){step(1);mp=Math.max(mp,Pa());}
     ok('passive cap 8 (hens in the Woods, max '+mp+')',mp>=1&&mp<=8);
     PS().biomeO='labs';wipe();for(let i=0;i<700;i++)step(1);const bk=V.entities.filter(e=>!e.dead&&/^pgrat/.test(e.mt)).length;
