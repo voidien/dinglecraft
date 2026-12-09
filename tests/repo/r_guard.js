@@ -48,6 +48,10 @@ NO('Bash', B('cat .env'), 'rule 2'); NO('Bash', B("grep FAL_KEY '.env'"), 'rule 
 NO('Bash', B('source ./.env && echo ok'), 'rule 2');
 YES('Read', F('.env.example')); YES('Bash', B('cat .env.example')); YES('Bash', B('git check-ignore -v .env'));
 YES('Bash', B('node -e "console.log(process.env.HOME ? 1 : 0)"')); YES('Bash', B("grep -n 'dotenv' brain/dingle-brain.mjs"));
+// jq's filter reads a key named env; a file of that name next to it is still refused
+YES('Bash', B("jq -r '.env.CLAUDE_CODE_PLUGIN_DIRS' ~/.claude/settings.json")); YES('Bash', B("jq -r --arg k v .env.PATH a.json | tr ':' ' '"));
+NO('Bash', B('jq . .env'), 'rule 2'); NO('Bash', B('jq .env < .env'), 'rule 2'); NO('Bash', B("jq -r '.env.X' .env.local"), 'rule 2');
+NO('Bash', B("jq --rawfile x .env -n '$x'"), 'rule 2'); NO('Bash', B('jq -f .env a.json'), 'rule 2'); NO('Bash', B("bash -c 'jq . .env'"), 'rule 2');
 
 // ---- rule 3: paid calls -----------------------------------------------------------------------------------------------
 NO('Bash', B('node tools/art/fal.mjs --model x'), 'rule 3'); NO('Bash', B('python3 tools/art/texpacks/wave.py'), 'rule 3');
