@@ -138,7 +138,23 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     const BL = R.body(L, R.v3(0, 0, 0), R.qaxis(R.v3(0, 1, 0), Math.PI / 2)), top = R.toWorld(BL, R.v3(1.5, 2, 1));
     const l = rows(BP.contacts(R.body(R.shape(cube(2)), R.v3(top.x + 0.3, top.y + 0.9, top.z)), BL));
     ok('narrowphase: a 2-cube resting 0.1 into the top of a turned L, far from its post: ' + l.length + ' contacts, all pushing up 0.1',
-      l.length >= 4 && l.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - 0.1) < 1e-9)); }
+      l.length >= 4 && l.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - 0.1) < 1e-9));
+    /* ships on the same grid: a corner on the other ship's side boundary is at depth 0 to the side; the pair's memory
+       (the face it came in by, then the face it held) keeps it pushing the way it arrived */
+    const beam = R.shape([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]]);
+    const dn = (rs, d) => rs.length > 0 && rs.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - d) < 1e-9);
+    const bareB = rows(BP.contacts(R.body(beam, R.v3(0, 0.95, 0)), R.body(beam, R.v3(0, 0, 0))));
+    for (const [nm, sh, h] of [['beam', beam, 1], ['4-cube', c4, 4]]) {
+      const Bg = R.body(sh, R.v3(0, 0, 0)), Ag = R.body(sh, R.v3(0, h + 0.05, 0)), mem = BP.pairMem(), seen = [];
+      BP.contacts(Ag, Bg, undefined, mem);
+      for (const d of [0.02, 0.05, 0.05, 0.1]) { Ag.x.y = h - d; const r = rows(BP.contacts(Ag, Bg, undefined, mem)); seen.push(r.length + (dn(r, d) ? ' up' : ' NOT up')); }
+      const rev = BP.pairMem(), A2 = R.body(sh, R.v3(0, h + 0.05, 0)); BP.contacts(Bg, A2, undefined, rev); A2.x.y = h - 0.05;
+      const rv = rows(BP.contacts(Bg, A2, undefined, rev));
+      ok('narrowphase, pair memory: a ' + nm + ' lowered onto an aligned ' + nm + ' pushes straight up at every depth (' + seen.join(', ') + '), and down with the pair reversed',
+        seen.every(x => !/NOT/.test(x)) && rv.length > 0 && rv.every(c => Math.abs(c[4] + 1) < 1e-9 && Math.abs(c[6] - 0.05) < 1e-9));
+    }
+    ok('narrowphase, no memory: the aligned beam still finds only depth-0 side faces (' + bareB.length + '), the gap the memory closes',
+      bareB.length === 8 && bareB.every(c => Math.abs(c[4]) < 1e-9 && c[6] < 1e-9)); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
