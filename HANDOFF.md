@@ -54,13 +54,13 @@ The current state only: what is next and what waits on the owner. Rules live in 
 
 Each item is one PR from the latest `main`.
 
-1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once,
-   not reproduced in 42 local runs, nor in 18 under jittered `performance.now()` clocks (2026-12-09). Since #78 a miss
-   prints `[where: …]` (each work's record, block entities, entities, inventory): read that from the next CI miss. The canvas comes
-   out through `crSweep`/`crLost` once the crater deleted its easel's block entity. Ruled out by reading (2026-12-09): the nuke's own
-   drop sweep skips works (`crKeepDrop`, `p52_big_dingle.js`), `updateDrop` removes no drop by height and never
-   despawns a work, and works never merge. Next: try node 22 (CI's), and instrument where that drop goes
-   (`crSpawnWork`, `removeEnt`, `agTryPickup`) rather than guess.
+1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once
+   on CI. Not reproduced in about 220 local runs (2026-12-09): 42 plain, 18 jittered, 40 on node 22 (CI's), 80 with a
+   seeded `Math.random` (the suite's is unseeded) and 40 on a slow clock plus seeded random. A miss prints `[where: …]`
+   (#78) and, since #91, `[canvas: …]`: the canvas's life after the nuke, frame by frame (its easel's block entity, each
+   drop of it held by reference, so a drop killed, emptied or dropped from the list shows, and Dan's count). Normally the
+   easel goes at f1, the sweep drops the canvas at f13 and it lands on the crater floor (y 0) by f66. Read that from
+   the next CI miss rather than guess. Ruled out by reading: the nuke's drop sweep, despawn by age, merging, bots.
 2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): the always-run summary
    check is built: the `ci done` job passes only when every job passed or was skipped on purpose by the docs-only
    switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
