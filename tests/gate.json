@@ -58,6 +58,7 @@
     { "group": "purgatory", "name": "p7_hr.js", "suite": "tests/purgatory/p7_hr.js", "repeat": 1, "clock": "real" },
     { "group": "purgatory", "name": "p8_saves.js", "suite": "tests/purgatory/p8_saves.js", "repeat": 1, "clock": "real" },
     { "group": "purgatory", "name": "p8_recast.js", "suite": "tests/purgatory/p8_recast.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
+    { "group": "purgatory", "name": "p_free.js", "suite": "tests/purgatory/p_free.js", "repeat": 1, "clock": "real" },
 
     { "group": "pilot", "name": "speedrun_fast", "suite": "tests/pilot/speedrun.js", "args": ["--fast", "--to=auto"], "repeat": 1, "clock": "fake" },
 
@@ -94,6 +95,7 @@
     "r_ci_changes.js": "Void Fork 0.1 (fork, game v6.10), CI skips the game groups and the brain self-test for a docs-only change (tools/ci_changes.mjs) and runs everything otherwise or on any doubt; the repo group and the scan always run",
     "w_mesh.js": "Void Fork 0.1 (fork, game v6.10), pins meshChunk's output for 81 chunks (fresh terrain and every block id) to hashes from the mesher before its speedup, so a faster mesher must stay identical; then checks that updateChunks meshes each chunk about once, after all eight neighbours exist, with no hole or stale edge at render distances 2 to 8",
     "e_mobfree.js": "Void Fork 0.1 (fork, game v6.10), a dead mob gives back the GPU memory of its OG body (geometries, materials, its own textures) whether killed, removed, reloaded, a ghost or stashed by Hyperreal, while shared textures, Purgatory rigs and objects other systems hung on it stay",
+    "p_free.js": "Void Fork 0.1 (fork, game v6.10), a Puppet Purgatory visit gives back the GPU memory it made: the bomber arena deco's canvas faces and the hanging Felt Dan's materials, rebuilt on every visit, are disposed on the way out, and the live counts stay the same visit after visit",
     "r_bench.js": "Void Fork 0.1 (fork, game v6.10), the CPU bench (tools/bench/): its stats, the built-html line map, the profile roll-up, the baseline comparison and the scenario list, without a browser",
     "p8_saves.js": "Release 1.0 (game v6.4), lead: old v6.1-v6.3 saves load after the recast ids (save.dim, MP keys, Headliner Trunks, bot dims, stock symbols), both ways",
     "p8_recast.js": "Release 1.0 (game v6.4), TESTS: the purgatory recast by name (the name contract tables, items, lines), by shape and colour (every OG rig, the real Hyperreal models in a child process) and by animation contract (the v6.3 s fields)",
