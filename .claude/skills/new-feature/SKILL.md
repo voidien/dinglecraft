@@ -43,5 +43,6 @@ page. Bug fixes and root-cause fixes of flaky tests skip this and go straight to
 
 One change per PR, branched from the latest `main`. Add a progress note, `docs/progress/<slug>.md`, and check it with
 `node tools/progress_fold.mjs --check <note>`. Run `tools/verify.sh` (the `verify` skill), commit with
-`TZ=UTC0`, push, and open the PR with the patch-note lines for player-visible changes in its body. It merges on green
+`TZ=UTC0`, push, and open the PR. A player-visible change adds its patch-note lines as a fragment,
+`docs/patch-notes/<slug>.md` (its `README.md` has the shape), never in `PATCH_LOG`. It merges on green
 CI (`tools/land.sh <PR>`). A red check is fixed in the same PR.

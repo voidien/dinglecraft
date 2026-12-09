@@ -42,7 +42,9 @@ html sites are found by element id, so the markup around them can be redesigned 
 
 Work as usual ([CONTRIBUTING.md](../CONTRIBUTING.md)). Before release, also:
 
-- **Patch notes.** Replace the `TODO` line in the new top `PATCH_LOG` entry with the real notes.
+- **Patch notes.** Fold the waiting fragments (`docs/patch-notes/*.md`, one per player-visible PR) into the new top
+  `PATCH_LOG` entry with `node scripts/patch_fold.mjs` (in file-name order, the `TODO` line goes, the
+  fragments are deleted; `--check` first writes nothing), then edit the lines into the real notes.
 - **Help screen.** Add a row for the feature to the key list in `html/dom/help.html` (newest update's row above the
   previous one's) and a blurb below.
 - **Save compatibility.** If the save format grew, make sure old saves load, and say in the notes that worlds opened in
