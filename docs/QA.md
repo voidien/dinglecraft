@@ -20,7 +20,9 @@ browser and compare them with the Node render. Debug → "Malgorath: sounds" exi
 ## Your own browser and server
 
 - Use **your own** headless Chrome on **your own** debugging port and a profile folder of your own, never someone's
-  everyday browser. Built-in editor browser panes usually have no WebGL; check `WebGL2` first.
+  everyday browser. `tools/worktree.sh ports` prints this checkout's pair (Chrome, then the server at +100), handed out
+  once from 9300-9399 and kept; `tools/worktree.sh add <name>` makes a worktree for a second session with a pair of its
+  own. Built-in editor browser panes usually have no WebGL; check `WebGL2` first.
 - Serve the repo with `node scripts/serve.mjs --port <port+100>` (or `npm run serve` for the default 8643). It sends
   `Cache-Control: no-store`, so Chrome never shows you an old build. With any other static server, add `?b=<timestamp>`
   to the URL or disable the cache over the devtools protocol.
