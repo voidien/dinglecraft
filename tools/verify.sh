@@ -8,7 +8,8 @@
 #   tools/verify.sh all        the whole gate, once (npm test: about 15 minutes here; one heavy job per machine)
 #   tools/verify.sh --plan [--groups|all]
 #                              print the checks it would run and the files it chose them by; run nothing, write nothing.
-#                              VERIFY_FILES (one path a line) stands in for the branch's changed files (tests/repo/r_verify.js)
+#                              VERIFY_FILES (one path a line) stands in for the branch's changed files, VERIFY_DELETED for
+#                              the ones it deleted (tests/repo/r_verify.js)
 #
 # One run at a time on this machine's clones of the repo: the lock lives in git's common folder, which every worktree shares.
 set -u
@@ -27,10 +28,12 @@ done
 # ---- what changed: the branch's diff from main, plus files git does not know yet -----------------------------------
 if [ -n "${VERIFY_FILES+x}" ]; then
   changed=$VERIFY_FILES
+  deleted=${VERIFY_DELETED-}
 else
   git fetch -q origin 2>/dev/null
   base=$(git merge-base origin/main HEAD 2>/dev/null || git merge-base main HEAD 2>/dev/null || echo HEAD)
   changed=$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)
+  deleted=$(git diff --name-only --diff-filter=D "$base")
 fi
 
 # ---- which gate groups those files reach ----------------------------------------------------------------------------
@@ -52,7 +55,8 @@ while IFS= read -r f; do
   esac
 done <<< "$changed"
 groups=${groups# }
-notes=$(grep -E '^docs/progress/[^/]+\.md$' <<< "$changed" | grep -v '/README\.md$' || true)
+# A note the branch deleted is not checked: the fold deletes every note it folds.
+notes=$(grep -E '^docs/progress/[^/]+\.md$' <<< "$changed" | grep -v '/README\.md$' | grep -vxF -f <(printf '%s\n' "$deleted") || true)
 
 checks="quick scan"
 [ -z "$notes" ] || checks="$checks notes"
