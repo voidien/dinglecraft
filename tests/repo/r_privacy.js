@@ -1,9 +1,9 @@
 // r_privacy: no personal data in anything a commit of this repo or the shipped build carries (Release 1.0, the public repo).
 // node tests/repo/r_privacy.js
 // The text rules are tools/scan_secrets.mjs's (one rule set: key-shaped values, emails outside reserved domains, home-folder and
-// temp paths, and the owner's private terms when a local, untracked list exists: tools/lib/private_terms.cjs), plus rules that
-// only make sense on the machine running the suite: the current user's name in a path, this machine's host, computer and local
-// host names (read at run time, never printed), mounted volumes and home-folder layouts (a Documents or Downloads folder under
+// temp paths, the owner's private terms when a local, untracked list exists: tools/lib/private_terms.cjs, and the current
+// user's name in a path and this machine's host, computer and local host names, read at run time and never printed:
+// tools/lib/machine_terms.cjs), plus mounted volumes and home-folder layouts (a Documents or Downloads folder under
 // the home folder). Scope: every file a commit would hold (tests/lib/repo_files.js; src/features/part47-50.js and the og_trace
 // goldens included, like any other file), the build (game.js, head.html, hrassets.js keys and metadata), every image and audio
 // file and every image/audio payload embedded in the build (no EXIF/XMP/text chunks, no ID3/INFO/comment tags), the git identity
@@ -33,31 +33,17 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (!S) { console.log(pass + ' passed, ' + fail + ' failed'); process.exit(1); }
 
   // ---- the machine-specific and owner-specific rules -------------------------------------------------------------------
+  // The machine rules (this machine's user name in a path, its host, computer and local host names) are scan_secrets.mjs's,
+  // from tools/lib/machine_terms.cjs, so the hooks run them too; S.textHits applies them. The generic rules below stay here.
+  const M = require(path.join(P.TOOLS, 'lib', 'machine_terms.cjs'));
   let user = ''; try { user = String(os.userInfo().username || ''); } catch (e) { user = ''; }
-  const host = String(os.hostname() || '').replace(/\.(local|lan|home|localdomain)$/i, '');
-  const COMMON = /^(mac|macbook|imac|pc|desktop|laptop|localhost|runner|ubuntu|linux|host|computer|server|workstation|admin|user|root|node|test|dev|build|ci)$/i;
-  /* macOS keeps two more names (System Settings > General > Sharing): the ComputerName ("X's MacBook Pro") and the Bonjour
-     LocalHostName ("Xs-MacBook-Pro"). Read here, compared in memory, never printed. */
-  const macNames = [];
-  if (process.platform === 'darwin') for (const k of ['ComputerName', 'LocalHostName']) {
-    try { const v = execFileSync('scutil', ['--get', k], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); if (v) macNames.push([k, v]); } catch (e) { /* not set */ }
-  }
+  const COMMON = M.COMMON;
+  for (const [r, why] of S.MACHINE.skips) skip(r + ' rule', why);
   const EXTRA = [
     ['mounted-volume', new RegExp(j('/', 'Volumes', '/[A-Za-z0-9]'))],
     ['home-layout', new RegExp(j('~/', '(?:Documents|Downloads|Desktop|Library|Pictures|Movies|Music|Dropbox|OneDrive)\\b'))],
     ['cloud-folder', new RegExp(j('Mobile ', 'Documents|com~apple~', 'CloudDocs|iCloud ', 'Drive'))],
   ];
-  if (user.length >= 2 && !COMMON.test(user)) EXTRA.push(['user-name-path', new RegExp('(?:[/\\\\]' + esc(user) + '[/\\\\]|~' + esc(user) + '(?![A-Za-z0-9_.-]))')]);
-  else skip('user-name-path rule', 'no usable user name on this machine');
-  if (host.length >= 5 && !COMMON.test(host)) EXTRA.push(['host-name', new RegExp('\\b' + esc(host) + '\\b', 'i')]);
-  else skip('host-name rule', 'this host name is too generic to search for');
-  const nameRe = (v) => v.split(/[\s_-]+/).filter(Boolean).map(esc).join('(?:[\\s_-]|%20)*');      /* "Dan's Mac" ~ "Dans-Mac" ~ "Dan's%20Mac" */
-  for (const [k, v] of macNames) {
-    const loose = v.replace(/['\u2019]/g, '');
-    if (loose.replace(/[\s_-]/g, '').length >= 5 && !COMMON.test(loose.replace(/[\s_-]/g, ''))) EXTRA.push([k === 'ComputerName' ? 'computer-name' : 'local-host-name', new RegExp('\\b(?:' + nameRe(v) + '|' + nameRe(loose) + ')\\b', 'i')]);
-    else skip(k + ' rule', 'too generic to search for');
-  }
-  if (process.platform === 'darwin' && !macNames.length) skip('computer-name and local-host-name rules', 'scutil returned nothing');
   const hitsOf = (line) => { const h = S.textHits(line).filter(([, lv]) => lv === 'fail').map(([r]) => r);
     for (const [r, re] of EXTRA) if (re.test(line)) h.push(r); return h; };
 
@@ -67,6 +53,12 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     [j('~/', 'Downloads/a.glb'), 'home-layout'], [j('sk-', 'ant-', 'api03-', 'A'.repeat(24)), 'anthropic-key']];
   const missed = pos.filter(([s, r]) => !hitsOf(s).includes(r)).map(([, r]) => r);
   ok('self-test: every rule fires on its synthetic sample' + (missed.length ? ' (silent: ' + missed.join(' ') + ')' : ''), missed.length === 0);
+  { const mr = S.compileMachine({ user: 'zq' + 'xuser', host: 'zq-box-' + '7.local', macNames: [['ComputerName', 'Zq Mac' + 'Book Pro']], platform: 'darwin' });
+    const th = (l) => S.textHits(l, [], mr).map(([r]) => r);
+    ok('self-test: scan_secrets (so npm run scan and both hooks) applies the machine rules: a user name in a path, not as a word; host and computer names',
+      th(j('/x/', 'zqxuser', '/y')).includes('user-name-path') && th(j('~', 'zqxuser')).includes('user-name-path') && !th(j('say ', 'zqxuser', ' hi')).length &&
+      th(j('ping ', 'zq-box-7')).includes('host-name') && th(j('on ', 'Zq-MacBook-Pro')).includes('computer-name') && !th(j('zq-box-', '77')).length &&
+      typeof S.MACHINE === 'object' && Array.isArray(S.MACHINE.rules)); }
   { const tok = 'zq' + Math.random().toString(36).slice(2, 8), T = S.compileTerms([tok + '-folder', 're:/' + tok + ' [a-z]+/']);
     const th = (l) => S.textHits(l, T).map(([r]) => r);
     ok('self-test: a private term made up at run time fires as a literal and as re:, and its rule name never carries it',

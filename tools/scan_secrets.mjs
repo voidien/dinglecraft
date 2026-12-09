@@ -9,7 +9,8 @@
    Output: `path:line rule` for text hits, `path rule` for file-level hits. NEVER a matched value, never a line's text.
    Rules: value-shaped keys (Anthropic, fal, ElevenLabs, OpenAI, AWS, GitHub, Google, Slack, JWT, PEM, quoted
    key/secret/token/password assignments); privacy (emails outside reserved/test domains, home-folder and temp paths,
-   plus the owner's private terms from a local, untracked list: tools/lib/private_terms.cjs); forbidden files (.env*,
+   plus the owner's private terms from a local, untracked list: tools/lib/private_terms.cjs, and this machine's user name
+   in a path and its host names, read at run time: tools/lib/machine_terms.cjs); forbidden files (.env*,
    *.env, .envrc, brain data, node_modules, generated asset scripts, source images, shipped html, key files, the art
    spend ledger, the private-terms list, > 50 MB); image metadata (WebP chunks other than VP8/VP8L/VP8X/ALPH, PNG
    eXIf/tEXt/iTXt/zTXt/tIME/iCCP, JPEG APP1/APP2/APP13/COM, GIF comments); chunk TYPE names only.
@@ -32,6 +33,9 @@ const j = (...p) => p.join('');           // keeps this file from matching its o
 const TERMS = createRequire(import.meta.url)('./lib/private_terms.cjs');
 export const PRIVATE = TERMS.load();      // the owner's private terms (local and untracked; none in CI)
 export const compileTerms = (entries) => TERMS.compile(entries);
+const MACH = createRequire(import.meta.url)('./lib/machine_terms.cjs');
+export const MACHINE = MACH.load();      // this machine's user name in a path and host names (read at run time, never printed)
+export const compileMachine = (facts) => MACH.compile(facts).rules;
 
 /* ------------------------------------------------------------------ rules -- */
 const KEY_RULES = [
@@ -68,11 +72,12 @@ export function joinedLiterals(line) {
   return lits.length >= 2 ? ['', '-'].map((sep) => lits.join(sep)) : [];
 }
 
-/* terms: the private-term rules to apply (default: the local list, if any) */
-export function textHits(line, terms = PRIVATE.rules) {
+/* terms: the private-term rules to apply (default: the local list, if any); machine: this machine's rules (default: read now) */
+export function textHits(line, terms = PRIVATE.rules, machine = MACHINE.rules) {
   const hits = [];
   for (const [name, re] of KEY_RULES) if (re.test(line)) hits.push([name, 'fail']);
   for (const [name, re] of PRIVACY_RULES) if (re.test(line)) hits.push([name, 'fail']);
+  for (const [name, re] of machine) if (re.test(line)) hits.push([name, 'fail']);
   if (terms.length) { const alt = joinedLiterals(line);
     for (const [name, re] of terms) if (re.test(line) || alt.some((v) => re.test(v))) hits.push([name, 'fail']); }
   for (const m of line.matchAll(EMAIL)) {
@@ -222,6 +227,7 @@ if (flag('--json')) {
 console.log(`scan: ${list.length} files, ${(bytes / 1e6).toFixed(1)} MB (${src.how}${onlyPrefixes.length ? '; only ' + onlyPrefixes.join(' ') : ''})`);
 console.log(`  text ${nText}, binary ${nBin}`);
 console.log(`  private terms: ${PRIVATE.count ? PRIVATE.count + ' (from ' + PRIVATE.sources.join(', ') + '; never printed)' : 'none (no local list; the generic rules still run)'}`);
+console.log(`  machine rules: ${MACHINE.rules.length ? MACHINE.rules.map(([n]) => n).join(', ') + ' (never printed)' : 'none'}${MACHINE.skips.length ? '; skipped: ' + MACHINE.skips.map(([n]) => n).join(', ') : ''}`);
 for (const f of out.fail) console.log(`FAIL  ${f.file}${f.lineNo ? ':' + f.lineNo : ''}  ${f.rule}`);
 for (const f of out.warn) console.log(`warn  ${f.file}${f.lineNo ? ':' + f.lineNo : ''}  ${f.rule}`);
 for (const x of stale) console.log(`note  stale baseline entry (no longer found): ${x.file} ${x.rule}`);
