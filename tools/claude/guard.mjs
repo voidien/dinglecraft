@@ -78,6 +78,25 @@ const unq = (w) => { try { return READER ? READER.unquoteShell(w) : w; } catch (
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const START = norm(ev.cwd || process.cwd());
 
+/* the filter operand of each jq (gojq, yq) command among segs (lists of words): the first word that is not an option or
+   an option's value; none when the filter comes from a file (-f, --from-file) */
+function jqFilters(segs) {
+  const out = [];
+  for (const s of segs) {
+    if (!/^(?:jq|gojq|yq)$/.test(base(s[0] || ''))) continue;
+    for (let i = 1; i < s.length; i++) {
+      const w = s[i];
+      if (w === '-f' || w === '--from-file') break;
+      if (/^--(?:arg|argjson|slurpfile|rawfile)$/.test(w)) { i += 2; continue; }
+      if (/^(?:--indent|-L)$/.test(w)) { i += 1; continue; }
+      if (w === '--') { if (i + 1 < s.length) out.push(s[i + 1]); break; }
+      if (w.startsWith('-')) continue;
+      out.push(w); break;
+    }
+  }
+  return out;
+}
+
 /* one command line, checked against every rule. at: the repo-relative folder it runs in ('' at the root or when unknown);
    top: the raw command (rule 7 reads its TZ= prefix, which the reader drops from the commands it returns) */
 function checkShell(cmd, at, top) {
@@ -87,8 +106,12 @@ function checkShell(cmd, at, top) {
   /* the shell words a command is made of, quotes stripped (good enough for matching paths and verbs) */
   const words = cmd.split(/[\s;&|()<>`]+/).map((w) => w.replace(/^['"]+|['"]+$/g, '')).filter(Boolean);
 
-  /* rule 2: a shell command that names a secret file (grep-safe.sh and git's own bookkeeping never need to) */
-  if (words.some((w) => isSecret(w.replace(/^[^=]*=/, ''))) || cmd.split(/[\s;&|()<>`]+/).some((w) => w && isSecret(unq(w)))) {
+  /* rule 2: a shell command that names a secret file (grep-safe.sh and git's own bookkeeping never need to). jq's first
+     operand is a filter, not a file: '.env.X' there reads a key named env. Each filter is let through once, so a file of
+     the same name given as an operand or a redirect is still refused (jq .env < .env). */
+  const filters = jqFilters(SEGS);
+  const once = (list, f) => { const left = filters.slice(); return list.filter((w) => { const i = left.indexOf(f(w)); if (i < 0) return true; left.splice(i, 1); return false; }); };
+  if (once(words, (w) => w).some((w) => isSecret(w.replace(/^[^=]*=/, ''))) || once(cmd.split(/[\s;&|()<>`]+/).filter(Boolean), unq).some((w) => isSecret(unq(w)))) {
     if (!/^\s*git\s+(?:status|check-ignore|ls-files)\b/.test(cmd)) refuse('rule 2 (secrets)', 'A command may not name a .env file or a key; the scans report path:line and a rule, never a value.');
   }
 
