@@ -59,8 +59,35 @@ function faceVisible(id,nid){
   return true;
 }
 function newBuf(){return {p:[],n:[],u:[],c:[],ix:[],vc:0};}
+/* meshChunk's vertex arrays: growable typed arrays. push() keeps every custom mesher (beds, rails, doors, creativity, Purgatory
+   cords) working unchanged; addQuad, the cube faces that are most of a chunk, writes in place (b.fast). meshDone hands applyMesh
+   exact-length Float32Arrays. The index stays a plain array: setIndex picks its 16- or 32-bit type from it, as before. */
+class MeshArr{
+  constructor(n){this.a=new Float32Array(n);this.length=0;}
+  need(k){const L=this.length+k;if(L<=this.a.length)return;let n=this.a.length*2;while(n<L)n*=2;const a=new Float32Array(n);a.set(this.a.subarray(0,this.length));this.a=a;}
+  push(){const k=arguments.length;this.need(k);const a=this.a;let L=this.length;for(let i=0;i<k;i++)a[L++]=arguments[i];this.length=L;return L;}
+}
+function meshBuf(){return {p:new MeshArr(6144),n:new MeshArr(6144),u:new MeshArr(4096),c:new MeshArr(6144),ix:[],vc:0,fast:true};}
+function meshDone(b){return {p:b.p.a.slice(0,b.p.length),n:b.n.a.slice(0,b.n.length),u:b.u.a.slice(0,b.u.length),c:b.c.a.slice(0,b.c.length),ix:b.ix,vc:b.vc};}
 function addQuad(b,x,y,z,F,uvr,br,lower){
   const u0=uvr[0],v0=uvr[1],u1=uvr[2],v1=uvr[3];
+  if(b.fast){
+    const P=b.p,N=b.n,U=b.u,C=b.c;P.need(12);N.need(12);U.need(8);C.need(12);
+    const pa=P.a,na=N.a,ua=U.a,ca=C.a,nx=F.n[0],ny=F.n[1],nz=F.n[2];let pl=P.length,nl=N.length,cl=C.length,ul=U.length;
+    for(let i=0;i<4;i++){
+      const V=F.verts[i],c=br[i];
+      pa[pl++]=x+V[0];pa[pl++]=y+V[1]-(V[1]===1?lower:0);pa[pl++]=z+V[2];
+      na[nl++]=nx;na[nl++]=ny;na[nl++]=nz;
+      ca[cl++]=c;ca[cl++]=c;ca[cl++]=c;
+    }
+    ua[ul++]=u0;ua[ul++]=v0;ua[ul++]=u1;ua[ul++]=v0;ua[ul++]=u1;ua[ul++]=v1;ua[ul++]=u0;ua[ul++]=v1;
+    P.length=pl;N.length=nl;C.length=cl;U.length=ul;
+    const s=b.vc;
+    if(br[0]+br[2]<=br[1]+br[3])b.ix.push(s,s+1,s+2,s,s+2,s+3);
+    else b.ix.push(s+1,s+2,s+3,s+1,s+3,s);
+    b.vc+=4;
+    return;
+  }
   const uvs=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
   for(let i=0;i<4;i++){
     const V=F.verts[i];
@@ -95,7 +122,7 @@ function addCross(b,x,y,z,d){
 }
 function meshChunk(ch){
   const bl=ch.bl,x0=ch.cx*CH,z0=ch.cz*CH;
-  const bufs={op:newBuf(),cut:newBuf(),wat:newBuf()};
+  const bufs={op:meshBuf(),cut:meshBuf(),wat:meshBuf()};
   const gb=(x,y,z)=>{
     if(y<0)return B.BEDROCK;
     if(y>=WH)return B.AIR;
@@ -139,7 +166,7 @@ function meshChunk(ch){
       addQuad(bufs[d.bucket],lx,y,lz,F,tileUV(ti),br,lower);
     }
   }
-  return bufs;
+  return {op:meshDone(bufs.op),cut:meshDone(bufs.cut),wat:meshDone(bufs.wat)};
 }
 function disposeChunkMeshes(ch){
   if(ch.meshes)for(const m of ch.meshes){scene.remove(m);m.geometry.dispose();}
