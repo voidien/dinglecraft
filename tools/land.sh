@@ -93,8 +93,12 @@ if [ -n "${LAND_MIRROR+x}" ]; then murl=$LAND_MIRROR; else murl=$(git remote get
 case "$murl" in *github.com[:/]*) echo "land: the mirror remote points at GitHub; main will not be pushed there" >&2; murl="" ;; esac
 mirror_push() {   # main has landed on origin either way, so a failure only warns; never prompts (no terminal here)
   [ -n "$murl" ] || return 0
-  if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=20}" git push -q mirror main; then
-    echo "land: pushed main to the mirror"
+  local host out rc
+  host=${murl#*://}; host=${host#*@}; host=${host%%[:/]*}
+  out=$(GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=20}" git push -q mirror main 2>&1); rc=$?
+  # git and the pre-push hook may name the mirror's address; it stays out of this output (it lives in the local notes)
+  [ -z "$out" ] || printf '%s\n' "${out//"$host"/<the mirror>}" >&2
+  if [ "$rc" = 0 ]; then echo "land: pushed main to the mirror"
   else echo "land: warning: git push mirror main failed; main is landed on origin, so push it again by hand" >&2; fi
 }
 
