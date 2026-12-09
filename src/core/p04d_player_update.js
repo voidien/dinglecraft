@@ -78,7 +78,7 @@ function updatePlayer(dt){
   }
   P._sp=!!KEY.Space;
   /* -- water state -- */
-  const fb=getBlock(Math.floor(P.x),Math.floor(P.y+0.4),Math.floor(P.z));
+  const fb=srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y+0.4),Math.floor(P.z));
   P.inWater=fb===B.WATER;
   P.inLava=fb===B.LAVA;
   if(P.inLava){
@@ -87,7 +87,7 @@ function updatePlayer(dt){
       burstParticles(P.x,P.y+0.8,P.z,B.LAVA,4,0.5);}
   }else P.lavaAcc=0;
   const ep=eyePos();
-  P.eyeWater=getBlock(Math.floor(ep[0]),Math.floor(ep[1]),Math.floor(ep[2]))===B.WATER;
+  P.eyeWater=srcGet(P.bsrc,Math.floor(ep[0]),Math.floor(ep[1]),Math.floor(ep[2]))===B.WATER;
   /* -- wish direction -- */
   const sy=Math.sin(P.yaw),cy=Math.cos(P.yaw);
   let wx=-sy*f+cy*s, wz=-cy*f-sy*s;
@@ -98,12 +98,12 @@ function updatePlayer(dt){
   if(P.sneak)spd=1.31;
   if(powActive('speed'))spd*=1.6;
   if(P.inWater){spd=2.2;P.sprint=false;}
-  if(getBlock(Math.floor(P.x),Math.floor(P.y)-1,Math.floor(P.z))===B.SOULSAND){spd*=0.45;P.sprint=false;}
+  if(srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y)-1,Math.floor(P.z))===B.SOULSAND){spd*=0.45;P.sprint=false;}
   if(DIM==='puppet')spd=piSpeed(spd);
   if(P.inLava){spd=1.6;P.sprint=false;P.vy=Math.min(P.vy,1.2);}
   if(fly){spd=P.sprint?21:10.9;}
   /* slipperiness */
-  const under=getBlock(Math.floor(P.x),Math.floor(P.y-0.5),Math.floor(P.z));
+  const under=srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y-0.5),Math.floor(P.z));
   const ice=DEFS[under].slippery&&P.onGround;
   let rate=P.onGround?(ice?2.5:16):4.5;
   if(P.inWater)rate=6;
@@ -121,7 +121,7 @@ function updatePlayer(dt){
     if(KEY.Space&&!terrOpen&&!cineOpen){ /* clamber out onto land */
       const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
       const bx=Math.floor(P.x+fx*0.62),bz=Math.floor(P.z+fz*0.62),by=Math.floor(P.y+0.3);
-      if(DEFS[getBlock(bx,by,bz)].solid&&!DEFS[getBlock(bx,by+1,bz)].solid&&!DEFS[getBlock(bx,by+2,bz)].solid)
+      if(DEFS[srcGet(P.bsrc,bx,by,bz)].solid&&!DEFS[srcGet(P.bsrc,bx,by+1,bz)].solid&&!DEFS[srcGet(P.bsrc,bx,by+2,bz)].solid)
         P.vy=8.6;
     }
     P.vy=clamp(P.vy,-3.2,8.6);
@@ -140,7 +140,7 @@ function updatePlayer(dt){
   if(!fly&&!P.inWater){
     if(!P.onGround&&P.vy<0)P.fallD+=-P.vy*dt;
     if(P.onGround&&!wasG){
-      const _tb=getBlock(Math.floor(P.x),Math.floor(P.y)-1,Math.floor(P.z))===B.TRAMP;
+      const _tb=srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y)-1,Math.floor(P.z))===B.TRAMP;
       if(_tb&&!P.sneak&&P.fallD>0.5){P.vy=Math.min(26,Math.max(10,P.fallD*1.35));P.onGround=false;playS('boing');}
       else if(GDG.tramp&&P.fallD>4){P.vy=Math.min(12,P.fallD*0.85);P.onGround=false;playS('pop');}
       let dmg=(powActive('feather')||!GR.fallDmg||GDG.tramp||_tb)?0:Math.floor(P.fallD-3.2);

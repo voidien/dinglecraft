@@ -59,7 +59,11 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 - **Story and names** (who is in the suit, what ruined the Overworld, the new blocks' names) are drafted as three options
   each, on a page, before any of them appear in code or text.
 
-## Still the owner's
+## Progress
 
-- The file list for the first step (the block-source refactor and the dimension table), and the go, before any code.
-  The height, the story and the names are picked (above).
+- **Step 1 (the owner's go, 2026-12-09, "go as listed").** The dimension table landed first (#62, `tests/world/w_dims.js`).
+  The block source followed (`WORLD_SRC`, `docs/ARCHITECTURE.md` section 4, `tests/world/w_blocksrc.js`). Collision,
+  raycasts, the mesher and the player's own block reads take a source, and the world is the default. og_trace and
+  `w_mesh` are unchanged. A ship's grid will be a second source. The about 250 other `getBlock` callers (liquids,
+  fire, explosions, drops, mobs, ramps, the AI players) still read the world: they are Phase 4.
+- **Next:** the physics spike (Phase 0) on this code. The height (160 in space), the story and the names are picked (above).
