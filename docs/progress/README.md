@@ -24,5 +24,10 @@ nothing; run it before opening the PR.
 `PROGRESS.md` (entries newest first, under the two lists) and deletes the notes. One note it would refuse, and nothing
 is written. `tests/repo/r_progress.js` checks the fold and every note waiting here.
 
+**The archive.** At each fold, an entry dated more than 28 days before the newest entry moves, word for word, from
+`PROGRESS.md` to `docs/history/progress-YYYY-MM.md` (the month of its date, newest first). The age is counted from the
+newest entry, not the clock. The two lists never move: `tests/repo/r_context.js` caps them at 40 ideas and 25 pending
+decisions, so a long list asks for the owner's answers or a prune.
+
 **Write a note's text so the shell cannot run it**: with the Write tool, or a heredoc whose delimiter is quoted
 (`<<'EOF'`), never inside double quotes, where a backtick runs as a command.
