@@ -22,14 +22,15 @@ The current state only: what is next and what waits on the owner. Rules live in 
 - Measured with `npm run bench` (CPU per system) and `npm run soak` (memory over rounds on one page), in `docs/QA.md`.
 - The chunk mesher was rebuilt in JS (#20, #21) and writes typed arrays (#38): each chunk is meshed once, and OG frames
   cost 1-2 ms of CPU, most of it the three.js renderer.
-- Leaks fixed: dead mobs' bodies (#24), each Puppet Purgatory visit (#28), one geometry per XP orb (#32).
+- Leaks fixed: dead mobs' bodies (#24), each Puppet Purgatory visit (#28), one geometry per XP orb (#32), and an empty
+  edit map kept for every chunk ever made (#44; `e_soak` checks it).
 - `tests/entities/e_soak.js` (#37) runs the soak's rounds headless in every gate run and names what grew. It and
   `e_mobfree` leave the cached drop icons (`ICONTEX`, one per item id, kept by design) out of their counts: which item
   first drops depends on loot rolls that shift with the real clock, which made `e_mobfree` flaky (#36).
 - **Upstream performance PRs** (owner, 2026-12-09): a fix merged here is ported clean to `upstream/perf-<slug>` from
-  `upstream/main`, with nothing of the fork in it (CLAUDE.md section 1). The XP orb fix is ported as dandingle/dinglecraft#4. Upstream PRs go
-  without a version bump and say so (owner, 2026-12-09): Dan's `CONTRIBUTING.md` asks for one, but his version, title
-  and label are his to choose.
+  `upstream/main`, with nothing of the fork in it (CLAUDE.md section 1). The XP orb, mob body, Purgatory visit,
+  chunk mesher and empty edit map fixes are dandingle/dinglecraft#4 to #8. Upstream PRs go without a version bump and say so (owner,
+  2026-12-09): Dan's `CONTRIBUTING.md` asks for one, but his version, title and label are his to choose.
 
 ## Tools added lately
 
@@ -45,15 +46,14 @@ The current state only: what is next and what waits on the owner. Rules live in 
 
 Each item is one PR from the latest `main`.
 
-1. **`chunkEdits` gains about one entry a round** in the soak. Probably an empty edit map per chunk touched in another
-   dimension. Small; check whether it reaches the save.
-2. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once,
-   not reproduced in 42 local runs. Next time: run it under jittered `performance.now()` clocks, as found the
-   `e_mobfree` flake, and instrument rather than guess.
-3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the draft plan's twelve questions. Before any code: draft
+1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once,
+   not reproduced in 42 local runs, nor in 18 under jittered `performance.now()` clocks (2026-12-09). The canvas comes
+   out through `crSweep`/`crLost` once the crater deleted its easel's block entity. Next time: try node 22 (CI's) and
+   instrument where that drop goes (`crSpawnWork`, `removeEnt`) rather than guess.
+2. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the draft plan's twelve questions. Before any code: draft
    three options each for the story and names on a page, then the file list for the first step (the block-source
    refactor and the dimension table), then the owner's go.
-4. The rest of Phase 3: `tools/pr.sh` and `tools/land.sh`; the secrets scanner's user and host rules (audit F4);
+3. The rest of Phase 3: `tools/pr.sh` and `tools/land.sh`; the secrets scanner's user and host rules (audit F4);
    `.claude/agents/reviewer.md`; skills (`verify`, `new-feature`, `new-block`, `browser-qa`); `tools/fault.mjs`;
    `docs/DEBUG_TOOLS.md`; the conflict fixes (the per-frame tick list, the export list); patch-note fragments; 16-bit
    block ids.
