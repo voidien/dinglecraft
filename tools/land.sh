@@ -7,24 +7,28 @@
 #
 #   tools/land.sh <PR>            check, merge, delete the branch, update main here
 #   tools/land.sh <PR> --dry-run  check and print what it would run; merge nothing, change nothing
+#   tools/land.sh <PR> --watch    first wait while any check is pending (or none has started), then as above
 #
 # Green means at least one check, and each one passed or was skipped (a docs-only PR skips the gate groups). A pending,
 # failed or cancelled check refuses, as does a PR with no checks yet. LAND_CHECKS (one "<bucket> <name>" a line, the
 # buckets gh pr checks gives) stands in for the PR's checks, LAND_REPO for the repository, LAND_HEAD for the PR's branch
-# and LAND_CUR for this checkout's branch (empty: a detached HEAD) (tests/repo/r_land.js).
+# and LAND_CUR for this checkout's branch (empty: a detached HEAD) (tests/repo/r_land.js). LAND_CHECKS_SEQ (looks split
+# by a line "--", the last repeating) stands in for checks that change. --watch looks every LAND_POLL seconds (20) and gives up, refusing, after
+# LAND_WAIT seconds (1800); a failed check ends the wait at once, as it can only refuse.
 # Exit 0: landed (or would land); 1: refused; 2: a usage or setup error.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-pr="" dry=0
+pr="" dry=0 watch=0
 for a in "$@"; do
   case "$a" in
     --dry-run) dry=1 ;;
+    --watch) watch=1 ;;
     ''|*[!0-9]*) echo "land: unknown argument $a (see the header of tools/land.sh)" >&2; exit 2 ;;
     *) pr=$a ;;
   esac
 done
-[ -n "$pr" ] || { echo "land: name a PR number (tools/land.sh <PR> [--dry-run])" >&2; exit 2; }
+[ -n "$pr" ] || { echo "land: name a PR number (tools/land.sh <PR> [--dry-run] [--watch])" >&2; exit 2; }
 
 # ---- the repository: the fork, read from origin (never upstream) ----------------------------------------------------
 if [ -n "${LAND_REPO-}" ]; then
@@ -36,12 +40,33 @@ else
 fi
 
 # ---- the checks ------------------------------------------------------------------------------------------------------
-if [ -n "${LAND_CHECKS+x}" ]; then
-  checks=$LAND_CHECKS
-else
-  checks=$(gh pr checks "$pr" --repo "$repo" --json bucket,name --jq '.[] | .bucket + " " + .name' 2>/dev/null)
+seq_i=0
+read_checks() {   # sets checks; LAND_CHECKS_SEQ gives one look per part (parts split by a line "--"), the last part repeats
+  local c n
+  if [ -n "${LAND_CHECKS_SEQ-}" ]; then
+    n=$(printf '%s\n' "$LAND_CHECKS_SEQ" | grep -c '^--$')
+    [ "$seq_i" -lt "$n" ] || seq_i=$n
+    c=$(printf '%s\n' "$LAND_CHECKS_SEQ" | awk -v n="$seq_i" '/^--$/ { i++; next } i == n')
+    seq_i=$((seq_i + 1))
+  elif [ -n "${LAND_CHECKS+x}" ]; then c=$LAND_CHECKS
+  else c=$(gh pr checks "$pr" --repo "$repo" --json bucket,name --jq '.[] | .bucket + " " + .name' 2>/dev/null); fi
+  checks=$(printf '%s\n' "$c" | sed '/^[[:space:]]*$/d')
+}
+read_checks
+if [ "$watch" = 1 ]; then
+  poll=${LAND_POLL:-20} limit=${LAND_WAIT:-1800} start=$SECONDS
+  # wait while nothing has started or something is pending, unless a check already failed (that can only refuse)
+  while { [ -z "$checks" ] || printf '%s\n' "$checks" | awk '$1 == "pending" { p = 1 } END { exit !p }'; } &&
+        ! printf '%s\n' "$checks" | awk '$1 == "fail" || $1 == "cancel" { f = 1 } END { exit !f }'; do
+    if [ $((SECONDS - start)) -ge "$limit" ]; then
+      echo "land: refused: PR $pr still has checks pending (or none) after ${limit}s"
+      printf '%s\n' "$checks" | sed '/^$/d; s/^/  /'
+      exit 1
+    fi
+    sleep "$poll"
+    read_checks
+  done
 fi
-checks=$(printf '%s\n' "$checks" | sed '/^[[:space:]]*$/d')
 if [ -z "$checks" ]; then echo "land: refused: PR $pr has no checks yet"; exit 1; fi
 bad=$(printf '%s\n' "$checks" | awk '$1 != "pass" && $1 != "skipping"')
 if [ -n "$bad" ]; then

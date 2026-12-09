@@ -58,5 +58,26 @@ ok('the PR\'s branch unknown: stays (never switches on a guess)', !SWITCH.test(r
 r = land(['pending scan'], null, { LAND_CUR: 'feat/other' });
 ok('a refused PR names no checkout step', r.code === 1 && !/would run/.test(r.out));
 
+// ---- --watch: waits while checks are pending or none has started (LAND_CHECKS_SEQ: one look per part, the last repeats) ----
+function watchLand(looks, env) {
+  const t0 = Date.now();
+  const x = spawnSync('bash', [SH, '12', '--dry-run', '--watch'], { cwd: P.REPO, encoding: 'utf8', timeout: 15000,   /* a wait that never ends fails, not hangs */
+    env: Object.assign({}, process.env, { LAND_CHECKS_SEQ: looks.map((l) => l.join('\n')).join('\n--\n'), LAND_REPO: 'owner/repo',
+      LAND_HEAD: 'feat/x', LAND_CUR: 'feat/x', LAND_POLL: '0.05', LAND_WAIT: '20' }, env || {}) });
+  return { code: x.status, out: (x.stdout || '') + (x.stderr || ''), ms: Date.now() - t0 };
+}
+r = watchLand([['pending gate core', 'pass scan'], ['pending gate core', 'pass scan'], ['pass gate core', 'pass scan']]);
+ok('--watch waits out a pending check, then lands when it passes', r.code === 0 && /is green \(2 checks\)/.test(r.out));
+r = watchLand([[], ['pass scan']]);
+ok('--watch waits while no check has started', r.code === 0 && /is green \(1 checks\)/.test(r.out));
+r = watchLand([['pending gate core', 'fail scan']]);
+ok('--watch stops at once on a failed check, and refuses naming it [' + r.ms + ' ms]', r.code === 1 && r.ms < 5000 && /fail scan/.test(r.out) && !/would run/.test(r.out));
+r = watchLand([['pending gate core']], { LAND_WAIT: '1' });
+ok('--watch gives up after LAND_WAIT seconds, refusing [' + r.ms + ' ms]', r.code === 1 && /still has checks pending/.test(r.out) && /pending gate core/.test(r.out));
+r = watchLand([['pending gate core', 'pass scan'], ['pass gate core', 'fail scan']]);
+ok('--watch refuses a check that fails while it waits', r.code === 1 && /fail scan/.test(r.out) && !/would run/.test(r.out));
+r = land(['pending gate core']);
+ok('without --watch a pending check still refuses at once', r.code === 1 && /pending gate core/.test(r.out));
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
