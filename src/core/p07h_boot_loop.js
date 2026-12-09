@@ -43,6 +43,7 @@ function frameTickAdd(name,fn,order){
 }
 function frameTickRemove(name){const i=FRAME_TICKS.findIndex(k=>k.name===name);if(i>=0)FRAME_TICKS.splice(i,1);return i>=0;}
 function frameTicksRun(dt){if(!FRAME_TICKS.length)return;for(const k of FRAME_TICKS.slice())k.fn(dt);}
+VOX_EX.push({frameTickAdd,frameTickRemove,frameTicksRun,FRAME_TICKS});
 function frame(t){
   requestAnimationFrame(frame);
   const dt=Math.min(0.05,Math.max(0,t-lastT)/1000||0.016)*GAMESPD;lastT=t;
