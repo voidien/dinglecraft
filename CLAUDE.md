@@ -112,7 +112,8 @@ under the rules, not a replacement for them.
 3. **Exports.** Everything testable goes into `__vox`: new code pushes it onto `VOX_EX` beside itself (the export list),
    older code has the core line in `src/boot/export_boot.js` or the update's export object (`TPEX`, `PGEX`, `CREX`, `MGEX`).
 4. **Tests.** Statics and smokes for every feature, registered in `tests/gate.json` (section 6). **Every new test is
-   seen to fail** while the feature is broken: break it on purpose, run the test, put it back.
+   seen to fail** while the feature is broken: break it on purpose, run the test, put it back
+   (`tools/fault.mjs` does all three).
 5. **Iterate** with `npm run test:quick` (about 30 s) and the one suite you are changing. Repeat a changed smoke 3
    times. Flakes are real and almost always rig bugs (`docs/TESTING.md`, the field manual). The full run is CI's job,
    not this machine's. A red test stops the line. Before a push, `tools/verify.sh` (the quick tier, the scan and the

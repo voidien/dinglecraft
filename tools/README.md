@@ -17,6 +17,7 @@ tools/
   install-mods.sh                                          runs mods_check, installs claude-mods/ (solo calls it with --check)
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
   land.sh                                                  lands a PR on green CI: merge commit, branch deleted, main updated
+  fault.mjs                                                puts one fault in a file, runs a test, puts the file back (seen to fail)
   worktree.sh                                              a worktree per session: its own branch and port pair (add, ports, list, remove)
   bench/   bench.mjs  scenarios.mjs  report.mjs            the CPU bench (npm run bench; docs/QA.md)
            soak.mjs  heavy.mjs                             the memory soak (npm run soak), the shared heavy-job lock
@@ -125,6 +126,21 @@ the call through. The rules are plain functions in `hooks/rules.mjs`, checked by
 `hooks/register.ts` wires them to Claude Code, and the same suite runs it end to end on a fake engine
 (`tests/lib/mod_engine.js`: a stand-in for `on` and `$`, with a fake git, `kill` and `ps`). Bump its `plugin.json` version with every change, so the install
 script copies it in.
+
+## Seeing a test fail (`tools/fault.mjs`)
+
+Every new test is seen to fail while the feature is broken (`CLAUDE.md` section 2). `fault.mjs` breaks it, runs the
+test and puts the file back byte for byte, whatever happens:
+
+```sh
+node tools/fault.mjs --file src/world/p03d_mesher.js --find '<exact text, once>' --replace '<the fault>' --build -- node tests/world/w_mesh.js
+```
+
+Exit 0 means the test failed with the fault in place (seen to fail); 1 means it passed, or the build refused the fault;
+2 is a refusal (the anchor not found exactly once, a file outside the repository). `--find-file`/`--replace-file` take
+an anchor over several lines; `--build` rebuilds before the test and again after restoring. While a fault is in place
+the original waits in `.fault-backup.json` (gitignored): `tools/verify.sh` refuses to run, and after a crash
+`node tools/fault.mjs --restore` puts the file back. `tests/repo/r_fault.js` tests it.
 
 ## `tools/grep-safe.sh`
 

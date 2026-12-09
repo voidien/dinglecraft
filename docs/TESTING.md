@@ -169,6 +169,8 @@ boot.run(async () => {                              // when this resolves: "(k s
   source text.
 - **Register** the suite in `tests/gate.json` with its repeat count and clock kind. `r_gate` fails if a suite file is not
   listed.
+- **See it fail:** `node tools/fault.mjs --file F --find A --replace B [--build] -- <the suite>` breaks the feature, runs
+  the suite and puts the file back; exit 0 means the suite failed (`tools/README.md`).
 - A failing check prints `FAIL <name>`; an exception inside `boot.run` prints `CRASH` and the stack; the exit code is 1
   either way.
 
