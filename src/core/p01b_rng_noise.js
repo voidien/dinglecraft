@@ -1,3 +1,9 @@
+/* The export list (fork; here, in the first core file after the prologue, so any file can push to it; docs/ARCHITECTURE.md,
+   "Export objects for tests"): a system adds its test exports with VOX_EX.push({name,...}) beside its own code, instead of
+   editing the core export line in src/boot/export_boot.js.
+   Added to window.__vox under every other export, so they win a clash; values are copied once at boot, so export a live value as
+   a getter function (getX:()=>X). tests/world/w_exports.js fails on a name two exports share. */
+const VOX_EX=[];
 /* ------------------------------ RNG / noise ------------------------- */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function h2(x,z,s){let h=Math.imul(x,374761393)^Math.imul(z,668265263)^Math.imul(s,962287633);h=Math.imul(h^h>>>13,1274126177);h^=h>>>16;return (h>>>0)/4294967296;}

@@ -109,8 +109,8 @@ under the rules, not a replacement for them.
    Never assume a signature, a variable name or what a branch does. Read `docs/LANDMINES.md` for the area.
 2. **Edit `src/` directly** (section 3). Core integrations are normal edits at the call site. New systems go in their
    own file, listed in `src/ORDER.txt`.
-3. **Exports.** Everything testable goes into `__vox` (core names in `src/boot/export_boot.js`) or the update's export
-   object (`TPEX`, `PGEX`, `CREX`, `MGEX`).
+3. **Exports.** Everything testable goes into `__vox`: new code pushes it onto `VOX_EX` beside itself (the export list),
+   older code has the core line in `src/boot/export_boot.js` or the update's export object (`TPEX`, `PGEX`, `CREX`, `MGEX`).
 4. **Tests.** Statics and smokes for every feature, registered in `tests/gate.json` (section 6). **Every new test is
    seen to fail** while the feature is broken: break it on purpose, run the test, put it back.
 5. **Iterate** with `npm run test:quick` (about 30 s) and the one suite you are changing. Repeat a changed smoke 3

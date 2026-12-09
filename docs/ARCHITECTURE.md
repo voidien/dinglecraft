@@ -237,7 +237,10 @@ Because everything shares one scope, the codebase runs on conventions instead of
   music, rig, mesh, fx), `tpRegister` + `TP.mods` (texture-pack modules), `HR.MODELS` (cast models).
 - **Export objects for tests.** `TPEX`, `PGEX`, `CREX`, `MGEX` are spread into `window.__vox` (and the node export) in
   `src/boot/export_boot.js`, before the core names, so core keys win a clash. Everything a test needs goes there.
-  (`TPEX`, not `TPX`: `TPX` is the atlas tile size, 16.)
+  (`TPEX`, not `TPX`: `TPX` is the atlas tile size, 16.) **The export list** (fork): new code adds its exports with
+  `VOX_EX.push({...})` beside its own code (`VOX_EX` is in `src/core/p01b_rng_noise.js`, so any file can push to it), not
+  by editing the core export line. The list is added to `__vox` after its literal, under every other export, so they win a clash; values are copied once at boot,
+  so a live value is exported as a getter function. `tests/world/w_exports.js` fails on a name two exports share.
 - **`typeof` guards** (about 380 of them) protect references to names that load later or might be absent.
 - **Wrapped functions.** Some functions are re-bound by later code that wraps the previous binding: `playS` (a dozen
   wrappers, purgatory's is outermost), `musicTick` (creativity, purgatory, Malgorath), `damagePlayer` and `hurtMob`
