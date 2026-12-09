@@ -229,5 +229,30 @@ so `penInto` takes the face the corner came in by, then the face it held, as on 
 onto an aligned twin now pushes straight up at every depth (both orders of the pair; `r_spike`). Cost: two 8-cubes
 overlapping by 128 contacts take about 18 µs a call against 14 µs without (every corner's place is kept, so the sphere
 skip is off with a memory). Left: a corner that first meets the other ship exactly on a cell boundary (after sliding
-along the grid) has no crossing to find and still takes a depth-0 side face; 1 of 32 in the probe. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
+along the grid) has no crossing to find and still takes a depth-0 side face; 1 of 32 in the probe.
+
+**Step 6: the world step** (`tools/spike/world.mjs`: `world(bodies)`, `worldStep(w, solid, dt, opts)`). One solve for every
+ship: each frame the broadphase pairs, then substeps on the fastest ship or pair, and per substep gravity, every awake
+ship's terrain contacts (`terrainContacts`, shared with `step`) and every pair's contacts (`contacts` with the pair's
+memory, kept in the world per pair), solved together by the same solver as `step`: split impulse for the depth, then
+sequential impulses with friction on two tangents, warm started per terrain corner and face, and per ship corner and
+face of the other ship (`NS` grows to 9: which ship's corner, and its index). A pair contact pushes both ships by their
+own mass and inertia. A moving ship wakes a sleeper it touches; a still ship rests on a sleeper as on the terrain, so
+two ships at rest on each other sleep in turn rather than waking each other forever (islands, which sleep together,
+come later). Measured on toy worlds (`r_spike`, 6 new checks, and scratch probes):
+
+| Case | Result |
+|---|---|
+| One ship alone | moves as `step` moves it, to the last digit (rests at the same frame) |
+| 4-cube dropped 3 blocks onto a 4-cube | rests on top (gap within 0.002); both asleep at frame 121 |
+| Beam onto a beam on the same grid | rests on it (sunk 0.009, the slop) |
+| Tower of four 2-cubes | stands, each sunk under 0.03; all asleep at frame 151 |
+| Two 3-cubes colliding in open space | momentum kept to 1e-9; they leave together (no bounce, e 0) |
+| A 3-cube ramming one at 120 blocks/s | closest centres 2.82 of 3: no tunnelling (substeps on the pair's speed) |
+| 32 3-cubes dropped into a 10-wide pit | a pile 16.7 high, none escaped or overlapping, all asleep at frame 635; 0.49 ms a frame mean, p99 2.7, max 4.5 (3 runs) |
+
+The limit, as with any iterative solver: a mass ratio of 27 (a 6-cube resting on a 2-cube) sinks. With 6 iterations
+the heavy cube creeps 1 block into the light one, and once a corner is deeper than the light cube's half-width its
+shortest way out is sideways and it falls through; 48 iterations hold it. A light ship on a heavy one is fine. Next:
+shock propagation (the lower ship weighted heavier in a vertical pair contact), then joints. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
 substeps on the relative speed.
