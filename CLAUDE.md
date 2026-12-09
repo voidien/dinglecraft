@@ -184,11 +184,11 @@ build/ dist/ out/   gitignored outputs
   `Uint8Array` today (ids < 256; widening to 16-bit is planned).
 - **Conventions the engine forces:** forward is `(-sin(yaw), -cos(yaw))`; **positive pitch looks up**; mob faces are on
   the +z box face (material index 4); `def()` fields are `tiles`/`toolClass`.
-- **Frame:** `frame(t)` in `core/p07h_boot_loop.js` runs one long gated line of per-system ticks; append new ones there,
-  as its order is load-bearing. **UI panels** follow the store pattern (overlay div, `xOpen`, `openX/closeX/renderX`,
-  `modalOpen()`, the Esc chain, top-level button wiring). **Seven functions are rewrapped** by later code (`playS` a
-  dozen times, `musicTick`, `damagePlayer`, `hurtMob`, `cutCam`, `updateSky`, two door functions): calling the bare name
-  gets the chain.
+- **Frame:** `frame(t)` in `core/p07h_boot_loop.js` runs one long gated line of per-system ticks, whose order is
+  load-bearing; a new one registers with `frameTickAdd(name, fn, order)` (the tick list at the line's end). **UI
+  panels** follow the store pattern (overlay div, `xOpen`, `openX/closeX/renderX`, `modalOpen()`, the Esc chain,
+  top-level button wiring). **Seven functions are rewrapped** by later code (`playS` a dozen times, `musicTick`,
+  `damagePlayer`, `hurtMob`, `cutCam`, `updateSky`, two door functions): calling the bare name gets the chain.
 - **Updates talk to the core through registries** (`PREG`, `CRREG`, `MGREG`, `tpRegister`, `HR.MODELS`) and keep state
   in one saved object each (`MP`, `save.cr`, `save.mg`), written only when it differs from the default. New systems
   follow the same rule.
