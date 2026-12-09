@@ -116,7 +116,21 @@ At rest the fleet still costs about 2 ms: resting ships solve every contact each
 | mean over the run | 1.96 | 1.89 | 0.49 |
 | all at rest | 2.02 | 1.93 | 0.001 |
 
-- **Still open: slopes.** The 16-cube on the hillside slides 41 blocks either way, and on a toy 1:2 staircase a 4-cube
-  reaches 44 blocks/s. Warm starting does not touch it, so the cause is elsewhere, likely the contact normals on stepped
-  terrain (each corner pushes out of the nearest open face of its cell, which on a staircase is often a riser, facing
-  downhill). That is the next step, before ship against ship.
+- **Still open: slopes** (step 3 below).
+
+**Step 3, the way out of a cell, chosen by the corner's motion.** `pen` took the nearest open face of the cell a
+corner sits in. A corner on a cell's side boundary (x 18.0, as on any ship flying level on the grid) falling onto a step
+top found the riser beside it at depth 0, so the contact pushed sideways while nothing held the ship up, and friction
+turned the fall into a throw: a level 4-cube landing on a step edge left at 18.8 blocks/s with a spin. Now each corner
+keeps the face it held the substep before (while that face is open), a new contact takes the face it came in through
+(from where the corner was a substep before), and only then the nearest open face. The same landing now leaves at 5.4
+blocks/s, and the cube on a toy 1:2 staircase slides 42 blocks instead of 248. Walls, the fleet, the drops and the
+player aboard are unchanged on the bench (`r_spike`: three pen checks and the landing).
+
+**Still open after step 3: friction on slopes.** On random drops onto 1:3 to 1:6 staircases the change is within noise,
+and the 16-cube still slides 41 blocks on the bench's hillside. The probe found why: a 16-cube settled on a 1:4
+staircase holds 41 contacts, and 17 of them take the riser's normal (straight downhill), so friction, at its limit on 34
+of the 41, must hold those pushes as well as gravity. The cause is the corner-only contact: where a step's edge presses
+into a ship's flat face, the ship corners near it sit inside the step close to its riser. The likely fix is to use the
+ship's own face normal for such edge contacts (a corner's outward normal, from the exposed faces of its voxels). That
+is the next step, before ship against ship.

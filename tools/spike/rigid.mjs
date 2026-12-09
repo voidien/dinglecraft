@@ -47,8 +47,13 @@ export function shape(cells) {
 
 /* how deep a world point sits in a solid cell, and the way out: the nearest face whose neighbour is open.
    null when the point is in an open cell. Shared with the Rapier runs so both are measured the same way. */
+/* penInto for tests and tools: prev (a point, or null) is where the point was a substep before, pc the face (1-6) it held */
+export function penFrom(solid, p, prev, pc) {
+  const o = new Float64Array(5), r = penInto(solid, p.x, p.y, p.z, o, prev ? [prev.x, prev.y, prev.z] : null, pc || 0);
+  return r === 0 ? null : r === 2 ? { d: 1, n: null, f: 0 } : { d: o[0], n: v3(o[1], o[2], o[3]), f: o[4] };
+}
 export function pen(solid, p) {
-  const o = new Float64Array(4), r = penInto(solid, p.x, p.y, p.z, o);
+  const o = new Float64Array(5), r = penInto(solid, p.x, p.y, p.z, o, null, 0);
   return r === 0 ? null : r === 2 ? { d: 1, n: null } : { d: o[0], n: v3(o[1], o[2], o[3]) };   /* 2: buried, no open face next to it */
 }
 
@@ -58,29 +63,49 @@ export const worldPoint = (b, l) => add(b.x, qrot(b.q, l));
 /* contacts live in one Float64Array per body, CS numbers each: r(0-2) n(3-5) d(6) k(7) t1(8-10) t2(11-13) kt1(14) kt2(15)
    jn(16) jt1(17) jt2(18) vn0(19). The hot loop works on scalars and these arrays only: no objects a corner or a substep. */
 const CS = 20;
-/* pen's search, written into o (depth, normal x, y, z): 0 when the cell is open, 1 with a way out, 2 when buried */
-function penInto(solid, px, py, pz, o) {
+/* the faces of a cell, as codes 1-6: +x -x +y -y +z -z */
+const FX = [0, 1, -1, 0, 0, 0, 0], FY = [0, 0, 0, 1, -1, 0, 0], FZ = [0, 0, 0, 0, 0, 1, -1];
+/* how deep a point in cell (cx,cy,cz) sits below face f */
+function faceDepth(f, px, py, pz, cx, cy, cz) {
+  return f === 1 ? cx + 1 - px : f === 2 ? px - cx : f === 3 ? cy + 1 - py : f === 4 ? py - cy : f === 5 ? cz + 1 - pz : pz - cz;
+}
+/* the way out of a solid cell, written into o (depth, normal x, y, z, face code): 0 when the cell is open, 1 with a way
+   out, 2 when buried. The face, in order of preference:
+   1. pc, the face this corner pushed out of in the substep before, while that face is still open (a held contact keeps
+      its normal);
+   2. the face the point came in through, from its position the substep before (prev: [x, y, z], or null);
+   3. the nearest open face.
+   Without 1 and 2, a corner on a cell's side boundary falling onto a step top took the riser (depth 0) as its way out,
+   and pushed sideways while nothing held it up: ships slid and tumbled down stepped slopes. */
+function penInto(solid, px, py, pz, o, prev, pc) {
   const cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz);
   if (!solid(cx, cy, cz)) return 0;
-  let d = 2, nx = 0, ny = 0, nz = 0, q;
-  q = cx + 1 - px; if (q < d && !solid(cx + 1, cy, cz)) { d = q; nx = 1; ny = 0; nz = 0; }
-  q = px - cx; if (q < d && !solid(cx - 1, cy, cz)) { d = q; nx = -1; ny = 0; nz = 0; }
-  q = cy + 1 - py; if (q < d && !solid(cx, cy + 1, cz)) { d = q; nx = 0; ny = 1; nz = 0; }
-  q = py - cy; if (q < d && !solid(cx, cy - 1, cz)) { d = q; nx = 0; ny = -1; nz = 0; }
-  q = cz + 1 - pz; if (q < d && !solid(cx, cy, cz + 1)) { d = q; nx = 0; ny = 0; nz = 1; }
-  q = pz - cz; if (q < d && !solid(cx, cy, cz - 1)) { d = q; nx = 0; ny = 0; nz = -1; }
-  if (d === 2) { o[0] = 1; return 2; }
-  o[0] = d; o[1] = nx; o[2] = ny; o[3] = nz; return 1;
+  let f = 0;
+  if (pc && !solid(cx + FX[pc], cy + FY[pc], cz + FZ[pc])) f = pc;
+  if (!f && prev) {
+    let tmax = -1, best = 0, t;
+    const ox = prev[0], oy = prev[1], oz = prev[2];
+    if (ox < cx) { t = (cx - ox) / (px - ox); if (t > tmax) { tmax = t; best = 2; } } else if (ox > cx + 1) { t = (cx + 1 - ox) / (px - ox); if (t > tmax) { tmax = t; best = 1; } }
+    if (oy < cy) { t = (cy - oy) / (py - oy); if (t > tmax) { tmax = t; best = 4; } } else if (oy > cy + 1) { t = (cy + 1 - oy) / (py - oy); if (t > tmax) { tmax = t; best = 3; } }
+    if (oz < cz) { t = (cz - oz) / (pz - oz); if (t > tmax) { tmax = t; best = 6; } } else if (oz > cz + 1) { t = (cz + 1 - oz) / (pz - oz); if (t > tmax) { tmax = t; best = 5; } }
+    if (best && !solid(cx + FX[best], cy + FY[best], cz + FZ[best])) f = best;
+  }
+  if (!f) {
+    let d = 2;
+    for (let c = 1; c <= 6; c++) { const q = faceDepth(c, px, py, pz, cx, cy, cz); if (q < d && !solid(cx + FX[c], cy + FY[c], cz + FZ[c])) { d = q; f = c; } }
+    if (!f) { o[0] = 1; o[4] = 0; return 2; }
+  }
+  o[0] = faceDepth(f, px, py, pz, cx, cy, cz); o[1] = FX[f]; o[2] = FY[f]; o[3] = FZ[f]; o[4] = f; return 1;
 }
-const PO = new Float64Array(4);
+const PO = new Float64Array(5), PV = new Float64Array(3);
 
 /* one step of dt seconds. opts: g (gravity, blocks/s/s, negative down), e (restitution), mu (friction), iters */
 export function step(b, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const sh = b.sh, P = sh.P, np = P.length / 3, im = 1 / sh.mass, Ii = sh.Iinv;
   if (b.asleep) { b.contacts = 0; b.substeps = 0; return b; }
-  if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); }
-  const C = b.cbuf, WS = b.warm, CI = b.cid, warm = opts.warm ?? true;
+  if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); b.pp = new Float64Array(np * 3); b.ppOk = false; }
+  const C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true;
   let px = b.x.x, py = b.x.y, pz = b.x.z, vx = b.v.x, vy = b.v.y, vz = b.v.z, wx = b.w.x, wy = b.w.y, wz = b.w.z;
   let qw = b.q.w, qx = b.q.x, qy = b.q.y, qz = b.q.z;
   const speed = Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius;
@@ -109,10 +134,13 @@ export function step(b, solid, dt, opts = {}) {
     for (let i = 0; i < np; i++) {
       const lx = P[3 * i], ly = P[3 * i + 1], lz = P[3 * i + 2];
       const rx = r0 * lx + r1 * ly + r2 * lz, ry = r3 * lx + r4 * ly + r5 * lz, rz = r6 * lx + r7 * ly + r8 * lz;
-      const hit = penInto(solid, px + rx, py + ry, pz + rz, PO);
-      if (!hit) continue;
+      const wx0 = px + rx, wy0 = py + ry, wz0 = pz + rz;
+      let pv = null; if (b.ppOk) { PV[0] = PP[3 * i]; PV[1] = PP[3 * i + 1]; PV[2] = PP[3 * i + 2]; pv = PV; }
+      PP[3 * i] = wx0; PP[3 * i + 1] = wy0; PP[3 * i + 2] = wz0;                   /* where this corner was, for the next substep */
+      const hit = penInto(solid, wx0, wy0, wz0, PO, pv, WS[4 * i + 3] > 0 ? WS[4 * i + 3] : 0);
+      if (!hit) { if (WS[4 * i + 3] > 0) WS[4 * i + 3] = 0; continue; }
       let nx, ny, nz, code = 0;
-      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = 1 + (nx ? (nx > 0 ? 0 : 1) : ny ? (ny > 0 ? 2 : 3) : (nz > 0 ? 4 : 5)); }
+      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = PO[4]; }
       else { const ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx, m = Math.hypot(ux, uy, uz);
         if (m > 1e-6) { nx = -ux / m; ny = -uy / m; nz = -uz / m; } else { nx = 0; ny = 1; nz = 0; } }
       let tx, ty, tz;
@@ -142,6 +170,7 @@ export function step(b, solid, dt, opts = {}) {
       const cx = ry * dz - rz * dy, cy = rz * dx - rx * dz, cz = rx * dy - ry * dx;
       wx += W0 * cx + W1 * cy + W2 * cz; wy += W3 * cx + W4 * cy + W5 * cz; wz += W6 * cx + W7 * cy + W8 * cz;
     }
+    b.ppOk = true;
     if (nc > touched) touched = nc;
     for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
       const o = c * CS, rx = C[o], ry = C[o + 1], rz = C[o + 2];
