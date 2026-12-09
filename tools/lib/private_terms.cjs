@@ -1,6 +1,7 @@
 /* private_terms.cjs: the owner's private words (folder names, company or client names) for the privacy scans, kept OUT of the
-   public tree. The public rules (home and temp paths, emails, keys, the current user and host read at run time) need no
-   list; this adds the words only the owner knows, from a local file that git never sees.
+   public tree. The public rules (home and temp paths, emails, keys) and this machine's user and host names (machine_terms.cjs,
+   read at run time) need no list; this adds the words only the owner knows, such as other machines' names, from a local
+   file that git never sees.
 
    Sources, all optional, all merged:
      tools/private_terms.local.txt     (gitignored; never committed, never listed by the scans)
