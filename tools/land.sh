@@ -9,6 +9,10 @@
 #   tools/land.sh <PR> --dry-run  check and print what it would run; merge nothing, change nothing
 #   tools/land.sh <PR> --watch    first wait while any check is pending (or none has started), then as above
 #
+# Once main has moved here, it goes on to the owner's private mirror (git push -q mirror main) when this checkout has a
+# remote named mirror that is not on GitHub; a failed push only warns, as the PR has landed. LAND_MIRROR stands in for
+# the mirror's push URL (empty: no mirror). The address itself lives only in the local notes, never in the repo.
+#
 # Green means at least one check, and each one passed or was skipped (a docs-only PR skips the gate groups). A pending,
 # failed or cancelled check refuses, as does a PR with no checks yet. LAND_CHECKS (one "<bucket> <name>" a line, the
 # buckets gh pr checks gives) stands in for the PR's checks, LAND_REPO for the repository, LAND_HEAD for the PR's branch
@@ -84,16 +88,27 @@ follow=0
 if [ "$cur" = main ] || { [ -n "$head" ] && [ "$cur" = "$head" ]; }; then follow=1; fi
 here=${cur:-a detached HEAD}
 
+# ---- the owner's private mirror: main follows it there, plainly, after main moves here ------------------------------
+if [ -n "${LAND_MIRROR+x}" ]; then murl=$LAND_MIRROR; else murl=$(git remote get-url --push mirror 2>/dev/null); fi
+case "$murl" in *github.com[:/]*) echo "land: the mirror remote points at GitHub; main will not be pushed there" >&2; murl="" ;; esac
+mirror_push() {   # main has landed on origin either way, so a failure only warns; never prompts (no terminal here)
+  [ -n "$murl" ] || return 0
+  if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=20}" git push -q mirror main; then
+    echo "land: pushed main to the mirror"
+  else echo "land: warning: git push mirror main failed; main is landed on origin, so push it again by hand" >&2; fi
+}
+
 # ---- merge, delete the branch, update main ---------------------------------------------------------------------------
 if [ "$dry" = 1 ]; then
   echo "would run: gh pr merge $pr --repo $repo --merge --delete-branch"
   if [ "$follow" = 1 ]; then echo "would run: git switch main && git pull --ff-only origin main (only when this checkout is clean)"
   else echo "would run: git fetch origin main:main (this checkout stays on $here)"; fi
+  [ -z "$murl" ] || echo "would run: git push -q mirror main (once main has moved here; a failure only warns)"
   exit 0
 fi
 gh pr merge "$pr" --repo "$repo" --merge --delete-branch || { echo "land: the merge failed; nothing else was done" >&2; exit 1; }
 if [ "$follow" = 0 ]; then
-  if git fetch -q origin main:main 2>/dev/null; then echo "land: merged; main is at $(git rev-parse --short main), and this checkout stays on $here"
+  if git fetch -q origin main:main 2>/dev/null; then echo "land: merged; main is at $(git rev-parse --short main), and this checkout stays on $here"; mirror_push
   else echo "land: merged; main here was not moved (git fetch origin main:main refused), and this checkout stays on $here"; fi
   exit 0
 fi
@@ -101,4 +116,6 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "land: merged; this checkout has local changes, so main was not updated here"
   exit 0
 fi
-git switch -q main && git pull -q --ff-only origin main && echo "land: merged; main is at $(git rev-parse --short HEAD)"
+git switch -q main && git pull -q --ff-only origin main || exit 1
+echo "land: merged; main is at $(git rev-parse --short HEAD)"
+mirror_push
