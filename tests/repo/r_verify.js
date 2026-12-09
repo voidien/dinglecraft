@@ -17,8 +17,9 @@ const SH = path.join(P.TOOLS, 'verify.sh');
 const bash = spawnSync('bash', ['-c', 'echo ok'], { encoding: 'utf8' });
 if (bash.status !== 0) { SKIPS.push('no bash on this machine'); console.log('  (1 skipped: no bash on this machine)'); console.log('0 passed, 0 failed'); process.exit(0); }
 
-function plan(files, ...args) {
-  const r = spawnSync('bash', [SH, '--plan', ...args], { cwd: P.REPO, encoding: 'utf8', env: Object.assign({}, process.env, { VERIFY_FILES: files.join('\n') }) });
+function plan(files, ...args) { return planDel(files, [], ...args); }
+function planDel(files, deleted, ...args) {
+  const r = spawnSync('bash', [SH, '--plan', ...args], { cwd: P.REPO, encoding: 'utf8', env: Object.assign({}, process.env, { VERIFY_FILES: files.join('\n'), VERIFY_DELETED: deleted.join('\n') }) });
   const out = r.stdout || '';
   const line = (k) => ((out.match(new RegExp('^' + k + ': (.*)$', 'm')) || [])[1] || '').trim();
   return { code: r.status, checks: line('checks').split(/\s+/).filter(Boolean), groups: line('groups touched').split(/\s+/).filter((g) => g && g !== 'none'), out };
@@ -30,6 +31,10 @@ let r = plan(['docs/ROADMAP.md', 'tools/README.md', 'tests/repo/r_gate.js']);
 ok('docs, tools and repo tests: the quick tier and the scan only', r.code === 0 && same(r.checks, ['quick', 'scan']) && r.groups.length === 0);
 r = plan(['docs/progress/some-change.md']);
 ok('a progress note adds the notes check', same(r.checks, ['quick', 'scan', 'notes']));
+r = planDel(['docs/progress/a.md', 'docs/progress/b.md'], ['docs/progress/a.md', 'docs/progress/b.md']);
+ok('notes the branch deleted (a fold) add no notes check', r.code === 0 && same(r.checks, ['quick', 'scan']));
+r = planDel(['docs/progress/a.md', 'docs/progress/b.md'], ['docs/progress/a.md']);
+ok('a note kept beside a deleted one still adds the notes check', same(r.checks, ['quick', 'scan', 'notes']));
 r = plan(['docs/progress/README.md']);
 ok('the notes README is not a note', same(r.checks, ['quick', 'scan']));
 r = plan([]);
