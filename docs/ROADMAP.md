@@ -79,6 +79,11 @@ as ES modules (the classic `three.min.js` build went away; check the exact relea
 - Replace `assets/vendor/three.r128.min.js` and its licence file together, and keep the `t?_real` suites green against it.
 - **Proof:** the Hyperreal browser QA, plus og_trace re-blessed with a stated reason.
 
+## 4. Void Mode (design stage)
+
+A space-and-ships mode: a zero-G suit, ships built from blocks, a space dimension. The owner's answers to the draft
+plan's questions, and what they change, are in [VOID_MODE.md](VOID_MODE.md). No code until the file list and a go.
+
 ## Open questions for the owner
 
 - The brain falls back to a key exported in the shell when the repo has no `.env` key. Keep that, or go file-only?
