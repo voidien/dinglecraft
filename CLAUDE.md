@@ -93,7 +93,7 @@ under the rules, not a replacement for them.
 - **One heavy job per machine.** `npm test`, `npm run gate`, a browser QA run and the owner's other projects' CI each
   count as one. Run long jobs in the background. Never start a second while one runs; the owner says when theirs is
   done.
-- **Agents:** the reviewer agent (`.claude/agents/reviewer.md`, once it exists) only for risky diffs: saves and
+- **Agents:** the reviewer agent (`.claude/agents/reviewer.md`) only for risky diffs: saves and
   persistence, byte pinning and OG parity, texture-pack guards, the ID ledger. Other agents only when they save real
   time. A worker starts cold: its brief names the docs to read.
 - **Commits:** small and logical, with Dan's prefixes (`feat:`, `fix:`, `test:`, `build:`, `tools:`, `docs:`,
