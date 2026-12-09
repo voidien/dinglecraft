@@ -55,7 +55,7 @@ Each item is one PR from the latest `main`.
    refactor and the dimension table), then the owner's go.
 3. The rest of Phase 3: `tools/pr.sh` and `tools/land.sh`; the secrets scanner's user and host rules (audit F4);
    `.claude/agents/reviewer.md`; skills (`verify`, `new-feature`, `new-block`, `browser-qa`); `tools/fault.mjs`;
-   `docs/DEBUG_TOOLS.md`; the conflict fixes (the per-frame tick list, the export list); patch-note fragments; 16-bit
+   the conflict fixes (the per-frame tick list, the export list); patch-note fragments; 16-bit
    block ids.
 
 Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go.
