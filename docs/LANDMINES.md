@@ -160,6 +160,24 @@ Grep for names with `tools/grep-safe.sh`.
 - **Nobody has heard his music or sound effects.** Verify offline (`m2_audio`) or with the parity rig in a muted browser.
 - A world that met him, opened in v6.2 or older, loses his state on the next autosave.
 
+## Void Mode (the physics spike, `docs/VOID_MODE_SPIKE.md`)
+
+- **Substeps are what stop tunnelling.** `tools/spike/rigid.mjs` keeps each corner's move under 0.25 blocks a substep,
+  at most 32 substeps (the speed counts spin too): 8 blocks a frame, so 480 blocks/s at 60 fps but only 240 at 30. Past
+  that the moves grow, and a corner that lands past a thin wall's middle is pushed out of its far side. A speed cap
+  above 8 blocks a frame needs more substeps or a swept test. `r_spike`'s 240 blocks/s
+  ram fails if the substeps go.
+- **Start a ship above the ground under all of it**, not under its centre: a drop height taken from the ground within
+  6 blocks put big cubes inside hills, and Rapier then dropped them through the world.
+- **A Rapier terrain copy has to reach past where a ship can roll**: with a copy 24 blocks wide each way, a rolling
+  16-cube ran off its edge and fell to y -278. The copy also needs every block edit inside it.
+- **Rapier's first step costs 17-67 ms** (warm-up), whatever the ship.
+- **The player aboard moves in ship coordinates** (`moveBody` with the ship as the block source), never in world
+  coordinates while the ship turns.
+- The spike's chunk-loader ceiling (about 112 blocks/s at 30 fps) is node timings without the GPU upload: a browser's is
+  lower. `c_boot` boots once per process, and the game's `setInterval` keeps node alive: a script ends with
+  `process.exit`.
+
 ## AI players (PART 53) and the brain
 
 - **Never run live bots early in a test**: they grief. Run them last, in their own area.
@@ -172,4 +190,8 @@ Grep for names with `tools/grep-safe.sh`.
   update's statics and adjust deliberately; insert beside such lines rather than rewriting them.
 - The core quartet (`tests/core/`) is frozen. Its `require('./game.js')` is why the gate copies it into the build folder.
 - Real-clock smokes flake under CPU load. Do not run two heavy gates at once.
+- **Some smokes leave `Math.random` unseeded** (`c0_smoke` among them): each run takes a different random path, so a
+  one-in-hundreds miss may need hundreds of runs. To replay one, seed it per run with a scratch preload under `out/`
+  (`node -r <preload> tests/…`, the `SEEDED` generator of `tests/lib/hr_boot.js`) and combine it with `DC_JITTER` for
+  the clock; read what the miss prints before guessing.
 - Static servers without `Cache-Control` serve stale builds to Chrome. Use `scripts/serve.mjs` (no-store) or `?b=<time>`.
