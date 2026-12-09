@@ -6,6 +6,8 @@
    pipes, rails, ramps, doors, wall torches, crosses, cubes, water, glass) meets every neighbour kind. Nothing steps a frame between
    generating and meshing, so no tick (water flow, growth) changes a block first.
    Each mesh is hashed per bucket (positions, normals, uvs, colours, indices, vertex count) into tests/fixtures/mesh_golden.json.
+   Vertex values are hashed as float32, the precision three.js uploads (the golden was re-recorded that way, from the same mesher,
+   when meshChunk's buffers became Float32Arrays).
      node tests/world/w_mesh.js            compares with the golden
      node tests/world/w_mesh.js --print    prints the golden from the build under test (redirect it into the fixture; it writes nothing)
    Re-record only for a change that is MEANT to alter the mesh, and say why in the PR.
@@ -32,7 +34,8 @@ function hashMesh(bufs) {
   for (const k of keys) {
     const b = bufs[k];
     h.update(k + ':' + b.vc + ':');
-    for (const f of ['p', 'n', 'u', 'c', 'ix']) h.update(Buffer.from(Float64Array.from(b[f]).buffer)).update('|');
+    for (const f of ['p', 'n', 'u', 'c']) h.update(Buffer.from(Float32Array.from(b[f]).buffer)).update('|');   // what the GPU gets
+    h.update(Buffer.from(Float64Array.from(b.ix).buffer)).update('|');
   }
   return h.digest('hex').slice(0, 24);
 }
