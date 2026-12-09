@@ -1,10 +1,13 @@
-/* broad.mjs: ship against ship, step 1 of 3: the broadphase. Which pairs of ships could touch this frame?
+import { penInto } from './rigid.mjs';
+
+/* broad.mjs: ship against ship: the broadphase (pairs) and the narrowphase (contacts); the solve comes next.
+   The broadphase: which pairs of ships could touch this frame?
    Each ship gets a world box: its centre of mass plus its radius (the farthest corner) each way, grown by how far it can
    move in dt (its velocity, and its spin times its radius), so a fast ship meets what lies along its path, not only where
    it ends. Sweep and prune on x: the boxes sorted by their low x, each compared only with those starting before it ends.
    The order is kept between calls and re-sorted by insertion, which is nearly linear when ships move a little a frame.
    Two sleeping ships are never a pair; a sleeping ship and an awake one are (the caller wakes the sleeper on contact).
-   No allocation a call once the arrays have grown. The narrowphase (voxel against voxel) and the solve come next. */
+   No allocation a call once the arrays have grown. */
 
 export function broad() { return { box: new Float64Array(0), order: new Int32Array(0), out: new Int32Array(64), n: 0, size: 0 }; }
 
@@ -37,4 +40,51 @@ export function pairs(bodies, dt = 0, bp = broad()) {
     }
   }
   bp.n = n; return bp;
+}
+
+/* a ship's voxels as a dense grid in its own coordinates, built once a shape: solid(i, j, k) for penInto */
+function gridOf(sh) {
+  if (sh.grid) return sh.grid;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const [i, j, k] of sh.cells) { x0 = Math.min(x0, i); y0 = Math.min(y0, j); z0 = Math.min(z0, k); x1 = Math.max(x1, i); y1 = Math.max(y1, j); z1 = Math.max(z1, k); }
+  const nx = x1 - x0 + 1, ny = y1 - y0 + 1, nz = z1 - z0 + 1, g = new Uint8Array(nx * ny * nz);
+  for (const [i, j, k] of sh.cells) g[(i - x0) + nx * ((j - y0) + ny * (k - z0))] = 1;
+  const solid = (i, j, k) => i >= x0 && i <= x1 && j >= y0 && j <= y1 && k >= z0 && k <= z1 && g[(i - x0) + nx * ((j - y0) + ny * (k - z0))] === 1;
+  return (sh.grid = { solid, x0, y0, z0, x1: x1 + 1, y1: y1 + 1, z1: z1 + 1 });
+}
+const rot = q => { const { w, x, y, z } = q, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+  return [1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy), 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx), 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy)]; };
+const PO = new Float64Array(5);
+/* the corners of a in b's voxels, written to out from n on (stride NS): world point, normal pushing a out of b, depth.
+   sign -1 flips the normal (b's corners in a, reported as pushing b away from a). */
+function cornersIn(a, b, out, n, sign) {
+  const A = rot(a.q), B = rot(b.q), P = a.sh.P, G = gridOf(b.sh), cb = b.sh.com, rr = (b.sh.radius + 1e-9) ** 2;
+  for (let i = 0; i < P.length; i += 3) {
+    const lx = P[i], ly = P[i + 1], lz = P[i + 2];
+    const wx = a.x.x + A[0] * lx + A[1] * ly + A[2] * lz, wy = a.x.y + A[3] * lx + A[4] * ly + A[5] * lz, wz = a.x.z + A[6] * lx + A[7] * ly + A[8] * lz;
+    const dx = wx - b.x.x, dy = wy - b.x.y, dz = wz - b.x.z;
+    if (dx * dx + dy * dy + dz * dz > rr) continue;                 /* outside b's sphere: no voxel of b there */
+    const gx = B[0] * dx + B[3] * dy + B[6] * dz + cb.x, gy = B[1] * dx + B[4] * dy + B[7] * dz + cb.y, gz = B[2] * dx + B[5] * dy + B[8] * dz + cb.z;
+    if (gx < G.x0 || gx >= G.x1 || gy < G.y0 || gy >= G.y1 || gz < G.z0 || gz >= G.z1) continue;
+    if (penInto(G.solid, gx, gy, gz, PO, null, 0) !== 1) continue;  /* open, or buried with no way out */
+    const o = n * NS;
+    if (o + NS > out.length) return -1;
+    out[o] = wx; out[o + 1] = wy; out[o + 2] = wz;
+    out[o + 3] = sign * (B[0] * PO[1] + B[1] * PO[2] + B[2] * PO[3]); out[o + 4] = sign * (B[3] * PO[1] + B[4] * PO[2] + B[5] * PO[3]); out[o + 5] = sign * (B[6] * PO[1] + B[7] * PO[2] + B[8] * PO[3]);
+    out[o + 6] = PO[0]; n++;
+  }
+  return n;
+}
+/* stride of a ship-against-ship contact: point x y z, normal x y z (from b toward a), depth */
+export const NS = 7;
+/* the narrowphase: where ships a and b overlap. Each ship's corners in the other's voxels (in that ship's own grid, the
+   way corners meet the terrain), every normal turned to point from b toward a. Returns the count; out grows as needed
+   (pass the returned buffer back in). */
+export function contacts(a, b, out = new Float64Array(64 * NS)) {
+  for (;;) {
+    let n = cornersIn(a, b, out, 0, 1);
+    if (n >= 0) n = cornersIn(b, a, out, n, -1);
+    if (n >= 0) return { n, out };
+    out = new Float64Array(out.length * 2);
+  }
 }

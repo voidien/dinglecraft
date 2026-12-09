@@ -91,7 +91,7 @@ function faceDepth(f, px, py, pz, cx, cy, cz) {
    3. the nearest open face.
    Without 1 and 2, a corner on a cell's side boundary falling onto a step top took the riser (depth 0) as its way out,
    and pushed sideways while nothing held it up: ships slid and tumbled down stepped slopes. */
-function penInto(solid, px, py, pz, o, prev, pc) {
+export function penInto(solid, px, py, pz, o, prev, pc) {
   const cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz);
   if (!solid(cx, cy, cz)) return 0;
   let f = 0;

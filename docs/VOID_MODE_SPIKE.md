@@ -207,3 +207,13 @@ bodies flying at random, 300 frames:
 
 The pairs match a brute-force check every frame (`r_spike`). Next: the narrowphase (each ship's corners against the
 other's voxels, in its grid, plus edge against face), then the solve with substeps on the relative speed.
+
+**Step 5, part 2: the narrowphase** (`contacts(a, b, out)` in `broad.mjs`). Each ship's corners are taken into the
+other ship's own grid (its rotation's inverse, around its centre of mass) and met with `penInto`, the same way out of a
+cell the terrain uses, on a dense grid of that ship's voxels built once a shape. The way out is turned back to world
+space, and the other ship's corners are flipped, so every normal points from b toward a. Corners outside the other
+ship's sphere or box are skipped before any lookup. Two skiffs overlapping by a cabin's width (136 contacts, 272 corners
+each): 0.018 ms a pair. Known gap, as with the terrain: a corner lying exactly on the other ship's side boundary (two
+ships level on the same grid) takes a sideways face at depth 0; the solve will choose the face by relative motion as
+`step` does. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
+substeps on the relative speed.

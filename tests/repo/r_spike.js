@@ -2,7 +2,7 @@
 // no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
 // the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
 // speed, ship coordinates to world and back, the way out of a cell chosen by a corner's motion, warm starting (a tall tower stands still), sleep (a body at rest stops
-// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs), and the ship-against-ship broadphase. The game-world runs are tools/spike/ship.mjs (not part of any tier).
+// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs), and ship against ship (the broadphase and the narrowphase). The game-world runs are tools/spike/ship.mjs (not part of any tier).
 // node tests/repo/r_spike.js
 // Last line "N passed, M failed".
 'use strict';
@@ -121,6 +121,24 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     const n0 = BP.pairs([a, c], 0).n, n1 = BP.pairs([a, c], 1 / 60).n;
     c.x.x = sp.radius; a.asleep = c.asleep = true; const n2 = BP.pairs([a, c], 1 / 60).n; c.asleep = false; const n3 = BP.pairs([a, c], 1 / 60).n;
     ok('broadphase: a ship at 240 blocks a second meets one 3 blocks beyond its reach within the frame (' + n0 + ' then ' + n1 + '); two asleep never pair, a sleeper and a waker do (' + n2 + ', ' + n3 + ')', n0 === 0 && n1 === 1 && n2 === 0 && n3 === 1); }
+
+  /* ship against ship, the narrowphase: each ship's corners in the other's voxels, normals from b toward a */
+  { const BP = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'broad.mjs')).href), c4 = R.shape(cube(4));
+    const rows = r => Array.from({ length: r.n }, (_, k) => Array.from(r.out.slice(k * BP.NS, k * BP.NS + BP.NS)));
+    const B = R.body(c4, R.v3(0, 0, 0), R.qaxis(R.v3(0, 0, 1), Math.PI / 2)), s = rows(BP.contacts(R.body(c4, R.v3(3.8, 0.4, 0.5)), B));
+    ok('narrowphase: a 4-cube 0.2 into the side of another touches it with both ships corners (' + s.length + '), every one pushing +x 0.2 deep',
+      s.length > 0 && s.every(c => Math.abs(c[3] - 1) < 1e-9 && Math.abs(c[6] - 0.2) < 1e-9) && s.some(c => Math.abs(c[0] - 1.8) < 1e-9) && s.some(c => Math.abs(c[0] - 2) < 1e-9));
+    ok('narrowphase: 0.1 apart, no contacts', BP.contacts(R.body(c4, R.v3(4.1, 0.4, 0.5)), B).n === 0);
+    const B3 = R.body(c4, R.v3(0, 0, 0), R.qaxis(R.v3(0, 1, 0), Math.PI / 2)), A3 = R.body(c4, R.v3(0.3, 2 + Math.SQRT2 * 2 - 0.1, 0.2), R.qaxis(R.v3(0, 0, 1), Math.PI / 4));
+    const e = rows(BP.contacts(A3, B3));
+    ok('narrowphase: a cube turned 45 degrees resting its edge 0.1 into a turned cube below: ' + e.length + ' contacts along the edge, pushing up 0.1',
+      e.length === 4 && e.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - 0.1) < 1e-9 && Math.abs(c[1] - 1.9) < 1e-9));
+    /* an L (a bar with a post at one end) tells b's rotation from its inverse, which a cube cannot */
+    const L = R.shape([...Array.from({ length: 16 }, (_, n) => [n % 8, (n >> 3) & 1, 0]), ...Array.from({ length: 16 }, (_, n) => [n % 8, (n >> 3) & 1, 1]), [7, 2, 0], [7, 2, 1], [7, 3, 0], [7, 3, 1]]);
+    const BL = R.body(L, R.v3(0, 0, 0), R.qaxis(R.v3(0, 1, 0), Math.PI / 2)), top = R.toWorld(BL, R.v3(1.5, 2, 1));
+    const l = rows(BP.contacts(R.body(R.shape(cube(2)), R.v3(top.x + 0.3, top.y + 0.9, top.z)), BL));
+    ok('narrowphase: a 2-cube resting 0.1 into the top of a turned L, far from its post: ' + l.length + ' contacts, all pushing up 0.1',
+      l.length >= 4 && l.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - 0.1) < 1e-9)); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
