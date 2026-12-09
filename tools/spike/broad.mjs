@@ -54,19 +54,26 @@ function gridOf(sh) {
 }
 const rot = q => { const { w, x, y, z } = q, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
   return [1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy), 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx), 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy)]; };
-const PO = new Float64Array(5);
+const PO = new Float64Array(5), PV = new Float64Array(3);
 /* the corners of a in b's voxels, written to out from n on (stride NS): world point, normal pushing a out of b, depth.
-   sign -1 flips the normal (b's corners in a, reported as pushing b away from a). */
-function cornersIn(a, b, out, n, sign) {
+   sign -1 flips the normal (b's corners in a, reported as pushing b away from a). side: this direction's half of a pair's
+   memory (pairMem), or null: each corner's last place in b's grid and its last face, so a corner's way out is the face it
+   came in by, or the face it held, as on the terrain, not a depth-0 side face when the ships lie on the same grid. */
+function cornersIn(a, b, out, n, sign, side) {
   const A = rot(a.q), B = rot(b.q), P = a.sh.P, G = gridOf(b.sh), cb = b.sh.com, rr = (b.sh.radius + 1e-9) ** 2;
+  if (side && (!side.p || side.p.length !== P.length)) { side.p = new Float64Array(P.length); side.np = new Float64Array(P.length); side.f = new Uint8Array(P.length / 3); side.nf = new Uint8Array(P.length / 3); side.ok = false; }
   for (let i = 0; i < P.length; i += 3) {
     const lx = P[i], ly = P[i + 1], lz = P[i + 2];
     const wx = a.x.x + A[0] * lx + A[1] * ly + A[2] * lz, wy = a.x.y + A[3] * lx + A[4] * ly + A[5] * lz, wz = a.x.z + A[6] * lx + A[7] * ly + A[8] * lz;
     const dx = wx - b.x.x, dy = wy - b.x.y, dz = wz - b.x.z;
-    if (dx * dx + dy * dy + dz * dz > rr) continue;                 /* outside b's sphere: no voxel of b there */
+    if (dx * dx + dy * dy + dz * dz > rr && !side) continue;        /* outside b's sphere: no voxel of b there */
     const gx = B[0] * dx + B[3] * dy + B[6] * dz + cb.x, gy = B[1] * dx + B[4] * dy + B[7] * dz + cb.y, gz = B[2] * dx + B[5] * dy + B[8] * dz + cb.z;
+    if (side) { side.np[i] = gx; side.np[i + 1] = gy; side.np[i + 2] = gz; side.nf[i / 3] = 0; }
     if (gx < G.x0 || gx >= G.x1 || gy < G.y0 || gy >= G.y1 || gz < G.z0 || gz >= G.z1) continue;
-    if (penInto(G.solid, gx, gy, gz, PO, null, 0) !== 1) continue;  /* open, or buried with no way out */
+    let prev = null, held = 0;
+    if (side && side.ok) { PV[0] = side.p[i]; PV[1] = side.p[i + 1]; PV[2] = side.p[i + 2]; prev = PV; held = side.f[i / 3]; }
+    if (penInto(G.solid, gx, gy, gz, PO, prev, held) !== 1) continue;  /* open, or buried with no way out */
+    if (side) side.nf[i / 3] = PO[4];
     const o = n * NS;
     if (o + NS > out.length) return -1;
     out[o] = wx; out[o + 1] = wy; out[o + 2] = wz;
@@ -79,12 +86,15 @@ function cornersIn(a, b, out, n, sign) {
 export const NS = 7;
 /* the narrowphase: where ships a and b overlap. Each ship's corners in the other's voxels (in that ship's own grid, the
    way corners meet the terrain), every normal turned to point from b toward a. Returns the count; out grows as needed
-   (pass the returned buffer back in). */
-export function contacts(a, b, out = new Float64Array(64 * NS)) {
+   (pass the returned buffer back in).
+   mem: the pair's memory (pairMem()), kept by the caller from frame to frame for this pair (a and b in the same order):
+   with it, a corner takes the face it entered the other ship by, or held last frame. */
+export function pairMem() { return { a: { ok: false }, b: { ok: false } }; }
+export function contacts(a, b, out = new Float64Array(64 * NS), mem = null) {
   for (;;) {
-    let n = cornersIn(a, b, out, 0, 1);
-    if (n >= 0) n = cornersIn(b, a, out, n, -1);
-    if (n >= 0) return { n, out };
+    let n = cornersIn(a, b, out, 0, 1, mem && mem.a);
+    if (n >= 0) n = cornersIn(b, a, out, n, -1, mem && mem.b);
+    if (n >= 0) { if (mem) for (const s of [mem.a, mem.b]) { [s.p, s.np] = [s.np, s.p]; [s.f, s.nf] = [s.nf, s.f]; s.ok = true; } return { n, out }; }
     out = new Float64Array(out.length * 2);
   }
 }

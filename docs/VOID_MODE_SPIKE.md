@@ -221,5 +221,13 @@ would sink through. A 4-cube on an aligned 4-cube gives 24 upward and 8 sideways
 pointing out of both ends, would hold the top cube against sliding either way. Offset off the grid (0.3, 0.4) or by
 half a block, every contact points up. Two ships flush side by side on the grid get only depth-0 sideways contacts,
 which is right there. So a corner's way out of the other ship must come from their relative motion (the entry face,
-as `penInto` takes `prev` for the terrain), kept per pair, before the solve can rest ships on each other. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
+as `penInto` takes `prev` for the terrain), kept per pair, before the solve can rest ships on each other.
+
+**Step 5, part 3: the pair's memory** (`pairMem()`, the fourth argument of `contacts`). The caller keeps one per pair
+from frame to frame. For each corner it holds the corner's place in the other ship's grid and the face it pushed out of,
+so `penInto` takes the face the corner came in by, then the face it held, as on the terrain. A beam or a 4-cube lowered
+onto an aligned twin now pushes straight up at every depth (both orders of the pair; `r_spike`). Cost: two 8-cubes
+overlapping by 128 contacts take about 18 µs a call against 14 µs without (every corner's place is kept, so the sphere
+skip is off with a memory). Left: a corner that first meets the other ship exactly on a cell boundary (after sliding
+along the grid) has no crossing to find and still takes a depth-0 side face; 1 of 32 in the probe. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
 substeps on the relative speed.
