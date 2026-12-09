@@ -35,7 +35,7 @@ Options (the header of `scripts/gate.mjs` has the full list):
 | `--keep-going` | report every failure instead of stopping at the first |
 | `--jobs N` | run up to N static and fake-clock suites at once; real-clock smokes always run alone, because CPU load changes what they see |
 | `--no-build` | test the existing build instead of building first |
-| `--jitter N` | run each picked suite N times on a drifting clock, seeds 1 to N (`tests/lib/jitter.js`); a failure prints the line that reproduces it |
+| `--jitter N` | run each picked suite N times on a drifting clock, seeds 1 to N (`tests/lib/jitter.js`), with `Math.random` seeded from the same seed (`tests/lib/seed.js`, `DC_SEED`); a failure prints the line that reproduces it |
 | `--list` | print what would run, and exit |
 
 **One suite by hand:** build first, then run the file. Suites test `$DC_BUILD` if it is set, else `build/`.
@@ -201,7 +201,8 @@ list.
 - **World generation adds content everywhere.** Never `.pop()` "the" boss or spawner: filter by distance to your rig,
   and pick structure cells that are unseen and far from the player.
 - **Exact counts break as the world grows.** Scope them to the area of the rig.
-- **Ambient spawns are random** and the usual source of one-in-five flakes. Purge, seed, or move away.
+- **Ambient spawns are random** and the usual source of one-in-five flakes. Purge, seed, or move away. To replay an
+  unseeded suite's numbers, run it with `DC_SEED=<n> node -r ./tests/lib/seed.js ...` (`--jitter` does this per seed).
 - **The real clock leaks in.** Chunk meshing stops after 8 ms of wall time per frame, so chunk order, and the loot and
   spawns that follow it, change with machine load. Run a new or flaky smoke as `node scripts/gate.mjs --jitter 5 --only
   <name>` once: a failure on one seed names the line that reproduces it. Long runs use `boot.detClock(V)`.
