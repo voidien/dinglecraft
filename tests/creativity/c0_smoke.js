@@ -349,13 +349,23 @@ boot.run(async()=>{
     const eb=V.blockEnts.get((o3.x+2)+','+o3.y+','+o3.z),jb=V.blockEnts.get((o3.x+3)+','+o3.y+','+(o3.z-3));
     const set=!!eb&&eb.id===cid&&!!jb&&jb.id===did&&cellsOf(pid).length===4&&drops(fid).length===1;
     tp(o3.x+0.5-30,o3.z+0.5,o3.y+25);P.mode='c';P.flying=true;step(5);       /* Dan watches from 30 m up the road (god mode) */
-    V.megaNuke(o3.x+2.5,o3.y+0.5,o3.z+0.5);step(90);
+    V.megaNuke(o3.x+2.5,o3.y+0.5,o3.z+0.5);
+    /* the canvas's life after the nuke, frame by frame, printed only on a miss (the flake in HANDOFF.md): whether its easel's
+       block entity is still indexed, each drop of it (held by reference, so a drop removed from the list, killed or emptied
+       still shows), and Dan's count; a line each time any of that changes, then where each drop ended */
+    const tl=[],seen=[];let last='';
+    for(let f=1;f<=90;f++){step(1);
+      for(const e of V.entities)if(e.t==='drop'&&e.st&&e.st.id===cid&&!seen.includes(e))seen.push(e);
+      const sig='be '+(V.blockEnts.has(ek3)?1:0)+' crbe '+[...CR().CRBE.values()].filter(b=>b&&b.id===cid).length+' drops ['+
+        seen.map(e=>(V.entities.includes(e)?'':'out ')+(e.dead?'dead ':'')+(e.st.id!==cid?'id '+e.st.id+' ':'')+'n'+e.st.count+(e.onGround?' ground':'')).join(', ')+'] inv '+cnt(cid);
+      if(sig!==last){tl.push('f'+f+' '+sig);last=sig;}}
+    const canvasTrace=tl.slice(0,12).join('; ')+(tl.length>12?'; ...':'')+' | ends: '+seen.map(e=>[e.x,e.y,e.z].map(v=>v.toFixed(1)).join(',')+' vy '+e.vy.toFixed(1)+' age '+e.age.toFixed(1)).join('; ');
     const ids=[cid,did,pid,fid],one=ids.map(i=>drops(i).length+cnt(i)),beLeft=ids.filter(i=>[...V.blockEnts.values()].some(b=>b&&b.id===i)||[...CR().CRBE.values()].some(b=>b&&b.id===i));
     /* a one-in-many flake lost the canvas here once (HANDOFF.md): on a miss, say where each work is, to read the truth next time */
     const where=i=>'#'+i+' '+(V.crRec(V.crWorkN(i))?'rec':'no rec')+', BE ['+[...CR().CRBE].filter(([,b])=>b&&b.id===i).map(([k])=>k+(V.blockEnts.has(k)?'':' gone'))+
       '], ents ['+V.entities.filter(e=>e.st&&e.st.id===i).map(e=>e.t+(e.dead?' dead':'')+' @'+[e.x,e.y,e.z].map(Math.round))+'], inv '+cnt(i);
     const miss=!(one.every(v=>v===1)&&beLeft.length===0);
-    ok('the Big Dingle (megaNuke) vaporises the easel, the jukebox, the wall and the floor, and every work comes out once: canvas, disc, painting, floor work ('+one.join(',')+')'+(miss?' [where: '+ids.map(where).join('; ')+']':''),
+    ok('the Big Dingle (megaNuke) vaporises the easel, the jukebox, the wall and the floor, and every work comes out once: canvas, disc, painting, floor work ('+one.join(',')+')'+(miss?' [where: '+ids.map(where).join('; ')+'] [canvas: '+canvasTrace+']':''),
       set&&one.every(v=>v===1)&&beLeft.length===0&&ids.every(i=>!!V.crRec(V.crWorkN(i))));
     const s=JSON.parse(JSON.stringify(V.snapshot('cr-nuke')));V.applySave(s);V.GR.snail=false;V.GR.jsc=0;V.GR.mobSpawn=false;step(30);
     ok('  ... and they survive a save and load (none collected as garbage, gc '+CR().CRF.gc+')',ids.every(i=>!!V.crRec(V.crWorkN(i))&&drops(i).length+cnt(i)===1));
