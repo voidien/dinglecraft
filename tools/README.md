@@ -105,8 +105,9 @@ solo mods write `.claude/handoffs/` and `.claude/solo-questions.md` into the che
 Without `--check`, the script also installs the mods this repository keeps (`REPO_MODS`, under `tools/claude-mods/`):
 one missing from `~/.claude/mods`, or older there, is copied in with `tools/claude/shell.mjs` as its `hooks/shell.mjs`
 (a newer copy there is left alone, and it never creates the mods folder). A new mod loads after a restart of Claude Code,
-once `CLAUDE_CODE_PLUGIN_DIRS` names it (`~/.claude/mods/enable-everywhere.sh`). `--check` only reports them, so a
-stretch never waits on them.
+once `CLAUDE_CODE_PLUGIN_DIRS` names it (`~/.claude/mods/enable-everywhere.sh`). They count like the owner's mods
+(owner, 2026-12-09): one missing, older than this checkout's or not loaded is a `MISSING`, `BEHIND` or `OFF` line and
+exits 1, so a stretch waits until it is installed and Claude Code restarted.
 
 ## The dinglecraft-guard mod (`tools/claude-mods/dinglecraft-guard/`)
 

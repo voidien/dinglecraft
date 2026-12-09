@@ -53,19 +53,20 @@ function script(env, args) {
   // ---- the script solo runs ------------------------------------------------------------------------------------------
   const none = { DC_MODS_DIR: path.join(P.OUT, 'r_mods_none', 'mods'), DC_CLAUDE_SETTINGS: path.join(P.OUT, 'r_mods_none', 'settings.json') };
   let r = script(none, ['--check']);
-  ok('tools/install-mods.sh --check exits 1 with nothing installed, one MISSING line a mod', r.code === 1 && (r.out.match(/^MISSING /gm) || []).length === 4);
-  ok('--check reports the repo mod without failing on it', /^info\s+dinglecraft-guard: not installed/m.test(r.out));
+  ok('tools/install-mods.sh --check exits 1 with nothing installed, one MISSING line a mod, the repo\'s own included', r.code === 1 &&
+    (r.out.match(/^MISSING /gm) || []).length === 5 && /^MISSING dinglecraft-guard: not installed, this checkout has [\d.]+: run tools\/install-mods\.sh/m.test(r.out));
   r = script(none, []);
   ok('without --check and with no mods folder it installs nothing and says so', r.code === 1 && /no mods folder on this machine, so none installed/.test(r.out));
 
   // ---- the repo's own mods (tools/claude-mods/), installed with fake disk operations ------------------------------------
   const RM = '/m/repo-mods';
-  function repoMachine(installed) {
+  function repoMachine(installed, listed) {
     const files = { [path.join(RM, 'dinglecraft-guard', '.claude-plugin', 'plugin.json')]: { version: '0.2.0' } };
+    if (listed !== undefined) files[ST] = { env: { CLAUDE_CODE_PLUGIN_DIRS: listed.map((m) => path.join(MD, m)).join(':') } };
     if (installed) files[path.join(MD, 'dinglecraft-guard', '.claude-plugin', 'plugin.json')] = { version: installed };
     const did = [];
     const ops = { exists: (d) => d === MD, replaceDir: (a, b) => did.push(['dir', a, b]), copyFile: (a, b) => did.push(['file', a, b]) };
-    return { o: { modsDir: MD, repoModsDir: RM, read: (f) => (f in files ? files[f] : null), ops, reader: '/m/shell.mjs' }, did };
+    return { o: { modsDir: MD, repoModsDir: RM, settings: ST, read: (f) => (f in files ? files[f] : null), ops, reader: '/m/shell.mjs' }, did };
   }
   ok('the repo keeps dinglecraft-guard, and its folder has a manifest', M.REPO_MODS.join() === 'dinglecraft-guard' &&
     require('fs').existsSync(path.join(M.REPO_MODS_DIR, 'dinglecraft-guard', '.claude-plugin', 'plugin.json')));
@@ -84,6 +85,23 @@ function script(env, args) {
   m = repoMachine(null);
   ok('plan() alone copies nothing', M.plan(m.o)[0].action === 'install' && m.did.length === 0);
   ok('an unknown argument exits 2', script(none, ['--install']).code === 2);
+
+  // ---- the repo's own mods count like the owner's (owner, 2026-12-09): missing, older or not loaded fails --------------
+  const chk = (installed, listed) => { const p = M.plan(repoMachine(installed, listed).o); return { ok: M.repoOk(p, false), text: M.reportRepo(p, false) }; };
+  let c = chk(null);
+  ok('--check: a repo mod not installed fails, saying how to install it', !c.ok && /^MISSING dinglecraft-guard: not installed, this checkout has 0\.2\.0: run tools\/install-mods\.sh/.test(c.text));
+  c = chk('0.1.0');
+  ok('--check: an older copy fails as BEHIND', !c.ok && /^BEHIND\s+dinglecraft-guard: installed 0\.1\.0, this checkout has 0\.2\.0/.test(c.text));
+  c = chk('0.2.0', ['solo', 'handoff']);
+  ok('--check: current but not in CLAUDE_CODE_PLUGIN_DIRS fails as OFF, naming enable-everywhere.sh', !c.ok && /^OFF\s+dinglecraft-guard: .*enable-everywhere\.sh/.test(c.text));
+  ok('--check: current and loaded passes; newer passes; a settings file with no list says nothing',
+    chk('0.2.0', ['solo', 'dinglecraft-guard']).ok && chk('0.3.0', ['dinglecraft-guard']).ok && chk('0.2.0').ok);
+  m = repoMachine(null, ['solo']); rr = M.install(m.o);
+  ok('install: a fresh copy that the settings do not list yet still fails, with the restart hint', !M.repoOk(rr, true) && /^INSTALLED .*enable-everywhere\.sh/.test(M.reportRepo(rr, true)));
+  m = repoMachine(null); rr = M.install(m.o);
+  ok('install: a fresh copy with no settings list passes', M.repoOk(rr, true));
+  ok('install: no mods folder fails', !M.repoOk(null, true));
+  ok('a checkout without the mod\'s folder fails', !M.repoOk([{ mod: 'x', action: 'absent', off: false }], false));
 
   // ---- what the handoff and solo mods write into the checkout stays out of git ---------------------------------------
   const ignored = (f) => spawnSync('git', ['check-ignore', '-q', f], { cwd: P.REPO }).status === 0;

@@ -27,8 +27,6 @@
 
 ## Decisions pending (for the owner)
 
-- (d1209-dcguard-install) Install and load the mod on the owner's machines: run `tools/install-mods.sh`, then
-  `~/.claude/mods/enable-everywhere.sh` if needed, and restart Claude Code. Default taken: not installed by the
-  session (it changes the owner's user-level setup); nothing loads it until then.
-- (d1209-dcguard-need) Should `--check` fail while the repo's own mod is missing or old, so a stretch waits for it?
-  Default taken: no, it only reports it, so no stretch is blocked by a mod that has not been tried live yet.
+- (d1209-dcguard-install) Install and load the mod on the owner's other machine: run `tools/install-mods.sh`, then
+  `~/.claude/mods/enable-everywhere.sh` if needed, and restart Claude Code. The owner did this on the first machine
+  (2026-12-09), where the mod now loads; since mods-check-repo, a stretch there waits until it is done.
