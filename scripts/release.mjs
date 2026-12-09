@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Record a release: npm run release   (after a green `npm run gate`)
 // Refuses unless:
+//   - no patch-note fragment waits in docs/patch-notes/ (fold them first: node scripts/patch_fold.mjs);
 //   - GAME_VERSION is above every version in tests/fixtures/shipped.json (a shipped version is frozen);
 //   - RELEASE_LABEL is new, or is the label of the newest shipped version (a later cut of that release; labelProblem);
 //   - the top PATCH_LOG entry is this version, has lines, and contains no TODO;
@@ -14,9 +15,11 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { REPO, FIX, rel } from './lib/paths.mjs';
 import { readVersion, readLabel, cmpVersion, readPatchLog, checkSites, labelProblem } from './lib/version.mjs';
+import { fragments } from './patch_fold.mjs';
 
 const die = (m) => { console.error('release: ' + m); process.exit(1); };
 const md5 = (b) => crypto.createHash('md5').update(b).digest('hex');
+{ const waiting = fragments(); if (waiting.length) die(waiting.length + ' patch-note fragment(s) wait in ' + rel(path.dirname(waiting[0])) + '/: fold them into PATCH_LOG first (node scripts/patch_fold.mjs), in their own PR'); }
 const VER = readVersion(REPO);
 const LABEL = readLabel(REPO);
 const sites = checkSites(REPO);

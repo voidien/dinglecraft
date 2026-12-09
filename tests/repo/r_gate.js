@@ -111,10 +111,10 @@ for (const f of JS) read(f).split('\n').forEach((l, i) => {
 });
 ok('no suite reaches for the legacy layout (dev/..., splice.py, gate.sh, hooks files, _stub/, ../../ requires)' + (legacyLook.length ? ' (' + legacyLook.slice(0, 6).join(' ') + ')' : ''), legacyLook.length === 0);
 const writers = JS.filter((f) => /\bwriteFileSync\(|\bappendFileSync\(|\bcreateWriteStream\(/.test(read(f)));
-ok('only the outputs-to-out/ suites write files (p4_boss, speedrun, r_chrome\'s fake Chrome, r_worktree\'s and r_prepush\'s throwaway repos, r_mods\'s fake mod folders, r_fault\'s throwaway file) plus og_trace --bless (' + writers.join(', ') + ')',
-  writers.every((f) => ['tests/purgatory/p4_boss.js', 'tests/pilot/speedrun.js', 'tests/texpacks/og_trace.js', 'tests/repo/r_chrome.js', 'tests/repo/r_worktree.js', 'tests/repo/r_prepush.js', 'tests/repo/r_mods.js', 'tests/repo/r_fault.js'].includes(f)) &&
+ok('only the outputs-to-out/ suites write files (p4_boss, speedrun, r_chrome\'s fake Chrome, r_worktree\'s and r_prepush\'s throwaway repos, r_mods\'s fake mod folders, r_fault\'s throwaway file, r_patchnotes\'s fragments) plus og_trace --bless (' + writers.join(', ') + ')',
+  writers.every((f) => ['tests/purgatory/p4_boss.js', 'tests/pilot/speedrun.js', 'tests/texpacks/og_trace.js', 'tests/repo/r_chrome.js', 'tests/repo/r_worktree.js', 'tests/repo/r_prepush.js', 'tests/repo/r_mods.js', 'tests/repo/r_fault.js', 'tests/repo/r_patchnotes.js'].includes(f)) &&
   /const W = path\.join\(P\.OUT, 'r_chrome'\)/.test(read('tests/repo/r_chrome.js')) &&
-  /P\.outDir\('r_worktree'\)/.test(read('tests/repo/r_worktree.js')) && /P\.outDir\('r_prepush'\)/.test(read('tests/repo/r_prepush.js')) && /P\.outDir\('r_mods'\)/.test(read('tests/repo/r_mods.js')) && /P\.outDir\('r_fault'\)/.test(read('tests/repo/r_fault.js')) &&
+  /P\.outDir\('r_worktree'\)/.test(read('tests/repo/r_worktree.js')) && /P\.outDir\('r_prepush'\)/.test(read('tests/repo/r_prepush.js')) && /P\.outDir\('r_mods'\)/.test(read('tests/repo/r_mods.js')) && /P\.outDir\('r_fault'\)/.test(read('tests/repo/r_fault.js')) && /P\.outDir\('r_patchnotes'\)/.test(read('tests/repo/r_patchnotes.js')) &&
   /outDir\('purgatory'\)/.test(read('tests/purgatory/p4_boss.js')) && /outDir\('pilot'\)/.test(read('tests/pilot/speedrun.js')));
 ok('tests/lib/paths.js computes every path from its own place or the environment', !/['"]\//.test(read('tests/lib/paths.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/'\/'/g, '')));
 

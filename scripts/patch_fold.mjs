@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '..');
-export const DIR = path.join(REPO, 'docs', 'patch-notes');
+export const DIR = process.env.DC_PATCH_NOTES ? path.resolve(process.env.DC_PATCH_NOTES) : path.join(REPO, 'docs', 'patch-notes');   /* DC_PATCH_NOTES: tests only */
 export const PATCH_FILE = path.join(REPO, 'src', 'ui', 'p28_patch_notes.js');
 const TOP = /^const PATCH_LOG=\[\n \{v:GAME_VERSION,label:RELEASE_LABEL,title:'[^'\n]*',lines:\[\n/m;
 const END = '\n  ]},\n';
@@ -64,7 +64,8 @@ export function foldInto(src, lines) {
   return src.slice(0, start) + body + src.slice(end + 1);
 }
 
-function fragments(named) {
+/** The fragment files: the ones named, or every waiting one in DIR (file-name order). scripts/release.mjs refuses while any wait. */
+export function fragments(named = []) {
   if (named.length) return named.map((f) => path.resolve(f));
   if (!fs.existsSync(DIR)) return [];
   return fs.readdirSync(DIR).filter((f) => f.endsWith('.md') && f !== 'README.md').sort().map((f) => path.join(DIR, f));
