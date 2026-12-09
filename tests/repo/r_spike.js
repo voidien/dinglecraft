@@ -1,8 +1,8 @@
 // r_spike: the Void Mode physics spike's custom rigid body (tools/spike/rigid.mjs, docs/VOID_MODE_SPIKE.md), on toy worlds with
 // no game boot: the shape's corners, the way out of a solid cell, a tilted plate and a 16-cube coming to rest on a floor at
 // the right height, a ship at 240 blocks a second stopped by a one-block wall (the substeps), free flight keeping its
-// speed, ship coordinates to world and back, the way out of a cell chosen by a corner's motion, warm starting (a tall tower stands still) and sleep (a body at rest stops
-// costing anything until wake). The game-world runs are tools/spike/ship.mjs (not part of any tier).
+// speed, ship coordinates to world and back, the way out of a cell chosen by a corner's motion, warm starting (a tall tower stands still), sleep (a body at rest stops
+// costing anything until wake), split-impulse position correction and edge contacts (cubes at rest on gentle stairs). The game-world runs are tools/spike/ship.mjs (not part of any tier).
 // node tests/repo/r_spike.js
 // Last line "N passed, M failed".
 'use strict';
@@ -42,6 +42,22 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
   { const sh = R.shape(cube(4)), b = R.body(sh, R.v3(20, 30, 0)); let hit = -1, vx = 0;
     for (let f = 0; f < 120; f++) { R.step(b, steps, 1 / 60, { sleep: 0 }); if (hit < 0 && b.contacts) hit = f; if (hit >= 0 && f < hit + 30) vx = Math.max(vx, Math.abs(b.v.x)); }
     ok('a level 4-cube landing on a step edge of a 1:2 staircase is not thrown sideways (' + vx.toFixed(1) + ' blocks/s at most)', hit > 0 && vx < 10); }
+
+  /* split impulse: pushing a corner out of a step through the real velocity left that push in the ship as speed, so a cube
+     resting on one or two step edges was kicked over them and rolled on down the stairs */
+  const lean = (n, run, opts) => { const st = (x, y) => y < 10 + Math.floor(x / run), a = Math.atan(1 / run), x0 = 80;
+    const b = R.body(R.shape(cube(n)), R.v3(x0, 10 + x0 / run + n / 2 / Math.cos(a) + 0.6, 8), R.qaxis(R.v3(0, 0, 1), a));
+    for (let f = 0; f < 600; f++) R.step(b, st, 1 / 60, { sleep: 0, ...opts });
+    let riser = 0, sat = 0, tot = 0; const C = b.cbuf;
+    for (let c = 0; c < b.contacts; c++) { const o = c * R.CS; if (C[o + 3] < -0.9) riser++; if (C[o + 16] > 0) { tot++; if (Math.hypot(C[o + 17], C[o + 18]) > 0.499 * C[o + 16]) sat++; } }
+    return { slid: x0 - b.x.x, v: Math.hypot(b.v.x, b.v.y, b.v.z) + Math.hypot(b.w.x, b.w.y, b.w.z), riser, sat, tot }; };
+  { const r = lean(4, 4, {});
+    ok('split impulse: a 4-cube set down along 1:4 stairs comes to rest within 20 blocks (' + r.slid.toFixed(1) + ' blocks, ' + r.v.toFixed(3) + ' blocks/s at 10 s)', r.v < 0.01 && Math.abs(r.slid) < 20); }
+  /* edge contacts: a corner of a flat ship face pressed onto a step edge takes the face normal, not the riser beside it, which
+     points downhill and held a 16-cube on 1:4 stairs up by friction at its limit */
+  { const r = lean(16, 4, {});
+    ok('edge contacts: a 16-cube resting on 1:4 stairs is held by step tops, not risers (' + r.riser + ' riser contacts, friction at its limit on ' + r.sat + ' of ' + r.tot + ')',
+      r.v < 0.01 && r.riser <= 2 && r.sat < 0.6 * r.tot); }
 
   /* coming to rest */
   { const b = R.body(sp, R.v3(0, 15, 0), R.qaxis(R.v3(1, 0, 1), 0.3)); let deep = 0;
