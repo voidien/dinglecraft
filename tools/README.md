@@ -122,7 +122,8 @@ orchestrator owns (`src/core/p01a_prologue.js` for `GAME_VERSION`, `package.json
 `html/dom/help.html`, `src/ORDER.txt`, `PROGRESS.md`). `/guard off [minutes]` pauses it (60 by default), `/guard on`
 resumes, `/guard` says what it does. It reads commands with the repo guard's shell reader, and a check that fails lets
 the call through. The rules are plain functions in `hooks/rules.mjs`, checked by `tests/repo/r_dcguard.js`;
-`hooks/register.ts` wires them to Claude Code. Bump its `plugin.json` version with every change, so the install
+`hooks/register.ts` wires them to Claude Code, and the same suite runs it end to end on a fake engine
+(`tests/lib/mod_engine.js`: a stand-in for `on` and `$`, with a fake git, `kill` and `ps`). Bump its `plugin.json` version with every change, so the install
 script copies it in.
 
 ## `tools/grep-safe.sh`

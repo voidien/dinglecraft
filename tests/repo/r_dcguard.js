@@ -1,6 +1,7 @@
 // r_dcguard: the dinglecraft-guard Claude Code mod (tools/claude-mods/dinglecraft-guard/), kept in this repository and
 // installed by tools/install-mods.sh. Its rules are plain functions (hooks/rules.mjs), checked here without Claude Code;
-// register.ts, which wires them to Claude Code's hooks, is checked by its text. Nothing is read outside the repo or written.
+// register.ts, which wires them to Claude Code's hooks, is checked by its text and then run end to end on a fake engine
+// (tests/lib/mod_engine.js) with a fake git, kill and ps. Nothing is read outside the repo or written.
 // node tests/repo/r_dcguard.js
 // Last line "N passed, M failed".
 'use strict';
@@ -74,6 +75,108 @@ const DIR = path.join(P.TOOLS, 'claude-mods', 'dinglecraft-guard');
   ok('/guard off 15 pauses 15 min; at most a day; a bad number is 60', R.guardArgs('off 15').off === 15 && R.guardArgs('off 99999').off === 1440 && R.guardArgs('off x').off === 60 && R.guardArgs(' off  -3').off === 60);
   ok('/guard on and bare /guard', R.guardArgs('on').on === true && R.guardArgs('').status === true && R.guardArgs(undefined).status === true);
   ok('the status says paused or on, and lists the rules', /paused for 5 more min/.test(R.statusText(5 * R.MINUTE, 0)) && /^dinglecraft-guard is on\./.test(R.statusText(0, 1)) && /\/guard off \[minutes\]/.test(R.statusText(0, 1)));
+
+  // ---- end to end: the real register.ts on a fake engine (tests/lib/mod_engine.js) -------------------------------------
+  const ME = require('../lib/mod_engine.js');
+  const register = await ME.loadRegister(path.join(DIR, 'hooks', 'register.ts'), { './shell.mjs': path.join(P.TOOLS, 'claude', 'shell.mjs') });
+  if (!register) SKIPS.push('end to end (this Node has no stripTypeScriptTypes)');
+  else {
+    // A DINGLECRAFT checkout at /r, answered by a fake git, kill and ps. w: origin, branch, lock (pid in the lock file),
+    // alive (live pids), ps (the process list), ignored (absolute paths git ignores).
+    const world = (w = {}) => {
+      const W = { origin: 'https://github.com/someone/dinglecraft.git', branch: 'fix/x', lock: 0, alive: [], ps: '', ignored: [], ...w };
+      const eng = ME.makeEngine({ cwd: '/r', env: { HOME: '/h' }, files: W.lock ? { '/r/.git/dinglecraft-verify.lock/pid': W.lock + '\n' } : {},
+        run: (a) => {
+          if (a[0] === 'git') {
+            const dir = a[2], rest = a.slice(3).join(' ');
+            if (dir !== '/r' && !dir.startsWith('/r/')) return { exitCode: 128 };
+            if (rest === 'rev-parse --show-toplevel') return { stdout: '/r\n' };
+            if (rest === 'remote get-url origin') return { stdout: W.origin + '\n' };
+            if (rest === 'branch --show-current') return { stdout: W.branch + '\n' };
+            if (rest === 'rev-parse --path-format=absolute --git-common-dir') return { stdout: '/r/.git\n' };
+            if (a[3] === 'check-ignore') return { exitCode: W.ignored.includes(a[5]) ? 0 : 1 };
+          }
+          if (a[0] === 'kill') return { exitCode: W.alive.includes(+a[2]) ? 0 : 1 };
+          if (a[0] === 'ps') return { stdout: W.ps };
+          return undefined;
+        } });
+      register(eng.on);
+      return eng;
+    };
+    const bash = (eng, command) => eng.fire('tool.call', { tool: 'Bash', command });
+    const edit = (eng, tool, file_path) => eng.fire('tool.call', { tool, file_path });
+    const guard = (eng, args) => eng.fire('command.run', { command: 'guard', args });
+
+    let eng = world();
+    await eng.fire('session.start', {});
+    ok('e2e: session start registers /guard', eng.st.commands.length === 1 && eng.st.commands[0].name === 'guard');
+    ok('e2e: one Bash hook, four file-tool hooks, one /guard hook, every tool hook with a catch',
+      eng.hooks.filter((h) => h.event === 'tool.call').length === 5 && eng.hooks.filter((h) => h.event === 'tool.call').every((h) => !!h.onError) &&
+      eng.hooks.filter((h) => h.event === 'command.run').length === 1);
+
+    eng = world({ lock: 77, alive: [77] });
+    let r = await bash(eng, 'npm test');
+    ok('e2e: npm test while a live pid holds the lock is refused, and the call never runs',
+      !r.ran && /the heavy-job lock is held by pid 77/.test(r.result && r.result.deny || '') && eng.st.logs.some((l) => /second heavy job/.test(l)));
+    r = await bash(eng, 'git status && npm run build');
+    ok('e2e: a light command with the lock held runs', r.ran && !(r.result && r.result.deny));
+    eng = world({ lock: 77, alive: [77] });
+    r = await bash(eng, 'git log --oneline -3');
+    ok('e2e: a command naming no heavy tool runs without reading the lock', r.ran && !eng.st.runs.some((c) => /^kill|^ps |git-common-dir/.test(c)));
+    eng = world({ lock: 77, alive: [77] });
+    r = await bash(eng, "cd tools && bash -c 'npm run gate' | tail -3");
+    ok('e2e: a heavy job hidden behind cd, bash -c and a pipe is refused', !r.ran && !!(r.result && r.result.deny));
+
+    eng = world({ lock: 77, alive: [] });
+    r = await bash(eng, 'npm test');
+    ok('e2e: a lock left by a dead pid, with nothing heavy in ps, lets npm test run', r.ran && eng.st.runs.some((c) => c === 'kill -0 77') && eng.st.runs.some((c) => /^ps /.test(c)));
+    eng = world({ ps: '  101 /usr/bin/node scripts/gate.mjs --once --group core\n' });
+    r = await bash(eng, 'tools/verify.sh');
+    ok('e2e: with no lock, a heavy process in ps refuses a second one', !r.ran && /pid 101 runs/.test(r.result && r.result.deny || ''));
+    eng = world({ lock: 77, alive: [77], origin: 'https://github.com/someone/other-game.git' });
+    r = await bash(eng, 'npm test');
+    ok('e2e: outside a DINGLECRAFT checkout nothing is refused', r.ran && !eng.st.runs.some((c) => /^kill|^ps /.test(c)));
+
+    eng = world({ branch: 'main' });
+    r = await edit(eng, 'Edit', 'src/x.js');
+    ok('e2e: an Edit of a tracked file on main is refused (a relative path, read from the cwd)', !r.ran && /checkout on main.*Branch first/.test(r.result && r.result.deny || ''));
+    eng = world({ branch: 'main', ignored: ['/r/.claude/handoffs/h.md'] });
+    r = await edit(eng, 'Write', '/r/.claude/handoffs/h.md');
+    ok('e2e: a Write of an ignored file on main runs', r.ran && !(r.result && r.result.deny));
+    eng = world({ branch: 'main' });
+    r = await edit(eng, 'Edit', '/elsewhere/notes.md');
+    ok('e2e: an Edit outside the checkout runs, even with the checkout on main', r.ran);
+
+    eng = world();
+    r = await edit(eng, 'MultiEdit', '/r/src/ORDER.txt');
+    ok('e2e: an edit of a hot spot runs and comes back with the note', r.ran && (r.result.context || []).some((c) => /hot spot the orchestrator owns/.test(c)) && r.result.output === 'ran');
+    r = await edit(eng, 'NotebookEdit', '/r/docs/progress/x.md');
+    ok('e2e: an edit elsewhere comes back untouched', r.ran && r.result.context === undefined);
+    r = await eng.fire('tool.call', { tool: 'Edit', file_path: '/r/PROGRESS.md' }, () => ({ isError: true }));
+    ok('e2e: a hot-spot edit that failed gets no note', r.ran && r.result.isError === true && r.result.context === undefined);
+    ok('e2e: none of the edit calls above threw inside a hook', eng.st.errors.length === 0);
+
+    eng = world({ lock: 77, alive: [77], branch: 'main' });
+    r = await guard(eng, 'off 15');
+    ok('e2e: /guard off 15 pauses for 15 minutes', /paused for 15 min/.test(r.result.text) && eng.st.store.get('pausedUntil') === eng.st.now + 15 * R.MINUTE);
+    r = await bash(eng, 'npm test');
+    const r2 = await edit(eng, 'Edit', 'src/x.js');
+    ok('e2e: while paused, a heavy job and an edit on main both run', r.ran && r2.ran);
+    r = await guard(eng, '');
+    ok('e2e: bare /guard says it is paused', /paused for 15 more min/.test(r.result.text));
+    eng.st.now += 16 * R.MINUTE;
+    r = await bash(eng, 'npm test');
+    ok('e2e: after the pause runs out it refuses again', !r.ran && !!(r.result && r.result.deny));
+    await guard(eng, 'off');
+    r = await guard(eng, 'on');
+    const r3 = await bash(eng, 'npm test');
+    ok('e2e: /guard on ends a pause at once', r.result.text === 'dinglecraft-guard is on.' && !eng.st.store.has('pausedUntil') && !r3.ran);
+
+    eng = world({ lock: 77, alive: [77] });
+    eng.st.store = null;                                            // $.store.get now throws inside the hook
+    r = await bash(eng, 'npm test');
+    ok('e2e: a hook that throws lets the call through', r.ran && eng.st.errors.length === 1);
+  }
 
   if (SKIPS.length) console.log('  (' + SKIPS.length + ' skipped: ' + SKIPS.join('; ') + ')');
   console.log(pass + ' passed, ' + fail + ' failed');
