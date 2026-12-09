@@ -26,6 +26,17 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 | `d1209-vm-order` | What goes first? | The block-source refactor and the dimension table first, then the spike. |
 | `d1209-vm-ship-speed` | How fast can a ship go? | Measure it in the spike (including whether chunk generation keeps up at top speed), then cap speed per dimension. |
 
+## The picks (owner, 2026-12-09, on the Running Decisions page)
+
+| id | question | pick |
+|---|---|---|
+| `d1209-vm-height-pick` | How tall is space? | **Double: 160 blocks**, twice the 80-block slab. |
+| `d1209-vm-name-suit` | Who is in the suit? | The player, as ever: the suit came out of a crashed supply pod. |
+| `d1209-vm-story-ruin` | What ruined the Overworld? | Every walking Nuke Keg went off at once, and the sky caught the leftovers. |
+| `d1209-vm-name-plate` | The gravity plate block | **Floor Magnet** (not the recommended Down Plate). |
+| `d1209-vm-name-dust` | The dust that fills the suit charge | **Void Dust**. |
+| `d1209-vm-name-portal` | The portal to space | **Void Gate**. |
+
 ## What the answers change in the plan
 
 - **The order.** The block-source refactor and the dimension table come before the physics spike, so the spike runs on
@@ -39,8 +50,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   240 blocks), with soft edges that push the player back. So the height becomes a per-dimension value (the table's
   ceiling) rather than one constant, and the chunk store must hold a taller column in space while every other
   dimension's chunks and saves keep their 80-block shape. The 16-bit block-id work touches the same array sites, so the
-  two are planned together. The exact height is a number, so it stays the owner's to pick (2× or 3×) when the table
-  lands.
+  two are planned together. The owner picked double, 160 blocks (`d1209-vm-height-pick`).
 - **Everything works aboard from the start.** The plan routed collision, raycasts and meshing through a ship's grid, but
   about 256 other `getBlock` calls in 60 files see only the world: liquids, fire, explosions, drops, mob pathing and the
   AI players. With this answer each of those needs to be ship-aware in Phase 4 (a Nuke Keg on a deck must break the
@@ -51,8 +61,5 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 
 ## Still the owner's
 
-- The space height: 2× or 3× the slab.
-- The story and names, from the drafted options: five rows on the Running Decisions page, in the group "Void Mode story
-  and names" (`d1209-vm-name-suit`, `d1209-vm-story-ruin`, `d1209-vm-name-plate`, `d1209-vm-name-dust`,
-  `d1209-vm-name-portal`), three options each, recommended first.
-- The file list and the go, before any code.
+- The file list for the first step (the block-source refactor and the dimension table), and the go, before any code.
+  The height, the story and the names are picked (above).

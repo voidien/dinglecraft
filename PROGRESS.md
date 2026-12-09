@@ -15,10 +15,8 @@ notes are `PATCH_LOG` (`CHANGELOG.md`), not this file.
 
 ## Decisions pending (for the owner)
 
-- (d1209-dcguard-install) Install and load the mod on the owner's other machine: run `tools/install-mods.sh`, then
-  `~/.claude/mods/enable-everywhere.sh` if needed, and restart Claude Code. The owner did this on the first machine
-  (2026-12-09), where the mod now loads; since mods-report-only, the mods check only reports it missing there.
-- (d1209-vm-height-pick) The space height: 2× (160 blocks) or 3× (240). Asked when the dimension table lands.
+- (d1209-dcguard-other) The guard mod on the owner's other machine: installed and enabled there by that machine's
+  session (2026-12-09), with the owner's yes. It loads once the owner restarts Claude Code there.
 
 ## Empty chunk edit maps go with their chunk (2026-12-09, empty-chunk-edits)
 
