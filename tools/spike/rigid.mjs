@@ -39,10 +39,24 @@ export function shape(cells) {
     if (N6.every(([a, b, c]) => has.has(key(i + a, j + b, k + c)))) continue;          /* buried: no corner of it is outside */
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) corners.set(key(i + a, j + b, k + c), v3(i + a, j + b, k + c));
   }
+  /* each corner's outward normal in ship space: the sum of the exposed faces it lies on. flat marks a corner inside one
+     flat face (a single axis), whose normal the solver may use for edge contacts (step). */
+  const acc = new Map();
+  for (const [i, j, k] of cells) for (const [a, b, c] of N6) {
+    if (has.has(key(i + a, j + b, k + c))) continue;
+    for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) {
+      const x = a ? i + (a > 0 ? 1 : 0) : i + u, y = b ? j + (b > 0 ? 1 : 0) : j + (a ? u : v), z = c ? k + (c > 0 ? 1 : 0) : k + v;
+      const kk = key(x, y, z), n = acc.get(kk) || [0, 0, 0]; n[0] += a; n[1] += b; n[2] += c; acc.set(kk, n);
+    }
+  }
+  const NS = new Float64Array(corners.size * 3), flat = new Uint8Array(corners.size);
+  [...corners.keys()].forEach((kk, i) => { const n = acc.get(kk) || [0, 0, 0], m = Math.hypot(n[0], n[1], n[2]);
+    if (m) { NS[3 * i] = n[0] / m; NS[3 * i + 1] = n[1] / m; NS[3 * i + 2] = n[2] / m; }
+    flat[i] = m > 0 && (n[0] !== 0) + (n[1] !== 0) + (n[2] !== 0) === 1 ? 1 : 0; });
   const pts = [...corners.values()].map(p => sub(p, com));
   let radius = 0; for (const p of pts) radius = Math.max(radius, len(p));
   const P = new Float64Array(pts.length * 3); pts.forEach((p, i) => { P[3 * i] = p.x; P[3 * i + 1] = p.y; P[3 * i + 2] = p.z; });
-  return { cells, com, mass: cells.length, Iinv: m3inv(I), pts, P, radius, has, key };
+  return { cells, com, mass: cells.length, Iinv: m3inv(I), pts, P, NS, flat, radius, has, key };
 }
 
 /* how deep a world point sits in a solid cell, and the way out: the nearest face whose neighbour is open.
@@ -61,8 +75,8 @@ export function body(sh, pos, q) { return { sh, x: { ...pos }, q: q || qid(), v:
 export const worldPoint = (b, l) => add(b.x, qrot(b.q, l));
 
 /* contacts live in one Float64Array per body, CS numbers each: r(0-2) n(3-5) d(6) k(7) t1(8-10) t2(11-13) kt1(14) kt2(15)
-   jn(16) jt1(17) jt2(18) vn0(19). The hot loop works on scalars and these arrays only: no objects a corner or a substep. */
-const CS = 20;
+   jn(16) jt1(17) jt2(18) vn0(19) jp(20, the split position impulse). The hot loop works on scalars and these arrays only: no objects a corner or a substep. */
+export const CS = 21;
 /* the faces of a cell, as codes 1-6: +x -x +y -y +z -z */
 const FX = [0, 1, -1, 0, 0, 0, 0], FY = [0, 0, 0, 1, -1, 0, 0], FZ = [0, 0, 0, 0, 0, 1, -1];
 /* how deep a point in cell (cx,cy,cz) sits below face f */
@@ -98,14 +112,31 @@ function penInto(solid, px, py, pz, o, prev, pc) {
   o[0] = faceDepth(f, px, py, pz, cx, cy, cz); o[1] = FX[f]; o[2] = FY[f]; o[3] = FZ[f]; o[4] = f; return 1;
 }
 const PO = new Float64Array(5), PV = new Float64Array(3);
+/* how far a point in a solid cell must move along the unit direction (ux,uy,uz) to reach an open cell; Infinity past max */
+function rayDepth(solid, px, py, pz, ux, uy, uz, max) {
+  let cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz), t = 0;
+  const sx = ux > 0 ? 1 : -1, sy = uy > 0 ? 1 : -1, sz = uz > 0 ? 1 : -1;
+  for (let n = 0; n < 8; n++) {
+    const tx = ux ? ((ux > 0 ? cx + 1 : cx) - px) / ux : Infinity, ty = uy ? ((uy > 0 ? cy + 1 : cy) - py) / uy : Infinity, tz = uz ? ((uz > 0 ? cz + 1 : cz) - pz) / uz : Infinity;
+    if (tx <= ty && tx <= tz) { t = tx; cx += sx; } else if (ty <= tz) { t = ty; cy += sy; } else { t = tz; cz += sz; }
+    if (t > max) return Infinity;
+    if (!solid(cx, cy, cz)) return t;
+  }
+  return Infinity;
+}
+/* edge contacts: a corner inside one flat face of the ship, whose cell's way out points well away from that face's
+   inward normal, is a step's edge pressing into the face. It pushes along the face's normal when the open air is that
+   close (EDGE_MAX), so a ship resting on a staircase's step edges is held up, not pushed downhill by the risers. */
+export const EDGE_DOT = 0.7, EDGE_MAX = 0.5;
 
-/* one step of dt seconds. opts: g (gravity, blocks/s/s, negative down), e (restitution), mu (friction), iters */
+/* one step of dt seconds. opts: g (gravity, blocks/s/s, negative down), e (restitution), mu (friction), iters, warm (warm
+   starting), sleep (frames still before sleeping, 0 never), edges (edge contacts), split (split-impulse position correction) */
 export function step(b, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const sh = b.sh, P = sh.P, np = P.length / 3, im = 1 / sh.mass, Ii = sh.Iinv;
   if (b.asleep) { b.contacts = 0; b.substeps = 0; return b; }
   if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); b.pp = new Float64Array(np * 3); b.ppOk = false; }
-  const C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true;
+  const C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true;
   let px = b.x.x, py = b.x.y, pz = b.x.z, vx = b.v.x, vy = b.v.y, vz = b.v.z, wx = b.w.x, wy = b.w.y, wz = b.w.z;
   let qw = b.q.w, qx = b.q.x, qy = b.q.y, qz = b.q.z;
   const speed = Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius;
@@ -137,10 +168,18 @@ export function step(b, solid, dt, opts = {}) {
       const wx0 = px + rx, wy0 = py + ry, wz0 = pz + rz;
       let pv = null; if (b.ppOk) { PV[0] = PP[3 * i]; PV[1] = PP[3 * i + 1]; PV[2] = PP[3 * i + 2]; pv = PV; }
       PP[3 * i] = wx0; PP[3 * i + 1] = wy0; PP[3 * i + 2] = wz0;                   /* where this corner was, for the next substep */
-      const hit = penInto(solid, wx0, wy0, wz0, PO, pv, WS[4 * i + 3] > 0 ? WS[4 * i + 3] : 0);
+      const hit = penInto(solid, wx0, wy0, wz0, PO, pv, WS[4 * i + 3] > 0 && WS[4 * i + 3] < 7 ? WS[4 * i + 3] : 0);
       if (!hit) { if (WS[4 * i + 3] > 0) WS[4 * i + 3] = 0; continue; }
       let nx, ny, nz, code = 0;
-      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = PO[4]; }
+      if (hit === 1) { nx = PO[1]; ny = PO[2]; nz = PO[3]; code = PO[4];
+        if (edges && sh.flat[i]) {
+          const ax = sh.NS[3 * i], ay = sh.NS[3 * i + 1], az = sh.NS[3 * i + 2];
+          const ux = -(r0 * ax + r1 * ay + r2 * az), uy = -(r3 * ax + r4 * ay + r5 * az), uz = -(r6 * ax + r7 * ay + r8 * az);
+          if (nx * ux + ny * uy + nz * uz < EDGE_DOT) {
+            const dS = rayDepth(solid, wx0, wy0, wz0, ux, uy, uz, EDGE_MAX);
+            if (dS <= EDGE_MAX) { nx = ux; ny = uy; nz = uz; PO[0] = dS; code = 7; }
+          }
+        } }
       else { const ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx, m = Math.hypot(ux, uy, uz);
         if (m > 1e-6) { nx = -ux / m; ny = -uy / m; nz = -uz / m; } else { nx = 0; ny = 1; nz = 0; } }
       let tx, ty, tz;
@@ -172,6 +211,21 @@ export function step(b, solid, dt, opts = {}) {
     }
     b.ppOk = true;
     if (nc > touched) touched = nc;
+    /* split impulse: depth is pushed out through a pseudo-velocity (qv, qw) solved on its own and used for this substep's
+       move only, never kept. Fed into the real velocity instead (Baumgarte, split false), the push out of a corner's depth
+       stayed in the ship as speed: a ship held by one or two corners on a step edge was kicked over the edge each substep
+       and rolled on down gentle stairs. */
+    let qvx = 0, qvy = 0, qvz = 0, qwx = 0, qwy = 0, qwz = 0;
+    if (split) for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
+      const o = c * CS, rx = C[o], ry = C[o + 1], rz = C[o + 2], nx = C[o + 3], ny = C[o + 4], nz = C[o + 5];
+      if (it === 0) C[o + 20] = 0;
+      const vn = (qvx + qwy * rz - qwz * ry) * nx + (qvy + qwz * rx - qwx * rz) * ny + (qvz + qwx * ry - qwy * rx) * nz;
+      let j = (beta / h * Math.max(0, C[o + 6] - slop) - vn) / C[o + 7];
+      const old = C[o + 20]; C[o + 20] = Math.max(0, old + j); j = C[o + 20] - old;
+      if (j !== 0) { qvx += nx * j * im; qvy += ny * j * im; qvz += nz * j * im;
+        const cx = (ry * nz - rz * ny) * j, cy = (rz * nx - rx * nz) * j, cz = (rx * ny - ry * nx) * j;
+        qwx += W0 * cx + W1 * cy + W2 * cz; qwy += W3 * cx + W4 * cy + W5 * cz; qwz += W6 * cx + W7 * cy + W8 * cz; }
+    }
     for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
       const o = c * CS, rx = C[o], ry = C[o + 1], rz = C[o + 2];
       /* apply j along (dx,dy,dz) at r */
@@ -181,7 +235,7 @@ export function step(b, solid, dt, opts = {}) {
       const nx = C[o + 3], ny = C[o + 4], nz = C[o + 5];
       let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx;
       const vn = ux * nx + uy * ny + uz * nz;
-      const target = Math.max(beta / h * Math.max(0, C[o + 6] - slop), -e * Math.min(C[o + 19], 0));
+      const target = Math.max(split ? 0 : beta / h * Math.max(0, C[o + 6] - slop), -e * Math.min(C[o + 19], 0));
       let j = (target - vn) / C[o + 7];
       const old = C[o + 16]; C[o + 16] = Math.max(0, old + j); j = C[o + 16] - old;
       if (j !== 0) apply(nx, ny, nz, j);
@@ -196,9 +250,10 @@ export function step(b, solid, dt, opts = {}) {
       }
     }
     for (let c = 0; c < nc; c++) { const o = c * CS, i = CI[c]; WS[4 * i] = C[o + 16]; WS[4 * i + 1] = C[o + 17]; WS[4 * i + 2] = C[o + 18]; }
-    px += vx * h; py += vy * h; pz += vz * h;
+    px += (vx + qvx) * h; py += (vy + qvy) * h; pz += (vz + qvz) * h;
     /* q += h/2 (0,w) q */
-    const dw = -wx * qx - wy * qy - wz * qz, dx = wx * qw + wy * qz - wz * qy, dy = -wx * qz + wy * qw + wz * qx, dz = wx * qy - wy * qx + wz * qw;
+    const ex = wx + qwx, ey = wy + qwy, ez = wz + qwz;
+    const dw = -ex * qx - ey * qy - ez * qz, dx = ex * qw + ey * qz - ez * qy, dy = -ex * qz + ey * qw + ez * qx, dz = ex * qy - ey * qx + ez * qw;
     qw += 0.5 * h * dw; qx += 0.5 * h * dx; qy += 0.5 * h * dy; qz += 0.5 * h * dz;
     const qn = Math.hypot(qw, qx, qy, qz) || 1; qw /= qn; qx /= qn; qy /= qn; qz /= qn;
   }

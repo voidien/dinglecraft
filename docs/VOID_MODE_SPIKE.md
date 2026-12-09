@@ -134,3 +134,42 @@ of the 41, must hold those pushes as well as gravity. The cause is the corner-on
 into a ship's flat face, the ship corners near it sit inside the step close to its riser. The likely fix is to use the
 ship's own face normal for such edge contacts (a corner's outward normal, from the exposed faces of its voxels). That
 is the next step, before ship against ship.
+
+**Step 4, edge contacts and split-impulse position correction.**
+
+- **Edge contacts:** each corner now knows its outward normal in ship space (the sum of the exposed faces of its voxels;
+  `shape()` keeps it in `NS` and marks a corner inside one flat face in `flat`). When such a corner sits in a cell whose
+  way out points well away from the face's inward normal (dot under `EDGE_DOT`, 0.7), it is a step's edge pressing into
+  the face, and the contact pushes along the face's normal instead, if open air lies within `EDGE_MAX` (0.5) that way
+  (`rayDepth`). The 16-cube settled on 1:4 stairs now has 1 riser contact of 15 (was 8 of 42) and friction at its limit
+  on 8 (was 31). `opts.edges`, default on.
+- **Split impulse:** the push out of a corner's depth (beta 0.25 of the depth past the 0.01 slop, each substep) went
+  into the ship's real velocity (Baumgarte), and stayed there as speed. A ship held by one or two corners on a step edge
+  was kicked over the edge each substep and rolled on down gentle stairs: the unproven guess from step 3 holds. Now the
+  push is solved on its own as a pseudo-velocity that moves the ship for that substep only. `opts.split`, default on.
+- The bench takes `--no-split` and `--no-edges` to compare. Three runs each, all identical in the physics:
+
+| Bench | Before (neither) | After (both) |
+|---|---|---|
+| Skiff drop, rests at frame | 241 | 179 |
+| Skiff drop, travel (blocks) | 6.7 | 5.2 |
+| 10-cube drop, rests at frame / travel | 344 / 20.1 | 391 / 22.8 |
+| 16-cube drop on the hillside, rests at frame / travel | never / 41.4 | 512 / 19.4 |
+| Fleet, mean ms a frame | 0.53-0.59 | 0.51-0.56 |
+| Fleet, all at rest from frame | 308 | 300 |
+
+  Walls are never passed and the player aboard is unchanged. Split alone gives the hillside fix (split without edges: the
+  10-cube 402 / 21.4, the rest as with both); edges alone leave the hillside 16-cube sliding (41.8 blocks, never at rest).
+- Toy stairs (`r_spike`, two new checks): a 4-cube set down along 1:4 stairs slid 45 blocks and was still rolling at
+  10 s; now it stops after 15. Random drops from height (8 a cell, 10 s each), resting at the end:
+
+| Stairs | Before (4, 8, 16-cubes) | After |
+|---|---|---|
+| 1:3 | 2, 1, 4 of 8 | 5, 3, 3 of 8 |
+| 1:4 | 6, 3, 4 of 8 | 7, 4, 5 of 8 |
+| 1:6 | 8, 3, 6 of 8 | 8, 5, 6 of 8 |
+| flat | 8, 8, 8 of 8 | 8, 8, 8 of 8 |
+
+- **Still open:** many big cubes dropped from height still tumble down 1:3 to 1:6 stairs for more than 10 s. Some of
+  that is fair (a cube landing on its edge tumbles), but how much is not yet measured: the next probe compares the
+  energy over time, which must never rise without a push. Ship against ship is next in the plan either way.

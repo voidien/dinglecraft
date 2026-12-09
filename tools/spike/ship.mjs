@@ -2,7 +2,7 @@
 /* ship.mjs: the Void Mode physics spike (Phase 0). Boots the game headless (tests/lib/c_boot.js), then runs the same ship
    scenarios on the custom JS body (rigid.mjs) and, when it is installed, on the Rapier engine, against the game's own world.
    It also times chunk generation and meshing, for the top speed a ship can fly before the chunk loader falls behind.
-     node tools/spike/ship.mjs [--json] [--no-warm] [--no-sleep]     (npm run build first)
+     node tools/spike/ship.mjs [--json] [--no-warm] [--no-sleep] [--no-split] [--no-edges]     (npm run build first)
    Rapier is never part of the repo or the build. To include it, install it into the gitignored out/ folder:
      npm install --prefix out/spike --no-save @dimforge/rapier3d-compat@0.21.0
    Results: docs/VOID_MODE_SPIKE.md. Writes only out/spike/results.json. */
@@ -17,8 +17,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const OUT = path.join(ROOT, 'out/spike');
 const RAPIER_PATH = path.join(OUT, 'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs');
 const JSON_OUT = process.argv.includes('--json');
-/* --no-warm: no warm starting; --no-sleep: bodies never sleep (to compare the custom body with and without them) */
-const OPTS = { warm: !process.argv.includes('--no-warm'), sleep: process.argv.includes('--no-sleep') ? 0 : undefined };
+/* --no-warm: no warm starting; --no-sleep: bodies never sleep; --no-split: position correction through the velocities
+   (Baumgarte); --no-edges: no edge contacts (to compare the custom body with and without each) */
+const OPTS = { warm: !process.argv.includes('--no-warm'), sleep: process.argv.includes('--no-sleep') ? 0 : undefined,
+  split: !process.argv.includes('--no-split'), edges: !process.argv.includes('--no-edges') };
 const log = (...a) => { if (!JSON_OUT) console.log(...a); };
 
 const boot = require('../../tests/lib/c_boot.js');
