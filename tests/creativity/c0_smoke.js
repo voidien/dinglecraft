@@ -351,7 +351,11 @@ boot.run(async()=>{
     tp(o3.x+0.5-30,o3.z+0.5,o3.y+25);P.mode='c';P.flying=true;step(5);       /* Dan watches from 30 m up the road (god mode) */
     V.megaNuke(o3.x+2.5,o3.y+0.5,o3.z+0.5);step(90);
     const ids=[cid,did,pid,fid],one=ids.map(i=>drops(i).length+cnt(i)),beLeft=ids.filter(i=>[...V.blockEnts.values()].some(b=>b&&b.id===i)||[...CR().CRBE.values()].some(b=>b&&b.id===i));
-    ok('the Big Dingle (megaNuke) vaporises the easel, the jukebox, the wall and the floor, and every work comes out once: canvas, disc, painting, floor work ('+one.join(',')+')',
+    /* a one-in-many flake lost the canvas here once (HANDOFF.md): on a miss, say where each work is, to read the truth next time */
+    const where=i=>'#'+i+' '+(V.crRec(V.crWorkN(i))?'rec':'no rec')+', BE ['+[...CR().CRBE].filter(([,b])=>b&&b.id===i).map(([k])=>k+(V.blockEnts.has(k)?'':' gone'))+
+      '], ents ['+V.entities.filter(e=>e.st&&e.st.id===i).map(e=>e.t+(e.dead?' dead':'')+' @'+[e.x,e.y,e.z].map(Math.round))+'], inv '+cnt(i);
+    const miss=!(one.every(v=>v===1)&&beLeft.length===0);
+    ok('the Big Dingle (megaNuke) vaporises the easel, the jukebox, the wall and the floor, and every work comes out once: canvas, disc, painting, floor work ('+one.join(',')+')'+(miss?' [where: '+ids.map(where).join('; ')+']':''),
       set&&one.every(v=>v===1)&&beLeft.length===0&&ids.every(i=>!!V.crRec(V.crWorkN(i))));
     const s=JSON.parse(JSON.stringify(V.snapshot('cr-nuke')));V.applySave(s);V.GR.snail=false;V.GR.jsc=0;V.GR.mobSpawn=false;step(30);
     ok('  ... and they survive a save and load (none collected as garbage, gc '+CR().CRF.gc+')',ids.every(i=>!!V.crRec(V.crWorkN(i))&&drops(i).length+cnt(i)===1));
