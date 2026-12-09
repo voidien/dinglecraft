@@ -28,6 +28,7 @@ F1-F21 refer to it). This file holds decisions, not machine details: those live 
 | Conflict fixes | **Yes, early in Phase 3** | A tick list appended once to the `frame()` line, an export list spread once into `__vox`, and patch-note fragments folded into `PATCH_LOG` by the orchestrator at a release. No change to OG behaviour |
 | Privacy scanner | **Fix it, in its own PR** | Move the user-in-a-path and host rules from `tests/repo/r_privacy.js` into `tools/scan_secrets.mjs` so the hooks run them, and correct the comment in `tools/lib/private_terms.cjs` (F4) |
 | Browser checks by agents | **Software WebGL (SwiftShader)** | A local `CHROME` wrapper adds the flags. The owner looks at Hyperreal on the real GPU in a window when it matters (F2) |
+| Claude Code guard | **Both** (owner, 2026-12-09): the in-repo hook gains the shell reader of the owner's other project, and a `dinglecraft-guard` mod, kept in this repository under `tools/claude-mods/`, adds stateful rules on the owner's machines | `tools/claude/guard.mjs` stays the floor every session and machine runs, tested in CI. The mod refuses a second heavy job and edits in a checkout on `main`, warns on edits to the orchestrator's hot spots, and has a `/guard off [minutes]` switch; `tools/install-mods.sh` installs it. It reuses the same reader |
 
 ## Waiting on the owner
 

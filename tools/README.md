@@ -11,6 +11,7 @@ tools/
   ci_changes.mjs                                           CI: is a change docs only? (then the game groups are skipped)
   hooks/   pre-commit  commit-msg  pre-push                git hooks (npm run hooks): UTC dates, no model names, the scans
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
+           shell.mjs                                       the guard's shell reader: a command as the simple commands it runs
            mods_check.mjs                                  are the owner's Claude Code mods here, recent and loaded?
   install-mods.sh                                          runs mods_check (the solo mod calls it with --check)
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
@@ -83,7 +84,10 @@ touching a `.env` file or a key, running `fal.mjs` or an art driver or the brain
 or a shipped html, printing the big generated files without cutting their lines, pushing to `main`, force-pushing,
 pushing upstream, opening a PR without `--repo` naming the fork, and a git command that writes a commit (commit, rebase,
 cherry-pick, revert, am, merge or pull) without `TZ=UTC0`. Shell commands are matched by pattern (a heredoc's
-body is text, not commands), so it is a net under the rules, not a replacement for them. `tests/repo/r_guard.js` holds
+body is text, not commands), twice: as written, and as each simple command that `tools/claude/shell.mjs` reads out of
+them. The reader, ported from the owner's other project, follows quotes, heredocs, `eval`, `bash -c`, text piped into a
+shell, variables, `xargs`, `find -exec` and `cd`, so a break hidden behind one is refused too; if it fails, the written
+form alone is checked. It is still a net under the rules, not a replacement for them. `tests/repo/r_guard.js` holds
 the cases it must refuse and the everyday ones it must let through; add a case with every change.
 
 ## The Claude Code mods check (`tools/install-mods.sh`)

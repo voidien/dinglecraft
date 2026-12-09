@@ -100,6 +100,26 @@ YES('Bash', B('git rebase --abort')); YES('Bash', B('git pull --ff-only'));
 YES('Bash', B("cat > out/notes.md <<'EOF'\nNever git push origin main; gh pr create needs --repo.\nDo not cat .env or run node tools/art/fal.mjs.\nEOF\nwc -l out/notes.md"));
 YES('Bash', B("cat > out/x.txt <<EOF\ncat build/hrassets.js\nEOF"));
 NO('Bash', B("cat > out/notes.md <<'EOF'\ntext\nEOF\ngit push origin main"), 'section 1');
+
+// ---- disguises the shell reader (tools/claude/shell.mjs) unwraps -----------------------------------------------------
+NO('Bash', B('eval "git push origin main"'), 'section 1'); NO('Bash', B("bash -c 'git push origin main'"), 'section 1');
+NO('Bash', B("sh <<'EOF'\ngit push origin main\nEOF"), 'section 1'); NO('Bash', B('echo "git push origin main" | bash'), 'section 1');
+NO('Bash', B('B=main; git push origin $B'), 'section 1');
+NO('Bash', B('node -e "require(\'child_process\').execSync(\'git push origin main\')"'), 'section 1');
+NO('Bash', B('xargs -a out/list.txt node tools/art/fal.mjs'), 'rule 3'); NO('Bash', B('cd tools && node art/fal.mjs'), 'rule 3');
+NO('Bash', B('cd tools/art && node ./fal.mjs'), 'rule 3'); NO('Bash', B('(cd brain && npm start)'), 'rule 3');
+NO('Bash', B('cd brain && node launch.mjs'), 'rule 3');
+NO('Bash', B("cat '.e'nv"), 'rule 2'); NO('Bash', B('cd tests && cat ../.env'), 'rule 2');
+NO('Bash', B("bash -c 'cat build/hrassets.js'"), 'rule 6');
+// everyday commands still pass: a commit message that mentions refused commands, pipes, cd into a folder
+YES('Bash', B("TZ=UTC0 git commit -q -F - <<'EOF'\ntools: x\n\nNever git push origin main or cat .env.\nEOF"));
+YES('Bash', B('timeout 600 node tests/repo/r_guard.js | tail -5')); YES('Bash', B('cd brain && npm test'));
+YES('Bash', B('cd tools/art && node fal_selftest.mjs')); YES('Bash', B("bash -c 'git push -u origin fix/x'"));
+YES('Bash', B('cd src && ls -la'));
+const GSRC = fs.readFileSync(HOOK, 'utf8');
+ok('the guard loads the reader inside try, so a broken reader leaves the pattern checks working',
+  /try \{ READER = await import\('\.\/shell\.mjs'\); \} catch/.test(GSRC) && /try \{ segs = READER\.segments\(/.test(GSRC));
+ok('the reader runs nothing: it imports no module', !/^\s*import\b|require\(/m.test(fs.readFileSync(path.join(P.TOOLS, 'claude', 'shell.mjs'), 'utf8').replace(/\/\/.*$/gm, '')));
 let fork = '';
 try { const u = execFileSync('git', ['-C', P.REPO, 'remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const m = u.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?$/); fork = m ? m[1] : ''; } catch (e) { fork = ''; }
