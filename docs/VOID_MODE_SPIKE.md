@@ -75,8 +75,8 @@ directly and stays under 1 ms a frame for a 4,096-voxel ship.
 **The player aboard** lives in ship coordinates, so the existing `moveBody` and block source work unchanged. This holds
 whichever route wins.
 
-**Speed caps** are numbers, so the owner's. The default until a browser measure: about 60 blocks/s in the Overworld, well
-under the 112 blocks/s ceiling at 30 fps.
+**Speed caps** are numbers, so the owner's. The owner picked 60 blocks/s everywhere for now (2026-12-09, 21:59 UTC),
+well under the 112 blocks/s ceiling at 30 fps, with a cap per dimension after a browser measure.
 
 ## After the spike: growing the custom body
 

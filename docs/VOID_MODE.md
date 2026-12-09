@@ -24,7 +24,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 | `d1209-vm-aboard-scope` | What can live aboard a ship at first? | **Everything works aboard from the start.** Not the recommended option: it makes Phase 4 much bigger (see below). |
 | `d1209-vm-dim-table` | Turn dimensions into a table before adding space? | Yes, a dimension table first. |
 | `d1209-vm-order` | What goes first? | The block-source refactor and the dimension table first, then the spike. |
-| `d1209-vm-ship-speed` | How fast can a ship go? | Measure it in the spike (including whether chunk generation keeps up at top speed), then cap speed per dimension. |
+| `d1209-vm-ship-speed` | How fast can a ship go? | Measure it in the spike (including whether chunk generation keeps up at top speed), then cap speed per dimension. After the spike (21:59 UTC): **60 blocks/s everywhere for now**, a cap per dimension after a browser measure. |
 
 ## The picks (owner, 2026-12-09, on the Running Decisions page)
 
@@ -78,8 +78,8 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 - **Phase 0, the physics spike (2026-12-09):** `docs/VOID_MODE_SPIKE.md`. Both engines work, so by the owner's rule the
   route is custom JS (`tools/spike/rigid.mjs`): under 1 ms a frame for a 4,096-voxel ship, no terrain copy, about 8 KB,
   where Rapier is 4.3 MB against 2.47 MB of headroom. The player aboard lives in ship coordinates and the existing
-  `moveBody` works unchanged. The chunk loader keeps up to about 112 blocks/s at 30 fps (node, no GPU upload). Waiting
-  on the owner: the speed caps per dimension. The owner confirmed the route and asked for it grown (above).
+  `moveBody` works unchanged. The chunk loader keeps up to about 112 blocks/s at 30 fps (node, no GPU upload). The owner
+  picked 60 blocks/s everywhere for now (`d1209-vm-ship-speed`). The owner confirmed the route and asked for it grown (above).
 - **Growing the custom body (the owner's go, 2026-12-09):** step 1, performance: the solver works on scalars and typed
   arrays, and the bench gains a 32-skiff fleet (`docs/VOID_MODE_SPIKE.md`, "After the spike"). Step 2: warm starting
   and sleep (32 resting ships cost 0.001 ms a frame). Step 3: a corner's way out of a cell follows its motion (no more

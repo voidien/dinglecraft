@@ -96,8 +96,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- Void Mode: `d1209-vm-ship-speed` (default: 60 blocks/s everywhere until a browser measure).
-- Decided alone, kept unless undone: `d1209-da-void-spike` (#89) and `d1209-da-ci-done` (#90).
-- Ideas: `d1209-idea-seed-c0` (#91) and `d1209-idea-dc-seed` (#92).
-- `d1209-da-new-block-skill` was kept (20:00 UTC, `docs/progress/owner-answers-1209-night.md`).
+- Nothing open. The 21:59 UTC answers (`docs/progress/owner-answers-1209-late.md`): ships at 60 blocks/s everywhere
+  for now; #89 and #90 kept; yes to `d1209-idea-dc-seed` (a `DC_SEED` preload) and to `d1209-idea-seed-c0` (seed
+  `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
