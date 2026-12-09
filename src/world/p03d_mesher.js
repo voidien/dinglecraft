@@ -29,7 +29,9 @@ function buildFaces(){
 const FACES=buildFaces();
 /* meshChunk's fast path: the chunk plus a one-block border of its eight neighbours, copied into one padded array (x, z from -1 to
    CH, y from -1 to WH), so every neighbour a face or its corner shading looks at is one array read. Same blocks as gb() returns:
-   bedrock below the world, air above it and where no chunk is loaded. Block flags are read from DEFS at each call. */
+   bedrock below the world, air above it and where no chunk is loaded. A block source (WORLD_SRC, p03c) gives the neighbours
+   instead of the world's chunk map when one is passed; its get() must agree with its chunk() there. Block flags are read
+   from DEFS at each call. */
 const MESH_SY=CH+2,MESH_SX=(WH+2)*(CH+2);
 const MESH_PAD=new Uint8Array((CH+2)*MESH_SX);
 const MESH_OPQ=new Uint8Array(256),MESH_CULL=new Uint8Array(256),MESH_WAT=new Uint8Array(256),MESH_PLAIN=new Uint8Array(256);
@@ -39,9 +41,9 @@ function meshFlags(){
     MESH_OPQ[i]=d&&d.opq?1:0;MESH_CULL[i]=d&&d.cullSame?1:0;MESH_WAT[i]=d&&d.bucket==='wat'?1:0;
     MESH_PLAIN[i]=d&&!(d.bed||d.crm||d.pcord||d.rail||d.railup||d.ramp||d.door||d.wt||d.cross)?1:0;}
 }
-function meshPad(ch){
+function meshPad(ch,bs){
   const pad=MESH_PAD,nb=[];
-  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const n=chunks.get(ckey(ch.cx+dx,ch.cz+dz));nb.push(dx===0&&dz===0?ch.bl:(n?n.bl:null));}
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const n=bs?bs.chunk(ch.cx+dx,ch.cz+dz):chunks.get(ckey(ch.cx+dx,ch.cz+dz));nb.push(dx===0&&dz===0?ch.bl:(n?n.bl:null));}
   for(let px=-1;px<=CH;px++)for(let pz=-1;pz<=CH;pz++){
     const dx=px<0?-1:(px>=CH?1:0),dz=pz<0?-1:(pz>=CH?1:0),src=nb[(dx+1)*3+dz+1],sx=px-dx*CH,sz=pz-dz*CH;
     const o=(px+1)*MESH_SX+pz+1;
@@ -120,16 +122,16 @@ function addCross(b,x,y,z,d){
     b.vc+=4;
   }
 }
-function meshChunk(ch){
+function meshChunk(ch,bs){
   const bl=ch.bl,x0=ch.cx*CH,z0=ch.cz*CH;
   const bufs={op:meshBuf(),cut:meshBuf(),wat:meshBuf()};
   const gb=(x,y,z)=>{
     if(y<0)return B.BEDROCK;
     if(y>=WH)return B.AIR;
     if(x>=0&&x<CH&&z>=0&&z<CH)return bl[bidx(x,y,z)];
-    return getBlock(x0+x,y,z0+z);
+    return bs?bs.get(x0+x,y,z0+z):getBlock(x0+x,y,z0+z);
   };
-  meshFlags();meshPad(ch);
+  meshFlags();meshPad(ch,bs);
   const pad=MESH_PAD,OPQ=MESH_OPQ;
   for(let lx=0;lx<CH;lx++)for(let lz=0;lz<CH;lz++)for(let y=0;y<WH;y++){
     const id=bl[bidx(lx,y,lz)];

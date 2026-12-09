@@ -35,6 +35,13 @@ function markDirty(cx,cz){
 function chunkAt(x,z){
   return chunks.get(ckey(Math.floor(x/CH),Math.floor(z/CH)));
 }
+/* the block source (Void Mode step 1): anything with get(x,y,z), set(x,y,z,id) and chunk(cx,cz) (a chunk-like {bl}, or null
+   where none is loaded) can stand where the world stands. Collision, raycasts and the mesher take one, and nothing given
+   means the world, through the same calls as before. WORLD_SRC is the world; it calls getBlock and setBlock late, so a
+   later wrap of either is followed. An entity with e.bsrc collides with that source (the player's P.bsrc also drives
+   the water, soul sand, ice and trampoline reads). A ship's grid is the next source (docs/VOID_MODE.md). */
+const WORLD_SRC=Object.freeze({get:(x,y,z)=>getBlock(x,y,z),set:(x,y,z,id)=>setBlock(x,y,z,id),chunk:(cx,cz)=>chunks.get(ckey(cx,cz))||null});
+function srcGet(src,x,y,z){return src?src.get(x,y,z):getBlock(x,y,z);}
 function getBlock(x,y,z){
   if(y<0)return B.BEDROCK;
   if(y>=WH)return B.AIR;

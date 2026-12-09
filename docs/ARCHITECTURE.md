@@ -172,7 +172,13 @@ Grep the names (with `tools/grep-safe.sh`) to find the code.
   `tile(name)` gives a slot.
 - **World** (`world/`): `chunks` (a Map), `genChunk` builds terrain then stamps structures, `getBlock`/`setBlock`,
   `colInfo(x,z)` (deterministic height and biome), per-chunk edits in `ch.edits`, `updateChunks` meshes around the
-  player.
+  player. **The block source** (`p03c_chunk_store.js`, Void Mode step 1): an object with `get(x,y,z)`, `set(x,y,z,id)`
+  and `chunk(cx,cz)` (a chunk-like `{bl}` or null). `WORLD_SRC` is the world; `srcGet(src,x,y,z)` reads a source or,
+  given nothing, the world. `solidAt`, `boxCollides`, `boxTouches` and `raycastB` take one as a last argument,
+  `meshChunk(ch,src)` meshes from one (its padded copy reads `src.chunk`), `sweep` and `supported` use the entity's
+  `e.bsrc`, and the player's water, soul sand, ice, clamber and trampoline reads use `P.bsrc`. Nothing sets a source
+  yet, so every OG path makes the same calls as before. The other `getBlock` callers (liquids, fire, explosions, mobs,
+  ramps) still read the world: Phase 4 work (`docs/VOID_MODE.md`). `P.bsrc` is never saved.
 - **Structures** all follow one pattern: a deterministic cell function (`vCell` villages, `pCell` theme parks, `wdCell`
   buried dungeons, `lsCell` spawner vaults, `rstCell` dragon roosts), a stamp step inside `genChunk`, and a SEEN set +
   PEND queue that a frame-chain `process*` drains once (spawners into `SPW`, chests via `lootFill`, mobs and bosses),

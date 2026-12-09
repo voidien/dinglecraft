@@ -6,22 +6,22 @@ const MB={l:false,r:false};        /* mouse buttons */
 let hurtFlash=0;
 const MINE={x:0,y:0,z:0,prog:0,need:0,active:false};
 
-function solidAt(x,y,z){return DEFS[getBlock(x,y,z)].solid!==false;}
-function boxCollides(px,py,pz,hw,h){
+function solidAt(x,y,z,src){return DEFS[src?src.get(x,y,z):getBlock(x,y,z)].solid!==false;}
+function boxCollides(px,py,pz,hw,h,src){
   const x0=Math.floor(px-hw),x1=Math.floor(px+hw);
   const y0=Math.floor(py),y1=Math.floor(py+h-1e-4);
   const z0=Math.floor(pz-hw),z1=Math.floor(pz+hw);
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)
-    if(solidAt(x,y,z))return true;
+    if(solidAt(x,y,z,src))return true;
   return false;
 }
-function boxTouches(px,py,pz,hw,h,flag){ /* any overlapped block has DEFS flag */
+function boxTouches(px,py,pz,hw,h,flag,src){ /* any overlapped block has DEFS flag */
   const g=0.06;
   const x0=Math.floor(px-hw-g),x1=Math.floor(px+hw+g);
   const y0=Math.floor(py-g),y1=Math.floor(py+h+g-1e-4);
   const z0=Math.floor(pz-hw-g),z1=Math.floor(pz+hw+g);
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)
-    if(DEFS[getBlock(x,y,z)][flag])return true;
+    if(DEFS[src?src.get(x,y,z):getBlock(x,y,z)][flag])return true;
   return false;
 }
 function sweep(e,axis,d){
@@ -31,7 +31,7 @@ function sweep(e,axis,d){
   let hit=false;
   for(let i=0;i<steps;i++){
     p[axis]+=st;
-    if(boxCollides(p[0],p[1],p[2],e.hw,e.h)){
+    if(boxCollides(p[0],p[1],p[2],e.hw,e.h,e.bsrc)){
       if(axis===0)p[0]=st>0?Math.floor(p[0]+e.hw)-e.hw-1e-4:Math.floor(p[0]-e.hw)+1+e.hw+1e-4;
       else if(axis===1)p[1]=st>0?Math.floor(p[1]+e.h)-e.h-1e-4:Math.floor(p[1])+1+1e-4;
       else p[2]=st>0?Math.floor(p[2]+e.hw)-e.hw-1e-4:Math.floor(p[2]-e.hw)+1+e.hw+1e-4;
@@ -41,7 +41,7 @@ function sweep(e,axis,d){
   e.x=p[0];e.y=p[1];e.z=p[2];
   return hit;
 }
-function supported(e){return boxCollides(e.x,e.y-0.06,e.z,e.hw,0.05);}
+function supported(e){return boxCollides(e.x,e.y-0.06,e.z,e.hw,0.05,e.bsrc);}
 function moveBody(e,dx,dy,dz,sneak){
   const og=e.onGround;
   const cy=sweep(e,1,dy);
