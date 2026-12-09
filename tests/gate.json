@@ -37,6 +37,7 @@
     { "group": "core", "name": "u_title.js", "suite": "tests/ui/u_title.js", "repeat": 1, "clock": "real", "tiers": ["quick"] },
     { "group": "core", "name": "w_mesh.js", "suite": "tests/world/w_mesh.js", "repeat": 1, "clock": "fake", "tiers": ["quick"] },
     { "group": "core", "name": "e_mobfree.js", "suite": "tests/entities/e_mobfree.js", "repeat": 1, "clock": "real" },
+    { "group": "core", "name": "e_soak.js", "suite": "tests/entities/e_soak.js", "repeat": 1, "clock": "real" },
 
     { "group": "texpacks", "name": "t0_static.js", "suite": "tests/texpacks/t0_static.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "texpacks", "name": "tA_static.js", "suite": "tests/texpacks/tA_static.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
@@ -99,6 +100,7 @@
     "r_ci_changes.js": "Void Fork 0.1 (fork, game v6.10), CI skips the game groups and the brain self-test for a docs-only change (tools/ci_changes.mjs) and runs everything otherwise or on any doubt; the repo group and the scan always run",
     "w_mesh.js": "Void Fork 0.1 (fork, game v6.10), pins meshChunk's output for 81 chunks (fresh terrain and every block id) to hashes from the mesher before its speedup, so a faster mesher must stay identical; then checks that updateChunks meshes each chunk about once, after all eight neighbours exist, with no hole or stale edge at render distances 2 to 8",
     "e_mobfree.js": "Void Fork 0.1 (fork, game v6.10), a dead mob gives back the GPU memory of its OG body (geometries, materials, its own textures) whether killed, removed, reloaded, a ghost or stashed by Hyperreal, while shared textures, Purgatory rigs and objects other systems hung on it stay",
+    "e_soak.js": "Void Fork 0.1 (fork, game v6.10), the browser soak's leak check headless: five rounds of mob kills (XP orbs, drops, ghosts), a Puppet Purgatory visit, a Nether and Aether round trip and a save and reload, lifetimes aged out; after two warm-up rounds the live geometries, materials, textures and entities stay the same and a failure names where the growth was made",
     "p_free.js": "Void Fork 0.1 (fork, game v6.10), a Puppet Purgatory visit gives back the GPU memory it made: the bomber arena deco's canvas faces and the hanging Felt Dan's materials, rebuilt on every visit, are disposed on the way out, and the live counts stay the same visit after visit",
     "r_chrome.js": "Void Fork 0.1 (fork, game v6.10), tools/qa/chrome.sh finds Chrome on Linux (CHROME, the macOS app, Playwright's newest Chromium, then PATH) and starts it muted, in software WebGL by default on Linux (DC_GL=soft) or on the GPU (DC_GL=gpu); a fake Chrome stands in for the browser",
     "r_bench.js": "Void Fork 0.1 (fork, game v6.10), the CPU bench (tools/bench/): its stats, the built-html line map, the profile roll-up, the baseline comparison and the scenario list, without a browser",
