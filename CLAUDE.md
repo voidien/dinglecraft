@@ -292,6 +292,7 @@ duplicates go.
 | build, guards, order files | `docs/BUILD.md` |
 | suites, gate, writing tests, flakes | `docs/TESTING.md` |
 | browser checks | `docs/QA.md` |
+| every debug tool, in one list | `docs/DEBUG_TOOLS.md` |
 | art and repacking | `docs/ASSETS.md` |
 | the AI brain | `docs/BRAIN.md`, `brain/README.md` |
 | version bumps and releases | `docs/RELEASING.md` |
