@@ -66,6 +66,21 @@ const BASE = [
   ok('one bad note refuses the whole fold', mixed.text === null && mixed.errors.length === 1);
   ok('a PROGRESS.md without the two lists is refused', fold([a], '# Progress\n').text === null);
 
+  // ---- the archive: entries more than 28 days older than the newest leave for docs/history/ ------------------------
+  const OLD = BASE + ['', '## Long ago (2026-10-02, long-ago)', '', '- Old news.', '', '## On the edge (2026-11-10, edge)', '', '- Exactly 28 days.', ''].join('\n');
+  const ar = fold([a], OLD), at = ar.text || '';
+  ok('the archive: an entry more than 28 days before the newest leaves PROGRESS.md', !at.includes('## Long ago') && at.includes('## Alpha did a thing'));
+  ok('the archive: it goes to its month, word for word', !!ar.archive && Array.isArray(ar.archive['2026-10']) && ar.archive['2026-10'].length === 1 &&
+    ar.archive['2026-10'][0] === '## Long ago (2026-10-02, long-ago)\n\n- Old news.');
+  ok('the archive: an entry exactly 28 days old stays, and so do the newer ones', at.includes('## On the edge') && at.includes('## Something earlier') && !ar.archive['2026-11']);
+  ok('the archive: the fold says what it moved', ar.log.some((l) => l === 'archived 1 entry to docs/history/progress-2026-10.md'));
+  ok('the archive: nothing moves when every entry is recent', Object.keys(r.archive || {}).length === 0);
+  ok('the archive: folding the archived text again moves nothing more', Object.keys(fold([], at).archive || {}).length === 0);
+  const h1 = F.historyText('', '2026-10', ['## B (2026-10-05, b)\n\n- b']);
+  const h2 = F.historyText(h1, '2026-10', ['## C (2026-10-20, c)\n\n- c', '## A (2026-10-01, a)\n\n- a', '## B (2026-10-05, b)\n\n- b']);
+  ok('a history file keeps what it held, newest first, each entry once', h2.startsWith('# Progress history, 2026-10\n') &&
+    h2.indexOf('## C') < h2.indexOf('## B') && h2.indexOf('## B') < h2.indexOf('## A') && h2.split('## B (').length === 2);
+
   // ---- the repo's own files --------------------------------------------------------------------------------------------
   const prog = fs.readFileSync(path.join(P.REPO, 'PROGRESS.md'), 'utf8');
   const dir = path.join(P.REPO, 'docs', 'progress');

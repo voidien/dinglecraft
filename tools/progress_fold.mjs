@@ -12,8 +12,12 @@
    the lists, newest first. A line "- Closes: ID[, ID]" in an entry takes each idea whose bullet starts with "(ID)" out of
    the ideas list and puts it, word for word, under that line, so nothing is lost.
 
+   The archive: an entry dated more than KEEP_DAYS (28) days before the newest entry leaves PROGRESS.md for
+   docs/history/progress-YYYY-MM.md (the month of its date), newest first, so the file a session reads stays short. The age
+   is measured from the newest entry, not the clock, so a fold gives the same result on any day.
+
    The fold is all or nothing: one note it would refuse, and nothing is written or deleted.
-   foldText() and parseNote() are pure (strings in, strings out) for tests/repo/r_progress.js. */
+   foldText(), parseNote() and historyText() are pure (strings in, strings out) for tests/repo/r_progress.js. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +27,10 @@ export const PENDING = 'Decisions pending (for the owner)';
 const LISTS = [IDEAS, PENDING];
 const NONE = /^-\s+None(?: new| yet)?\.?\s*$/;
 const ENTRY_HEAD = /\((\d{4}-\d{2}-\d{2}), `?([a-z0-9][a-z0-9._-]*)`?\)\s*$/;
+export const KEEP_DAYS = 28;
+const dayNo = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+/* an entry's date from its heading line, or '' */
+const entryDate = (part) => { const m = part.split('\n')[0].slice(3).trim().match(ENTRY_HEAD); return m ? m[1] : ''; };
 
 /* the bullets of a list body: each "- " line with the indented lines under it */
 function bullets(body) {
@@ -81,8 +89,9 @@ function splitProgress(text) {
   return { head: text.slice(0, a), ideas: bullets(ideasBody.trim()), pending: bullets(pendingBody.trim()), rest: rest.replace(/^\s+/, '') };
 }
 
-/* progress: PROGRESS.md's text; notes: [{name, text}]. Returns {text, log:[], errors:[]}; text is null on any error. */
-export function foldText(progress, notes) {
+/* progress: PROGRESS.md's text; notes: [{name, text}]. Returns {text, archive:{'YYYY-MM':[entry text]}, log:[], errors:[]};
+   text is null on any error. opts.keepDays overrides KEEP_DAYS. */
+export function foldText(progress, notes, opts = {}) {
   const log = [], errors = [];
   const P = splitProgress(progress);
   if (!P) return { text: null, log, errors: ['PROGRESS.md: needs "## ' + IDEAS + '" then "## ' + PENDING + '"'] };
@@ -111,13 +120,42 @@ export function foldText(progress, notes) {
     entries.map((e) => e.text + '\n\n').join('') + P.rest;
   for (const p of parsed) log.push('folded ' + p.name + ': ' + p.entries.length + ' entr' + (p.entries.length === 1 ? 'y' : 'ies') +
     ', ' + p.ideas.length + ' idea(s), ' + p.pending.length + ' decision(s)');
-  return { text: text.replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n'), log, errors };
+  const A = archiveSplit(text.replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n'), opts.keepDays == null ? KEEP_DAYS : opts.keepDays);
+  for (const [mo, es] of Object.entries(A.archive)) log.push('archived ' + es.length + ' entr' + (es.length === 1 ? 'y' : 'ies') + ' to docs/history/progress-' + mo + '.md');
+  return { text: A.text, archive: A.archive, log, errors };
+}
+
+/* the entries under the lists dated more than keepDays before the newest one move out, by the month of their date */
+function archiveSplit(text, keepDays) {
+  const P = splitProgress(text), archive = {};
+  if (!P || !P.rest) return { text, archive };
+  const parts = P.rest.split(/^(?=## )/m);
+  const dates = parts.map(entryDate), newest = dates.filter(Boolean).sort().pop();
+  if (!newest) return { text, archive };
+  const keep = [];
+  parts.forEach((p, i) => {
+    if (dates[i] && dayNo(newest) - dayNo(dates[i]) > keepDays) (archive[dates[i].slice(0, 7)] ||= []).push(p.replace(/\s+$/, ''));
+    else keep.push(p);
+  });
+  if (!Object.keys(archive).length) return { text, archive };
+  const cut = text.length - P.rest.length;
+  return { text: (text.slice(0, cut) + keep.join('')).replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n'), archive };
+}
+
+/* a month's history file: what it held plus the newly archived entries, newest first, each entry once */
+export function historyText(existing, month, entries) {
+  const old = String(existing || '').replace(/\r\n/g, '\n').split(/^(?=## )/m).filter((p) => p.startsWith('## ')).map((p) => p.replace(/\s+$/, ''));
+  const all = [...new Set([...entries, ...old])].map((t, i) => ({ t, i, d: entryDate(t) }));
+  all.sort((x, y) => y.d.localeCompare(x.d) || x.i - y.i);
+  return '# Progress history, ' + month + '\n\nEntries that `tools/progress_fold.mjs` moved out of `PROGRESS.md` (dated more than ' + KEEP_DAYS +
+    ' days before its newest entry), newest first.\n\n' + all.map((e) => e.t).join('\n\n') + '\n';
 }
 
 /* ---- the command line ---------------------------------------------------------------------------------------------- */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'docs', 'progress');
 const FILE = path.join(ROOT, 'PROGRESS.md');
+const HISTORY = path.join(ROOT, 'docs', 'history');
 function main(argv) {
   const check = argv[0] === '--check';
   const named = check ? argv.slice(1) : argv;
@@ -131,6 +169,11 @@ function main(argv) {
   if (check) { console.log('progress_fold --check: ' + notes.length + ' note(s) fold cleanly'); return 0; }
   if (!notes.length) { console.log('progress_fold: no notes to fold'); return 0; }
   fs.writeFileSync(FILE, r.text);
+  for (const [mo, es] of Object.entries(r.archive)) {
+    const hf = path.join(HISTORY, 'progress-' + mo + '.md');
+    fs.mkdirSync(HISTORY, { recursive: true });
+    fs.writeFileSync(hf, historyText(fs.existsSync(hf) ? fs.readFileSync(hf, 'utf8') : '', mo, es));
+  }
   for (const f of files) fs.unlinkSync(f);
   console.log('progress_fold: ' + notes.length + ' note(s) folded into PROGRESS.md and deleted');
   return 0;
