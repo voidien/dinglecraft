@@ -2,7 +2,7 @@
 // lets everyday work through; .claude/settings.json wires it for every file tool and Bash.
 // node tests/repo/r_guard.js
 // Each case runs the hook once with a synthetic PreToolUse event on stdin: exit 2 is a refusal, exit 0 a pass. The hook
-// reads nothing but its stdin and, for gh pr create, git's origin URL. Last line "N passed, M failed".
+// reads nothing but its stdin and, for gh pr create, git's origin and upstream URLs. Last line "N passed, M failed".
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -14,9 +14,9 @@ const SKIPS = [];
 function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } return !!c; }
 
 const HOOK = path.join(P.TOOLS, 'claude', 'guard.mjs');
-function run(tool, input) {
+function run(tool, input, cwd) {
   const env = Object.assign({}, process.env); delete env.TZ;
-  const r = spawnSync(process.execPath, [HOOK], { cwd: P.REPO, env, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [HOOK], { cwd: cwd || P.REPO, env, input: JSON.stringify({ tool_name: tool, tool_input: input }), encoding: 'utf8' });
   return { code: r.status, err: r.stderr || '' };
 }
 const NO = (tool, input, rule) => { const r = run(tool, input);
@@ -129,6 +129,23 @@ try { const u = execFileSync('git', ['-C', P.REPO, 'remote', 'get-url', 'origin'
   const m = u.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?$/); fork = m ? m[1] : ''; } catch (e) { fork = ''; }
 if (fork) YES('Bash', B('gh pr create --repo ' + fork + ' --base main --head fix/x --title x --body-file out/pr.md'));
 else SKIPS.push('gh pr create to the fork (no origin remote)');
+// the owner's one exception (2026-12-09): a performance fix, from an upstream/perf-* branch, may go to the upstream
+// repository. Checked in a throwaway repository under out/ with both remotes, so it runs in CI too.
+{ const D = path.join(P.outDir('r_guard'), 'remotes');
+  fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
+  execFileSync('git', ['init', '-q', D]);
+  execFileSync('git', ['-C', D, 'remote', 'add', 'origin', 'https://github.com/forker/game.git']);
+  execFileSync('git', ['-C', D, 'remote', 'add', 'upstream', 'https://github.com/maker/game.git']);
+  const UP = (cmd, yes, name) => { const r = run('Bash', B(cmd), D);
+    ok((yes ? 'allowed: ' : 'refused: ') + name, yes ? r.code === 0 : r.code === 2 && r.err.includes('section 1')); };
+  UP('gh pr create --repo maker/game --base main --head forker:upstream/perf-xp-orbs --title x --body-file out/pr.md', true, 'a performance fix PR to upstream from upstream/perf-*');
+  UP('gh pr create --repo maker/game --head=upstream/perf-mesher --title x', true, 'the same with --head=');
+  UP('gh pr create --repo forker/game --head fix/x --title x', true, 'a PR to the fork');
+  UP('gh pr create --repo maker/game --base main --head forker:fix/xp-orbs --title x', false, 'a PR to upstream from another branch');
+  UP('gh pr create --repo maker/game --title x', false, 'a PR to upstream with no --head');
+  UP('gh pr create --repo someone/game --head forker:upstream/perf-x --title x', false, 'an upstream/perf-* PR to a third repository');
+  UP('git push upstream upstream/perf-xp-orbs', false, 'a push to upstream, even of an upstream/perf-* branch');
+  fs.rmSync(D, { recursive: true, force: true }); }
 
 // ---- anything it cannot read passes -----------------------------------------------------------------------------------
 const junk = spawnSync(process.execPath, [HOOK], { cwd: P.REPO, input: 'not json', encoding: 'utf8' });

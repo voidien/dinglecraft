@@ -19,7 +19,8 @@
      big text (rule 6)   reading build/hrassets.js, build/*.gen.js, dist/*.html, DINGLECRAFT.html, assets/packed/**, the
                          og_trace goldens; a shell command that prints one without cutting its lines (| cut, | wc, -c, -l)
      UTC (rule 7)        git commit, rebase, cherry-pick, revert, am, merge or pull (not --ff-only) without TZ=UTC0
-     git (section 1)     pushing to main, force-pushing, pushing to upstream; gh pr create without --repo naming the fork
+     git (section 1)     pushing to main, force-pushing, pushing to upstream; gh pr create without --repo naming the fork,
+                         except a PR to the upstream repository whose --head is an upstream/perf-* branch (a performance fix)
                          (origin's owner/name, read from git at run time: on a fork gh can default to the parent)
    Test: tests/repo/r_guard.js. */
 import fs from 'node:fs';
@@ -195,12 +196,16 @@ function checkShell(cmd, at, top) {
   }
   const prc = SEGS.filter((s) => s[0] === 'gh' && s[1] === 'pr' && s[2] === 'create');
   if (prc.length) {
-    let fork = '';
-    try { const u = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-      const m = u.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?$/); fork = m ? m[1] : ''; } catch (e) { fork = ''; }
+    const slug = (remote) => { try { const u = execFileSync('git', ['remote', 'get-url', remote], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const m = u.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?$/); return m ? m[1] : ''; } catch (e) { return ''; } };
+    const fork = slug('origin'), up = slug('upstream');
     for (const s of prc) {
       const i = s.findIndex((w) => w === '--repo' || w === '-R' || w.startsWith('--repo='));
       const repo = i < 0 ? '' : (s[i].startsWith('--repo=') ? s[i].slice(7) : s[i + 1] || '').replace(/\.git$/, '');
+      /* the owner's one exception (2026-12-09): a performance fix, from an upstream/perf-* branch, to the upstream repository */
+      const h = s.findIndex((w) => w === '--head' || w === '-H' || w.startsWith('--head='));
+      const head = h < 0 ? '' : (s[h].startsWith('--head=') ? s[h].slice(7) : s[h + 1] || '');
+      if (repo && up && repo === up && /^(?:[^:\s]+:)?upstream\/perf-[a-z0-9][a-z0-9-]*$/.test(head)) continue;
       if (!repo || !fork || repo !== fork)
         refuse('section 1 (git)', 'gh pr create names the fork itself (--repo <origin owner/name>): on a fork gh can default to the original repository.');
     }
