@@ -24,9 +24,12 @@ browser and compare them with the Node render. Debug → "Malgorath: sounds" exi
 - Serve the repo with `node scripts/serve.mjs --port <port+100>` (or `npm run serve` for the default 8643). It sends
   `Cache-Control: no-store`, so Chrome never shows you an old build. With any other static server, add `?b=<timestamp>`
   to the URL or disable the cache over the devtools protocol.
-- `tools/qa/chrome.sh <port> [profile-dir]` starts headless Chrome muted with the right flags (GPU on, no background
+- `tools/qa/chrome.sh <port> [profile-dir]` starts headless Chrome muted with the right flags (software WebGL on Linux, no background
   throttling, 1280×720), with its profile in `out/qa/chrome_<port>` unless you give one. It prints Chrome's PID: stop it
-  with `kill <pid>` when you are done. Set `CHROME` if Chrome is not in the standard macOS location.
+  with `kill <pid>` when you are done. It finds the browser itself: `CHROME` if set, else the macOS app, Playwright's
+  newest Chromium (`npx playwright install chromium`), then `google-chrome` or `chromium` on PATH (`chrome.sh --which`
+  prints its pick). `DC_GL=soft` renders in software (SwiftShader: the same picture on any machine; the default on
+  Linux, what agents use), `DC_GL=gpu` on the GPU (the default on macOS).
 - `tools/qa/lib/cdp.mjs` is the shared devtools-protocol driver. It does the mute injection on every new document,
   re-mutes after every evaluation, freezes `requestAnimationFrame` from the page's first line (so stepping frames with
   `__vox.frameStep` does not stack up animation loops), points `window.__DINGLE_BRAIN` at a dead port so no AI call is

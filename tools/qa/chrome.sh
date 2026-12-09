@@ -1,21 +1,51 @@
 #!/bin/bash
 # chrome.sh <port> [profile dir]: start YOUR OWN headless Chrome for the QA rigs. ALWAYS muted (--mute-audio).
 #   Profile: out/qa/chrome_<port> (gitignored) unless given; its log goes beside it as <profile>.log.
-#   Binary:  $CHROME, else the standard macOS app path.
+#   Binary:  $CHROME, else the first found of: the standard macOS app; Playwright's newest Chromium (from
+#            `npx playwright install chromium`, in Playwright's cache folder on Linux or macOS); then
+#            google-chrome, google-chrome-stable, chromium or chromium-browser on PATH.
+#   WebGL:   DC_GL=soft renders in software (SwiftShader: the same picture on any machine, and the GPU stays free; agents
+#            use it), DC_GL=gpu on the GPU. Default: soft on Linux (headless ANGLE on the GPU fails Hyperreal's shaders),
+#            gpu on macOS (Metal).
 #   Prints the Chrome PID once the DevTools port answers; stop it with `kill <pid>` when you are done.
 #   Pair it with your own static server on port+100:  node scripts/serve.mjs --port <port+100>
 #   One Chrome per person/agent, on your own port: rigs default to the port they were written on, pass --port.
+#   chrome.sh --which prints the binary and the WebGL mode it would use, and starts nothing.
 set -u
-PORT="${1:-}"
-[ -n "$PORT" ] || { echo "usage: tools/qa/chrome.sh <port> [profile dir]" >&2; exit 2; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
+
+find_chrome() {
+  if [ -n "${CHROME:-}" ]; then echo "$CHROME"; return; fi
+  local mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  [ -x "$mac" ] && { echo "$mac"; return; }
+  local pw
+  pw=$(ls -d "$HOME"/.cache/ms-playwright/chromium-*/chrome-linux*/chrome \
+    "$HOME"/Library/Caches/ms-playwright/chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium 2>/dev/null | sort -V | tail -n 1)
+  [ -n "$pw" ] && [ -x "$pw" ] && { echo "$pw"; return; }
+  local c
+  for c in google-chrome google-chrome-stable chromium chromium-browser; do
+    command -v "$c" >/dev/null 2>&1 && { command -v "$c"; return; }
+  done
+}
+
+GL="${DC_GL:-}"
+if [ -z "$GL" ]; then if [ "$(uname)" = "Darwin" ]; then GL=gpu; else GL=soft; fi; fi
+case "$GL" in soft|gpu) ;; *) echo "chrome.sh: DC_GL is soft or gpu, not $GL" >&2; exit 2;; esac
+BIN="$(find_chrome)"
+
+if [ "${1:-}" = "--which" ]; then echo "${BIN:-none}"; echo "$GL"; [ -n "$BIN" ]; exit $?; fi
+PORT="${1:-}"
+[ -n "$PORT" ] || { echo "usage: tools/qa/chrome.sh <port> [profile dir]   (or --which)" >&2; exit 2; }
 PROFILE="${2:-$REPO/out/qa/chrome_$PORT}"
-BIN="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
-[ -x "$BIN" ] || { echo "chrome.sh: no Chrome binary; set CHROME to its path" >&2; exit 2; }
+[ -n "$BIN" ] && [ -x "$BIN" ] || { echo "chrome.sh: no Chrome binary found (${BIN:-none}); set CHROME to its path" >&2; exit 2; }
 if curl -sf "http://127.0.0.1:$PORT/json/version" >/dev/null 2>&1; then echo "chrome.sh: port $PORT is already in use" >&2; exit 1; fi
-GPU=(--enable-gpu --ignore-gpu-blocklist)
-[ "$(uname)" = "Darwin" ] && GPU+=(--use-angle=metal)
+if [ "$GL" = soft ]; then
+  GPU=(--use-angle=swiftshader --enable-unsafe-swiftshader)
+else
+  GPU=(--enable-gpu --ignore-gpu-blocklist)
+  [ "$(uname)" = "Darwin" ] && GPU+=(--use-angle=metal)
+fi
 mkdir -p "$PROFILE"
 "$BIN" --headless=new --remote-debugging-port="$PORT" --mute-audio --user-data-dir="$PROFILE" \
   --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding \
