@@ -10,3 +10,9 @@
   by the size cap).
 - `HANDOFF.md`'s Phase 3 item names the skill in place of the recon.
 - Docs only (a skill file).
+
+## Decisions pending (for the owner)
+
+- (d1209-da-new-block-skill) The skill's scope and shape, decided alone (a row on the Running Decisions page): plain
+  cube blocks only; new tiles registered once at boot right after `crTiles()`, seeded by name; the id from the
+  orchestrator's ledger; no og_trace re-bless for a new block. Default: kept unless undone.
