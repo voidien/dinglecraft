@@ -171,8 +171,8 @@ build/ dist/ out/   gitignored outputs
 
 - **One classic script.** `'use strict'` at the top of `core/p01a_prologue.js` covers all; ~3,800 shared top-level
   names. **A second `function` with an existing name silently replaces the first** (no error): grep every new top-level
-  name first and use your system's prefix. Function declarations hoist across files. Never split into separate script
-  tags.
+  name first and use your system's prefix (`tests/repo/r_names.js` fails on a repeat). Function declarations hoist
+  across files. Never split into separate script tags.
 - **Load order ≠ PART order**: core 1-52, 53, then updates newest first (57, 56, 55, 54), the PART 57 HR block, the cast
   loaders, the export branch. Names from later-loading (older) updates are runtime-only and `typeof`-guarded. New
   updates go immediately before `malgorath/m0_contract.js` in `src/ORDER.txt`, with a section guard in

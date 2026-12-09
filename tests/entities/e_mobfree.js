@@ -5,7 +5,8 @@
    counted: every geometry, material and texture made while mobs spawn is tracked until its dispose().
    Covers: three rounds of 30 mobs of every OG body kind, killed (hurtMob) or removed (despawn, a world reload), leave
    nothing alive; the kegs' shared camo texture is never disposed; a snake's grown segments go too; a mob's ghost frees its
-   own body; what another system hangs on a mob stays; Purgatory bodies (shared rigs) are not listed; Hyperreal: the OG
+   own body; XP orbs share one geometry and material (one each per orb stayed alive before); what another system hangs
+   on a mob stays; Purgatory bodies (shared rigs) are not listed; Hyperreal: the OG
    body stashed under a live swap and the OG body a mob born in Hyperreal gets are freed too. */
 'use strict';
 const P=require('../lib/paths.js');
@@ -49,6 +50,21 @@ boot.run(async()=>{
   ok('no material of a mob body stays alive (rounds: '+after.map(a=>a.mat).join(',')+')',after.every(a=>a.mat===0));
   ok('the only texture left is the kegs\' shared camo, every round (rounds: '+after.map(a=>a.tex).join(',')+')',!!camo&&after.every(a=>a.tex===1)&&LIVE.has(camo));
   ok('the shared camo texture was never disposed',!!camo&&!DISPOSED.has(camo));
+
+  /* ---- XP orbs: every orb shares one geometry and one material, so kills leave no orb geometry behind ---- */
+  {const xpOrbs=()=>V.entities.filter(e=>e.t==='xp'&&!e.dead);let orbs=0,shared=true,geo0=null;
+    for(let r=0;r<3;r++){const ms=[];for(let k=0;k<10;k++){V.spawnMob(KINDS[k%KINDS.length],...near(Math.cos(k)*6,Math.sin(k)*6));ms.push(newest());}
+      step(5);
+      const before=new Set(xpOrbs());
+      tagged(()=>{for(const e of ms)if(!e.dead){e.hurtT=0;V.hurtMob(e,99999,0,0);}});
+      const fresh=xpOrbs().filter(e=>!before.has(e));orbs+=fresh.length;
+      for(const e of fresh){geo0=geo0||e.mesh.geometry;if(e.mesh.geometry!==geo0)shared=false;}
+      for(const e of xpOrbs())V.removeEnt(e);step(5);}
+    if(!orbs)boot.skip('the XP orbs','no kill dropped XP');
+    else{ok('the kills dropped XP orbs ('+orbs+')',orbs>=10);
+      ok('every XP orb shares one geometry',shared);
+      ok('the XP orbs left no geometry of their own alive ('+live('geo')+')',live('geo')===0);
+      ok('the shared orb geometry is never disposed',!DISPOSED.has(geo0));}}
 
   /* ---- a world reload (resetWorld) frees the bodies too ---- */
   tagged(()=>{for(let k=0;k<6;k++)V.spawnMob(KINDS[k],...near(3+k,2));});
