@@ -34,6 +34,7 @@
     { "group": "repo", "name": "r_land.js", "suite": "tests/repo/r_land.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_jitter.js", "suite": "tests/repo/r_jitter.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "repo", "name": "r_prepush.js", "suite": "tests/repo/r_prepush.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
+    { "group": "repo", "name": "r_spike.js", "suite": "tests/repo/r_spike.js", "repeat": 1, "clock": "static", "tiers": ["quick"] },
 
     { "group": "core", "name": "test.js", "suite": "tests/core/test.js", "runIn": "build", "repeat": 1, "clock": "static", "tiers": ["quick"] },
     { "group": "core", "name": "smoke.js", "suite": "tests/core/smoke.js", "runIn": "build", "repeat": 6, "clock": "real" },
@@ -142,7 +143,8 @@
     "r_verify.js": "Void Fork 0.1 (fork, game v6.10), tools/verify.sh picks a branch's pre-push checks from the files it changed (the quick tier and the scan always, its progress notes, and with --groups the gate groups those files reach); its --plan mode only",
     "u_title.js": "Release 1.0 (game v6.7), final fixes: the title waits for the saved settings (name prompt, boot music), the player's name (pnValid, pn round trip, pnText in any case but never the Dan Dingle credit, pnBack), the menu music on the recording fake AudioContext (Sound off / Music 0 never create one, the bus, the fade), the World Music label and 6.7 Help rows, no toast push, the rules editor, the pickup redraw, Malgorath's bar hidden on a new world and on Save & Quit",
     "c3_found.js": "Release 1.0 cycle (game v6.7), found works: Dan's own paintings and discs as rare loot (the lootFill roll: a seed + chest-cell hash, 1 in 40, no Math.random; minting through the registry; data md5-pinned to his save; hang, play, caps, bots, save/load, never in purgatory)",
-    "r_hooks.js": "Void Fork 0.1 (fork, game v6.10), the commit-msg git hook refuses a message that names a model (a Co-Authored-By line for Claude or Anthropic, or Claude and a model family); fed on stdin, nothing written"
+    "r_hooks.js": "Void Fork 0.1 (fork, game v6.10), the commit-msg git hook refuses a message that names a model (a Co-Authored-By line for Claude or Anthropic, or Claude and a model family); fed on stdin, nothing written",
+    "r_spike.js": "Void Fork 0.1 (fork, game v6.10), the Void Mode physics spike's custom rigid body (tools/spike/rigid.mjs) on toy worlds with no boot: surface corners, penetration out of a solid cell, a tilted plate and a 16-cube come to rest at the right height, a 240 blocks/s ram never passes a 1-thick wall (substeps), free flight keeps its speed with a unit quaternion, and the ship-to-world round trip and the block source for things aboard"
   },
   "steps": [
     { "group": "repo", "name": "changelog", "cmd": ["node", "scripts/changelog.mjs", "--check"], "tiers": ["quick"], "when": { "file": "scripts/changelog.mjs" } },

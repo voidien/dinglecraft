@@ -1,0 +1,77 @@
+# Void Mode: the physics spike (Phase 0)
+
+The spike answers two questions the owner left to measurement (`docs/VOID_MODE.md`): which physics route ships use
+(`d1209-vm-physics-route`: decide after the spike, custom JS if both work), and how fast a ship may fly before the chunk
+loader falls behind (`d1209-vm-ship-speed`: measure, then cap per dimension). It runs outside the game: nothing here is in
+`src/` or the build.
+
+## The code
+
+- `tools/spike/rigid.mjs` (about 7.8 KB, no game code): a custom rigid body for a voxel ship. A ship's shape is its cells;
+  collision tests the corners of its surface voxels against the world's solid cells (`pen`: the depth and normal out of a
+  cell). The solver is sequential impulses with an accumulated clamp, two friction tangents and a Baumgarte bias (0.25,
+  slop 0.01). Substeps keep every corner's move under 0.25 blocks a step (at most 32), so a fast ship cannot pass through a
+  one-block wall. `shipSource` turns a ship into a block source, and `toWorld`/`toShip` move points between the frames.
+- `tools/spike/ship.mjs`: boots the game headless (`tests/lib/c_boot.js`; world `spike`, seed `1337`, creative, no
+  mobs) and runs the scenarios below on the custom body and, when installed, on Rapier, against the game's own world. It
+  also times chunk generation and meshing. `npm run build`, then `node tools/spike/ship.mjs [--json]` (3-4 s); results
+  go to `out/spike/results.json`.
+- Rapier (`@dimforge/rapier3d-compat` 0.21.0) is installed only into the gitignored `out/spike/`:
+  `npm install --prefix out/spike --no-save @dimforge/rapier3d-compat@0.21.0`. Without it the Rapier runs are skipped.
+- `tests/repo/r_spike.js` (quick tier): the custom body on toy worlds, no boot. Seen to fail with the substeps removed
+  (the 240 blocks/s ram passes the wall) and with the bias removed (the plate sinks).
+
+## The scenarios
+
+- **Drop:** a skiff (a 7 x 13 deck with a rail and a cabin, 154 voxels), a 10-cube (1,000) and a 16-cube (4,096), dropped
+  from 16 blocks above the highest ground within 14 blocks, onto hilly terrain. 600 frames at 60 fps.
+- **Ram:** the skiff flown along x into a stone wall 3 blocks thick at 10, 30, 60 and 120 blocks/s, then into a wall 1 block
+  thick at up to 240 blocks/s. Rapier runs each with CCD on and off.
+- **Free flight:** each ship in empty space, the cost of the body alone.
+- **Aboard:** the game's own `moveBody` moves the player on the skiff's deck through `shipSource`, in ship coordinates,
+  while the ship turns, pitches and bobs (the Floor Magnet's field, `d1209-vm-gravity-aboard`).
+- **Chunk cost:** `genChunk` on 60 fresh chunks and `meshChunk` on 60 loaded ones.
+
+## The results (node 26, one machine; `out/spike/results.json`)
+
+| Measure | Custom JS | Rapier |
+|---|---|---|
+| Drop, mean ms a frame | skiff 0.08, 10-cube 0.17, 16-cube 0.41-0.47; p99 about 1 ms or less | skiff 0.17, 10-cube 0.11, 16-cube 0.14 |
+| Worst single step | 1.1 ms | 17-67 ms (the first step: warm-up) |
+| Drop, deepest sink | 0.07-0.13 blocks | up to 0.28 |
+| Drop, at rest | skiff by frame 323, 10-cube by 342 | skiff 276, 10-cube 258, 16-cube 417 |
+| Downhill slide | 10-cube 20 blocks; 16-cube 43 blocks, still moving 2.9 blocks/s at 10 s | 10-cube 14.5, 16-cube 21 |
+| Ram, 3-thick and 1-thick walls | never through, 10 to 240 blocks/s; deepest 0.2 | never through, CCD on or off; deepest 0.7 |
+| Free flight, ms a frame | 0.01 / 0.03 / 0.09 | not run |
+| Terrain | none: reads the world through `solidAt` | a copy: 274,263 voxels (97 x 80 x 97) built in 45-57 ms, rebuilt in 43 ms |
+| Size in the html | about 8 KB | 4,340,292 B (`rapier.mjs`, base64 wasm) |
+
+- On a flat floor the custom 16-cube settles exactly at its resting height; the slide above is on a hillside.
+- **Aboard:** the player's feet stay at the deck top (1.0001) through turns, pitch and bobbing, and stop at the bow rail.
+  0.002 ms a frame; the ship-to-world round trip is off by 1.5e-14.
+- **Chunks:** generation 1.14 ms a chunk (p99 8.5), meshing 0.88 ms (p99 3.0). A new chunk column at `RD=8` is 17 chunks,
+  about 34 ms, against the loader's 8 ms a frame (`updateChunks`, `src/world/p03d_mesher.js`). Flying straight, the
+  loader keeps up to about **223 blocks/s at 60 fps** and **112 blocks/s at 30 fps**. These are node timings without the
+  GPU upload, so a browser's ceiling is lower.
+- **Size:** the html is 42,534,068 B against the 45,000,000 B cap, about 2.47 MB of headroom: Rapier does not fit until
+  lazy textures (`docs/ROADMAP.md` step 3).
+
+## The recommendation
+
+Both engines work: neither let a ship through a wall, both bring ships to rest. By the owner's rule
+(`d1209-vm-physics-route`), the route is **custom JS**. Rapier also costs more than the headroom, needs a terrain copy
+per ship region kept in step with every block edit, and stalls its first step. The custom body is small, reads the world
+directly and stays under 1 ms a frame for a 4,096-voxel ship.
+
+**Gaps in the custom body, to close in Phase 1:**
+
+- Friction on slopes is weaker: the 16-cube slid twice as far as on Rapier and had not stopped at 10 s.
+- No ship-against-ship collision and no joints yet.
+- When a body counts as at rest (sleep) is not tuned.
+- The speed ceiling needs a browser measure with the GPU upload before the caps are final.
+
+**The player aboard** lives in ship coordinates, so the existing `moveBody` and block source work unchanged. This holds
+whichever route wins.
+
+**Speed caps** are numbers, so the owner's. The default until a browser measure: about 60 blocks/s in the Overworld, well
+under the 112 blocks/s ceiling at 30 fps.

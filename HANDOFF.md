@@ -65,8 +65,8 @@ Each item is one PR from the latest `main`.
    then GitHub's auto-merge. A docs-only PR skips the gate groups, so it needs one always-run summary check first.
    **Held** (owner, 2026-12-09): no GitHub settings change while the owner is away.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
-   story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). Next: the physics spike
-   (Phase 0) on that code.
+   story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
+   (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`, custom JS by the owner's rule. Next: Phase 1 on the owner's go.
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).

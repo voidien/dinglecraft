@@ -34,6 +34,9 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
 - `report.mjs`: a bench run as a ranked summary, compared with the baselines (`baseline.json`).
 - `soak.mjs`: the memory soak, round after round on one page (`npm run soak`).
 - `heavy.mjs`: what the heavy browser tools share: the one-job lock, cleanup, `--launch`.
+- `tools/spike/ship.mjs`: the Void Mode physics spike, headless: ship drops, rams and flight on the custom body
+  (`tools/spike/rigid.mjs`) and on Rapier (installed only under `out/spike/`), and the chunk loader's speed ceiling
+  (`docs/VOID_MODE_SPIKE.md`).
 
 ## Browser QA (`tools/qa/`)
 
