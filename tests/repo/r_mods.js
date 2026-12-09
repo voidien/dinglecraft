@@ -1,0 +1,67 @@
+// r_mods: tools/install-mods.sh (tools/claude/mods_check.mjs) tells whether this machine runs the Claude Code mods the
+// workflow leans on (solo, handoff, decisions, jobs), recent enough and loaded; the owner's solo mod refuses a stretch while
+// its --check exits 1. The checker reads fake mod folders and settings from memory (check({read})); the script itself runs
+// only against folders that do not exist (DC_MODS_DIR, DC_CLAUDE_SETTINGS). Nothing is read outside the repo or written.
+// Also: git ignores what the handoff and solo mods write into the checkout.
+// node tests/repo/r_mods.js
+// Last line "N passed, M failed".
+'use strict';
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { pathToFileURL } = require('url');
+const P = require('../lib/paths.js');
+
+let pass = 0, fail = 0;
+function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } return !!c; }
+
+const CUR = { solo: '0.3.0', handoff: '0.3.0', decisions: '0.1.0', jobs: '0.1.0' };
+const MD = '/m/mods', ST = '/m/settings.json';
+/* a machine in memory: mods (name -> version), the names the settings load (null: a settings file with no list) */
+function machine(mods, listed) {
+  const files = {};
+  for (const [m, v] of Object.entries(mods)) files[path.join(MD, m, '.claude-plugin', 'plugin.json')] = { name: m, version: v };
+  const names = listed === undefined ? Object.keys(mods) : listed;
+  files[ST] = names === null ? { env: {} } : { env: { CLAUDE_CODE_PLUGIN_DIRS: names.map((m) => path.join(MD, m)).join(':') } };
+  return { modsDir: MD, settings: ST, read: (f) => (f in files ? files[f] : null) };
+}
+function script(env, args) {
+  const r = spawnSync('bash', [path.join(P.TOOLS, 'install-mods.sh'), ...args], { cwd: P.REPO, encoding: 'utf8', env: Object.assign({}, process.env, env) });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+(async () => {
+  const M = await import(pathToFileURL(path.join(P.TOOLS, 'claude', 'mods_check.mjs')).href);
+  const st = (rows) => Object.fromEntries(rows.map((r) => [r.mod, r.state]));
+  const all = (rows, s) => rows.every((r) => r.state === s);
+
+  ok('the list: solo, handoff, decisions and jobs', M.NEED.map((n) => n[0]).join() === 'solo,handoff,decisions,jobs');
+  let rows = M.check(machine(CUR));
+  ok('every mod current and loaded: all ok', all(rows, 'ok') && !/install or update/.test(M.report(rows)));
+  rows = M.check(machine(Object.assign({}, CUR, { solo: '0.2.9' })));
+  ok('a mod older than wanted is BEHIND, naming both versions', st(rows).solo === 'BEHIND' && st(rows).jobs === 'ok' && /^BEHIND\s+solo: installed 0\.2\.9, 0\.3\.0 or later/m.test(M.report(rows)));
+  const { jobs, ...noJobs } = CUR;
+  rows = M.check(machine(noJobs));
+  ok('a mod not installed is MISSING, with the hint to install from the pack', st(rows).jobs === 'MISSING' && /enable-everywhere\.sh/.test(M.report(rows)));
+  rows = M.check(machine(CUR, ['solo', 'handoff', 'jobs']));
+  ok('installed but not in CLAUDE_CODE_PLUGIN_DIRS is OFF', st(rows).decisions === 'OFF' && st(rows).solo === 'ok');
+  ok('a settings file with no list says nothing (ok)', all(M.check(machine(CUR, null)), 'ok'));
+  ok('no settings file at all says nothing either', all(M.check(Object.assign(machine(CUR), { settings: '/m/none.json' })), 'ok'));
+  ok('versions compare as numbers (0.10.0 is after 0.3.0, 1.0 after 0.1.0)', all(M.check(machine(Object.assign({}, CUR, { handoff: '0.10.0', jobs: '1.0' }))), 'ok')
+    && M.atLeast('0.10.0', '0.3.0') && !M.atLeast('0.2.9', '0.3.0') && M.atLeast('0.3', '0.3.0'));
+
+  // ---- the script solo runs ------------------------------------------------------------------------------------------
+  const none = { DC_MODS_DIR: path.join(P.OUT, 'r_mods_none', 'mods'), DC_CLAUDE_SETTINGS: path.join(P.OUT, 'r_mods_none', 'settings.json') };
+  let r = script(none, ['--check']);
+  ok('tools/install-mods.sh --check exits 1 with nothing installed, one MISSING line a mod', r.code === 1 && (r.out.match(/^MISSING /gm) || []).length === 4);
+  r = script(none, []);
+  ok('without --check it only checks too (this repo carries no mods)', r.code === 1 && /carries no mods/.test(r.out));
+  ok('an unknown argument exits 2', script(none, ['--install']).code === 2);
+
+  // ---- what the handoff and solo mods write into the checkout stays out of git ---------------------------------------
+  const ignored = (f) => spawnSync('git', ['check-ignore', '-q', f], { cwd: P.REPO }).status === 0;
+  ok('git ignores .claude/handoffs/ and .claude/solo-questions.md', ignored('.claude/handoffs/2026-12-09-x.md') && ignored('.claude/solo-questions.md'));
+  ok('.claude/settings.json itself stays tracked', !ignored('.claude/settings.json'));
+
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.log('CRASH', e && e.stack || e); process.exit(1); });

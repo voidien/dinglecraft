@@ -20,6 +20,9 @@ tokens.json
 # per-machine agent settings: local only
 *.local.md
 .claude/settings.local.json
+# what the owner's Claude Code mods write into a checkout (handoff, solo): session notes, never committed
+.claude/handoffs/
+.claude/solo-questions.md
 # build outputs (reproducible from the sources)
 /build/
 /dist/

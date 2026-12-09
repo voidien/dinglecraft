@@ -11,6 +11,8 @@ tools/
   ci_changes.mjs                                           CI: is a change docs only? (then the game groups are skipped)
   hooks/   pre-commit  commit-msg  pre-push                git hooks (npm run hooks): UTC dates, no model names, the scans
   claude/  guard.mjs                                       Claude Code hook: refuses the plain breaks of CLAUDE.md's hard rules
+           mods_check.mjs                                  are the owner's Claude Code mods here, recent and loaded?
+  install-mods.sh                                          runs mods_check (the solo mod calls it with --check)
   verify.sh                                                the pre-push check: quick tier + scan, more by the files changed
   bench/   bench.mjs  scenarios.mjs  report.mjs            the CPU bench (npm run bench; docs/QA.md)
            soak.mjs  heavy.mjs                             the memory soak (npm run soak), the shared heavy-job lock
@@ -83,6 +85,17 @@ pushing upstream, opening a PR without `--repo` naming the fork, and a git comma
 cherry-pick, revert, am, merge or pull) without `TZ=UTC0`. Shell commands are matched by pattern (a heredoc's
 body is text, not commands), so it is a net under the rules, not a replacement for them. `tests/repo/r_guard.js` holds
 the cases it must refuse and the everyday ones it must let through; add a case with every change.
+
+## The Claude Code mods check (`tools/install-mods.sh`)
+
+The owner's Claude Code mods are user-level (`~/.claude/mods/<name>/`) and shared by every project; this repository
+carries none. `tools/install-mods.sh` (`tools/claude/mods_check.mjs`) checks that the ones this workflow leans on
+(`solo`, `handoff`, `decisions`, `jobs`) are installed at a recent enough version and loaded, that is, named in
+`CLAUDE_CODE_PLUGIN_DIRS` in the env block of `~/.claude/settings.json`. It prints one line a mod (`ok`, `MISSING`,
+`BEHIND`, `OFF`) and exits 1 when any is not ok. The solo mod runs it with `--check` before an unattended stretch and
+starts none while it fails. The list and the lowest versions are `NEED` at the top of `mods_check.mjs`. The handoff and
+solo mods write `.claude/handoffs/` and `.claude/solo-questions.md` into the checkout; git ignores both.
+`tests/repo/r_mods.js` checks it on fake mod folders under `out/`.
 
 ## `tools/grep-safe.sh`
 
