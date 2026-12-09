@@ -50,7 +50,7 @@ while IFS= read -r f; do
     src/ai_players/*|tests/pilot/*|brain/*) add pilot ;;
     src/creativity/*|tests/creativity/*) add creativity ;;
     src/malgorath/*|tests/malgorath/*) add malgorath ;;
-    tests/core/*|tests/ui/*) add core ;;
+    tests/core/*|tests/ui/*|tests/world/*|tests/entities/*) add core ;;
     src/*|html/*|assets/*|scripts/*|tests/lib/*|tests/fixtures/*|tests/gate.json|package.json|package-lock.json) add $ALL_GROUPS ;;
   esac
 done <<< "$changed"

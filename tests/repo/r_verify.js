@@ -47,10 +47,15 @@ ok('a texture-pack file reaches texpacks and og_trace', same(reach('src/texpacks
 ok('the AI players and the brain reach pilot', same(reach('src/ai_players/a.js'), ['pilot']) && same(reach('brain/prompts.mjs'), ['pilot']));
 ok('creativity and malgorath reach their own groups', same(reach('tests/creativity/c0_smoke.js'), ['creativity']) && same(reach('src/malgorath/hr/x.js'), ['malgorath']));
 ok('a core UI suite reaches core', same(reach('tests/ui/u_scale.js'), ['core']));
+ok('the world and entity suites reach core', same(reach('tests/world/w_ticks.js'), ['core']) && same(reach('tests/entities/e_snail.js'), ['core']));
 const gate = JSON.parse(fs.readFileSync(path.join(P.REPO, 'tests', 'gate.json'), 'utf8'));
 const every = gate.groups.filter((g) => g !== 'repo');
 for (const f of ['src/core/p07h_boot_loop.js', 'html/dom/help.html', 'scripts/build.mjs', 'tests/lib/hr_boot.js', 'tests/gate.json', 'src/ORDER.txt'])
   ok('shared code reaches every gate group but repo: ' + f, same(reach(f), every));
+const byDir = new Map();   /* one suite per folder and group is enough: the mapping reads folders */
+for (const e of gate.entries) if (e.group !== 'repo') byDir.set(path.dirname(e.suite) + ' ' + e.group, e);
+const strays = [...byDir.values()].filter((e) => !reach(e.suite).includes(e.group)).map((e) => e.suite + ' (' + e.group + ')');
+ok('every gate suite\'s own folder reaches its group' + (strays.length ? ' (not: ' + strays.join(', ') + ')' : ''), strays.length === 0);
 ok('every gate group but repo can be reached', every.every((g) => ['src/texpacks/a.js', 'src/purgatory/a.js', 'src/ai_players/a.js', 'src/creativity/a.js', 'src/malgorath/a.js', 'tests/core/test.js']
   .some((f) => reach(f).includes(g))));
 
