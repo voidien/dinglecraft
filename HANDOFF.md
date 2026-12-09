@@ -52,11 +52,12 @@ Each item is one PR from the latest `main`.
    drop sweep skips works (`crKeepDrop`, `p52_big_dingle.js`), `updateDrop` removes no drop by height and never
    despawns a work, and works never merge. Next time: try node 22 (CI's) and instrument where that drop goes
    (`crSpawnWork`, `removeEnt`, `agTryPickup`) rather than guess.
-2. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the draft plan's twelve questions. The story and name
-   options are drafted on the Running Decisions page (five `d1209-vm-*` rows, 2026-12-09). Before any code: the
-   owner's picks, then the file list for the first step (the block-source
-   refactor and the dimension table), then the owner's go.
-3. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); the secrets scanner's user and host rules (audit F4);
+2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): every CI check required,
+   then GitHub's auto-merge. A docs-only PR skips the gate groups, so it needs one always-run summary check first.
+3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
+   story and the names. Next: the file list for the first step (the block-source refactor and the dimension table),
+   then the owner's go.
+4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); the secrets scanner's user and host rules (audit F4);
    `.claude/agents/reviewer.md`; skills (`verify`, `browser-qa` and `new-feature` exist; `new-block`); `tools/fault.mjs`;
    the conflict fixes (the per-frame tick list, the export list); patch-note fragments; 16-bit
    block ids.
@@ -77,10 +78,11 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 
 ## Waiting on the owner
 
-The Running Decisions page holds each with its options; a row left untouched keeps its default.
+Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
+leave the page, and the answers go into the repo). A row left untouched keeps its default.
 
-- `d1209-dcguard-install`: install the guard mod on the owner's other machine.
-- `d1209-vm-height-pick`: space at 2× or 3× the 80-block slab.
-- The Void Mode story and names: one pick in each of the five rows of the page's "Void Mode story and names" group.
-- The private mirror on the owner's forge (its address only ever in a local file).
-- Phase 4: which machines run sessions.
+- `d1209-dcguard-other`: the guard mod is installed on the other machine; it loads after a restart there.
+- `d1209-audit-f4`: the secrets scan checks user and host names itself?
+- `d1209-private-mirror`: the private mirror on the owner's forge (its address only ever in a local file).
+- `d1209-phase4-machines`: which machines run sessions.
+- Ideas: `d1208-bench-gpu`, `d1209-mod-fake-engine`, `d1209-jitter-clock`, `d1209-debug-lookup`.
