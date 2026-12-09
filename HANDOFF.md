@@ -56,8 +56,8 @@ The current state only: what is next and what waits on the owner. Rules live in 
 Each item is one PR from the latest `main`.
 
 1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once
-   on CI. Not reproduced in about 220 local runs (2026-12-09), on node 22 (CI's), with seeded `Math.random` (the
-   suite's is unseeded) and on a slow jittered clock among them (`docs/progress/c0-canvas-trace.md`). A miss prints
+   on CI. Not reproduced in about 220 local runs (2026-12-09; node 22, seeded and
+   jittered among them: `docs/progress/c0-canvas-trace.md`). A miss prints
    `[where: …]` (#78) and, since #91, `[canvas: …]`: the canvas's life after the nuke, frame by frame (its easel's
    block entity, each canvas drop held by reference, and Dan's count). Normally the easel goes at f1, the sweep drops
    the canvas at f13 and it lands on the crater floor (y 0) by f66. Read that from the next CI miss rather than guess.
@@ -70,7 +70,8 @@ Each item is one PR from the latest `main`.
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
    (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`. The owner chose custom JS, grown first (2026-12-09):
    performance, ship against ship, fixed and hinge joints, islands; 32 awake ships at 60 fps. Landed: typed arrays,
-   warm starting, sleep, motion-chosen normals. Next: slope friction, then ship vs ship. At the end, a full write-up (owner's ask).
+   warm starting, sleep, normals, edge contacts, split impulse (slopes near Rapier: `tools/spike/stairs.mjs`), the
+   broad- and narrowphase (#95-#101). Next: the two-body solve, then joints. At the end, a full write-up (owner's ask).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
@@ -92,8 +93,8 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 
 ## Waiting on the owner
 
-Every open question and idea is on the Running Decisions page, with its options (cleaned 2026-12-09: answered rows
-leave the page, and the answers go into the repo). A row left untouched keeps its default.
+Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
+A row left untouched keeps its default.
 
 - Void Mode: `d1209-vm-ship-speed` (default: 60 blocks/s everywhere until a browser measure).
 - Decided alone, kept unless undone: `d1209-da-void-spike` (#89) and `d1209-da-ci-done` (#90).
