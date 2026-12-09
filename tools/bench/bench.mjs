@@ -2,7 +2,7 @@
 /* bench.mjs: the MUTED CPU bench of a built html. Where the game spends its time, by system, source file and function.
 
    node tools/bench/bench.mjs --launch [--port 9361] [--build dist/dinglecraft_v<VER>.html] [--frames 300] [--only a,b]
-                              [--no-profile] [--save-baseline] [--bless-counts] [--out DIR]
+                              [--no-profile] [--save-baseline] [--bless-counts] [--out DIR] [--headed]
    npm run bench -- --launch
 
    Each scenario (tools/bench/scenarios.mjs) gets a fresh page, a seeded world and a fixed 40 ms clock, waits for every
@@ -14,18 +14,25 @@
    --save-baseline writes it).
    One heavy job per machine: it takes the same lock as tools/verify.sh. CPU timings only: under software WebGL the GPU's
    share is not measured (counts stand in for it). MUTED, always (tools/qa/lib/cdp.mjs), and tp:'og' restored at the end.
-   --launch starts your own Chrome (tools/qa/chrome.sh, binary from $CHROME) on --port and the server on port+100. */
+   --launch starts your own Chrome (tools/qa/chrome.sh, binary from $CHROME) on --port and the server on port+100.
+   --headed (with --launch; the owner's run, as agents have no display): Chrome in a window on the GPU (DC_GL=gpu DC_HEADED=1),
+   so the WebGL calls are the real driver's and the GPU wait per frame (gl.finish(), outside the frame time) is the GPU's.
+   Its frame medians have their own baseline, out/bench/baseline.gpu.local.json; --bless-counts is refused (the committed
+   counts come from the usual headless run). The summary says which mode ran. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { args, connect, REPO, defaultBuild, gameVersion, rel } from '../qa/lib/cdp.mjs';
 import { HARNESS, SCENARIOS } from './scenarios.mjs';
 import { heavy } from './heavy.mjs';
-import { stats, lineMap, attribute, systems, compare, countBaseline, timeBaseline, summarize, readJSON, COUNT_BASELINE, TIME_BASELINE } from './report.mjs';
+import { stats, lineMap, attribute, systems, compare, countBaseline, timeBaseline, summarize, readJSON, COUNT_BASELINE, timeBaselineFile } from './report.mjs';
 
 const A = args(), PORT = +(A.port || 9361), SRV = +(A.server || PORT + 100), BUILD = A.build || defaultBuild(), FRAMES = +(A.frames || 300);
 const WARM = +(A.warm || 400);   // paced frames after settling, before the timed passes (see the stall note in scenarios.mjs)
 const ONLY = A.only ? String(A.only).split(',') : null, PROFILE = !A['no-profile'];
 const LIST = SCENARIOS.filter((s) => !ONLY || ONLY.includes(s.id));
+const HEADED = !!A.headed, TBASE = timeBaselineFile(HEADED);
+if (HEADED && !A.launch) { console.error('bench: --headed needs --launch (it starts its own Chrome, in a window on the GPU)'); process.exit(2); }
+if (HEADED && A['bless-counts']) { console.error('bench: --headed refuses --bless-counts (the committed counts come from the usual headless run)'); process.exit(2); }
 if (!LIST.length) { console.error('bench: no scenario matches --only ' + A.only + ' (have ' + SCENARIOS.map((s) => s.id).join(', ') + ')'); process.exit(2); }
 if (!fs.existsSync(path.join(REPO, BUILD))) { console.error(`bench: ${BUILD} not found: run npm run build first`); process.exit(2); }
 const OUT = path.resolve(A.out || path.join(REPO, 'out', 'bench', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)));
@@ -46,11 +53,11 @@ const RANGES = lineMap(parts, three);
   if (!html.startsWith(parts[0].text) || html.length < head) { console.error('bench: build/ does not match ' + BUILD + ': run npm run build first'); process.exit(2); }
 }
 
-if (A.launch) await job.launch(PORT, SRV, A.profile);
+if (A.launch) await job.launch(PORT, SRV, A.profile, HEADED ? { DC_GL: 'gpu', DC_HEADED: '1' } : undefined);
 
 fs.mkdirSync(OUT, { recursive: true });
 const C = await connect(PORT);
-const result = { version: gameVersion(), build: BUILD, date: new Date().toISOString(), frames: FRAMES, rd: null, webgl: null, scenarios: [] };
+const result = { version: gameVersion(), build: BUILD, date: new Date().toISOString(), mode: HEADED ? 'headed-gpu' : 'headless', frames: FRAMES, rd: null, webgl: null, scenarios: [] };
 const loads = [];
 
 for (const sc of LIST) {
@@ -110,8 +117,8 @@ result.load = stats(loads);
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(result, null, 1));
 const cur = Object.fromEntries(result.scenarios.filter((s) => !s.error).map((s) => [s.id, s]));
 if (A['bless-counts']) fs.writeFileSync(COUNT_BASELINE, JSON.stringify({ _doc: 'Counts of the stable bench scenarios (tools/bench/report.mjs): the same on any machine. Rewritten by bench.mjs --bless-counts.', version: result.version, scenarios: countBaseline(result) }, null, 1) + '\n');
-if (A['save-baseline']) { fs.mkdirSync(path.dirname(TIME_BASELINE), { recursive: true }); fs.writeFileSync(TIME_BASELINE, JSON.stringify(timeBaseline(result), null, 1)); }
-const flags = compare(cur, readJSON(COUNT_BASELINE, {}).scenarios, readJSON(TIME_BASELINE, null));
+if (A['save-baseline']) { fs.mkdirSync(path.dirname(TBASE), { recursive: true }); fs.writeFileSync(TBASE, JSON.stringify(timeBaseline(result), null, 1)); }
+const flags = compare(cur, readJSON(COUNT_BASELINE, {}).scenarios, readJSON(TBASE, null));
 const md = summarize(result, flags);
 fs.writeFileSync(path.join(OUT, 'summary.md'), md);
 console.log('\n' + md);

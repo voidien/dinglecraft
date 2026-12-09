@@ -28,7 +28,8 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
 
 ## Performance (`tools/bench/`, `docs/QA.md`)
 
-- `bench.mjs`: the CPU bench of a built html, by system, file and function (`npm run bench`).
+- `bench.mjs`: the CPU bench of a built html, by system, file and function (`npm run bench`). `--headed --launch` is the
+  owner's run in a window on the GPU, with its own time baseline (agents have no display).
 - `scenarios.mjs`: what the bench measures, as in-page code.
 - `report.mjs`: a bench run as a ranked summary, compared with the baselines (`baseline.json`).
 - `soak.mjs`: the memory soak, round after round on one page (`npm run soak`).
@@ -36,7 +37,7 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
 
 ## Browser QA (`tools/qa/`)
 
-- `chrome.sh`: your own headless Chrome, muted, software WebGL by default (`DC_GL`).
+- `chrome.sh`: your own headless Chrome, muted, software WebGL by default (`DC_GL`); `DC_HEADED=1` for a window.
 - `boot_check.mjs`: the first check after a build: boots a built html and checks the page.
 - `windows_check.mjs`: plays `DINGLECRAFT.html` from a `file://` page, for the Windows runner.
 - `lib/cdp.mjs`: the shared CDP client every rig uses; `lib/paths.mjs`: the rigs' repo paths.
