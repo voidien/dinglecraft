@@ -99,6 +99,31 @@ build's line map. `--only a,b` picks scenarios; `--frames N` sets the pass lengt
 - **Output.** `out/bench/<time>/result.json` and `summary.md`; `node tools/bench/report.mjs <result.json>` redoes the
   summary. `tests/repo/r_bench.js` checks the arithmetic and the scenario list without a browser.
 
+## The memory soak
+
+`npm run soak -- --launch` (`tools/bench/soak.mjs`) looks for memory the game never gives back. It uses one page and
+never reloads it, so nothing is lost between rounds. On the bench's seeded world and fixed clock it plays the same round
+again and again (`--rounds N`, 8 by default, 40 at most). A round flies 20 chunks out and back, visits the Nether, the
+Aether and Puppet Purgatory, turns Hyperreal tier 0 on and off, spawns and kills 30 mobs, and saves and reloads the
+world. A phase that throws is listed and skipped. One round takes about 45 s here. It is one heavy job (the same lock,
+shared with the bench through `tools/bench/heavy.mjs`) and never runs in CI.
+
+- **What it reads.** After every round it forces a garbage collection, then reads:
+  - the JS heap;
+  - three.js memory (geometries, textures, programs);
+  - scene nodes, entities, chunks and DOM nodes;
+  - the size of every top-level `Map`, `Set` and empty array the game declares. These are found in `src/` in ORDER
+    order (`report.mjs` `collections()`), so a new system is covered without editing the tool.
+
+  Heap figures without a forced collection count garbage too: the bench's heap column climbs from page to page for
+  that reason.
+- **The leak rule** (`report.mjs` `growth()`). Rounds 0 and 1 are warm-up: caches fill and shaders compile. After
+  them, a value that rises in at least three steps of four, by 2 MB of heap or 3 of a count overall, is a probable
+  leak. A cache that fills and stays, or a count that goes up and down with what is near, is not.
+- **Output.** `out/bench/<time>/soak.json` (every reading, every round) and `soak.md` (the probable leaks, then a
+  table of the main readings per round). `tests/repo/r_bench.js` checks the discovery, the rule, the summary and the
+  page code without a browser.
+
 ## Rules of thumb
 
 - **Put `tp:'og'` back** when you finish. `vx_vox_settings` is shared by every page on the same origin, so a saved
