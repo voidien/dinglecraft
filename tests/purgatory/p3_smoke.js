@@ -364,7 +364,7 @@ boot.run(async()=>{
   /* ===== 19. ambient spawning: caps 8 / 12 / 8, exclusion zones, never an overworld mob ===== */
   {heal();tp(SITE.x,SITE.z);wipe();const P=V.P;P.mode='c';V.GR.mobSpawn=true;
     /* where each mob spawned, read on its first frame: a Rubber Hen spawned 28 m out can wander inside 16 m before the check */
-    const SP=new WeakMap(),tagSp=()=>{for(const e of V.entities)if(e.t==='mob'&&!e.dead&&!SP.has(e))SP.set(e,[e.x,e.z]);};
+    const SP=new WeakMap(),ALL=[],tagSp=()=>{for(const e of V.entities)if(e.t==='mob'&&!e.dead&&!SP.has(e)){SP.set(e,[e.x,e.z]);ALL.push(e);}};
     const H=()=>V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&e.hostile&&!V.MOBT[e.mt].pnc).length;
     const Pa=()=>V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&!e.hostile&&!V.MOBT[e.mt].pnc).length;
     let maxH=0,maxP=0;PS().biomeO='swamp';for(let i=0;i<1400;i++){step(1);tagSp();maxH=Math.max(maxH,H());maxP=Math.max(maxP,Pa());}
@@ -373,7 +373,22 @@ boot.run(async()=>{
     ok('BLACKOUT: the Hands come up and the cap rises to 12 (max '+mb+')',mb>8&&mb<=12+5);
     /* pmNoSpawn tests the cell corner and the mob stands at its centre (up to 0.71 m nearer), so the bound is 15 m */
     const spD=e=>{const s=SP.get(e)||[e.x,e.z];return Math.hypot(s[0]-MPC.MARK[0],s[1]-MPC.MARK[2]);};
-    const nearL=V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&/^pg/.test(e.mt)&&!V.MOBT[e.mt].npc&&spD(e)<15);
+    /* the edge itself. From the Woods site (57 m out) the 14-36 m ring never reaches the Mark, and while the Demolitionist is
+       unbeaten his arena's 40 m zone covers everything south of z -119, most of the Mark's circle. So beat him (for this
+       phase only) and stand on the Mark: the ring's inner 2 m (14-16) is refused and 16-22 m is a quarter of its tries.
+       Hens in the Kitchen, then the Hands in a Palace BLACKOUT */
+    const pgA=()=>ALL.filter(e=>!e.bot&&/^pg/.test(e.mt)&&!V.MOBT[e.mt].npc),n0=pgA().length,bd0=MP().dead.bomber;MP().dead.bomber=1;
+    for(const [bio,cue] of [['kitchen','show'],['palace','blackout'],['palace','blackout'],['palace','blackout']]){
+      wipe();PS().biomeO=bio;PS().cueO=cue;tp(MPC.MARK[0],MPC.MARK[2]);for(let i=0;i<1400;i++){step(1);tagSp();}}
+    MP().dead.bomber=bd0;tp(SITE.x,SITE.z);
+    /* a hen or a Hand stands on its ring cell's centre (it moves well under half a block in its first frame), so the cell it
+       stands in is the cell pmNoSpawn tested: that is held to the full 16 m */
+    const edgeA=pgA().slice(n0).filter(e=>/^pg(?:hen|hand)$/.test(e.mt)),
+      cellD=e=>{const s=SP.get(e);return Math.hypot(Math.floor(s[0])-MPC.MARK[0],Math.floor(s[1])-MPC.MARK[2]);},
+      edgeN=edgeA.filter(e=>spD(e)<20).length,inN=edgeA.filter(e=>cellD(e)<16);
+    ok('standing on the Mark: hens and Hands spawn right at its 16 m edge ('+edgeN+' of '+edgeA.length+' within 20 m, nearest '+(edgeA.length?Math.min(...edgeA.map(spD)).toFixed(1):'-')+' m)',edgeN>=1);
+    ok('...and none on a ring cell inside 16 m'+(inN.length?' ('+inN.map(e=>e.mt+'@'+cellD(e).toFixed(1)).join(' ')+')':''),edgeA.length>=10&&inN.length===0);
+    const nearL=ALL.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&/^pg/.test(e.mt)&&!V.MOBT[e.mt].npc&&spD(e)<15);
     const owL=V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot&&!V.MOBT[e.mt].pmob);
     ok('never an overworld mob in purgatory; none spawned within 16 m of the Mark'+(nearL.length||owL.length?' ('+nearL.concat(owL).map(e=>{const s=SP.get(e)||[e.x,e.z];return e.mt+'@'+s[0].toFixed(0)+','+s[1].toFixed(0);}).join(' ')+')':''),owL.length===0&&nearL.length===0);
     PS().cueO='show';PS().biomeO='woods';wipe();let mp=0;for(let i=0;i<1600;i++){step(1);mp=Math.max(mp,Pa());}
