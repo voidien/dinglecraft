@@ -368,8 +368,9 @@ An id collision once silently broke a gun for two versions. **Grep before you al
 - **The Malgorath Update** (assigned only in `malgorath/m0_contract.js`): no new block, no new tile; item 365
   Malgorath's Jaw; mob type `'demon'` kept, plus never-saved `mgeye`, `mgpart`, `mgmorsel`, `mghusk`, `mgbloat`.
 - **Next free** (measured on the v6.3 build: blocks and items share one id space, and block ids must stay below 256):
-  block ids 217, 218, 219, 248, 249 (212 stays undefined on purpose); item ids 309, 339, then 366 and up. Everything
-  else from 1 to 365 is taken, including the 97-148 range the older notes called free.
+  block ids 217, 218, 219, 248, 249 (212 stays undefined on purpose); item ids 309, 339, then 367 and up. Everything
+  else from 1 to 366 is taken, including the 97-148 range the older notes called free.
+- **Void Mode ships** (`src/ships/`): item 366 Ship Wand (`IT.SHIP_WAND`, `sh_wand.js`).
 
 ## 8. Persistence
 

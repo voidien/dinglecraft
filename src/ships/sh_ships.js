@@ -143,5 +143,6 @@ function shipClearAll(){
   for(const s of SHIPS.list){for(const ch of s.grid.chunks.values())if(ch.meshes)for(const m of ch.meshes)m.geometry.dispose();scene.remove(s.group);}
   SHIPS.list.length=0;for(const k in SHIPS.worlds)delete SHIPS.worlds[k];SHIPS.acc=0;SHIPS.next=1;
   frameTickRemove('ships');
+  shipSelClear();   /* the Ship Wand's box (sh_wand.js) */
 }
 VOX_EX.push({SHIPS,SHIP_MAX,SHIP_SIDE,SHIP_DT,shipGrid,shipLift,shipAdd,shipB64,shipUnB64,shipSaveFields,shipLoad,shipRemesh,shipEuler,shipPlace,shipTick,shipClearAll});

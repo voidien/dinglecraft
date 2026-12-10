@@ -1,0 +1,1 @@
+- SHIP WAND: point, click, click again, and a chunk of the world becomes a ship. Right-click two corners, then right-click inside the glowing box and up to 4,096 blocks rip loose and fall over in a heap. Steering is coming. Gravity is already here. Creative only, for now.

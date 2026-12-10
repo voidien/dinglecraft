@@ -7,7 +7,9 @@
    - Ships in the world (sh_ships.js): shipLift turns a 3x3x3 stone cube in the air into a ship (the cells become air, the
      grid is drawn by the game's mesher, the ships' frame tick starts), which falls under the game's gravity, lands and
      sleeps, its group following the body; shipEuler turns as the quaternion does; an empty box, a side over 64, more than
-     4,096 blocks and a block with contents are refused with the world untouched; a new world clears the ships. */
+     4,096 blocks and a block with contents are refused with the world untouched; a new world clears the ships.
+   - The Ship Wand (sh_wand.js): corner, opposite corner, a right-click inside lifts (through doUse too); outside starts a
+     new box; sneak clears; a side over 64 and a chest are refused, saying why; no recipe makes it. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -122,6 +124,46 @@ ok('...and the modules\' own helpers stay inside them (no top-level v3, qmul, wo
   const bad = rt(s2); bad.ships[0].b = '@@@@'; bad.ships.push({ d: 'nowhere', x: [0, 0, 0], q: [1, 0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], z: 0, b: s2.ships[1].b }, null, { d: 'over' });
   let threw = null; try { V.applySave(bad); } catch (e) { threw = e; }
   ok('a ship entry that does not read is skipped, not thrown on (1 of 5 loads)', !threw && V.SHIPS.list.length === 1);
+}
+
+/* 5: the Ship Wand (sh_wand.js) */
+step(40);   /* the chunks around the player, back after the loads above */
+{ const P = V.P, B = V.B, d = V.DEFS[366], S = V.SHIP_SEL;
+  ok('the Ship Wand is item 366 (IT.SHIP_WAND), one to a stack, used with right-click, with its own icon', !!d && d.item === true && d.name === 'Ship Wand' && V.IT.SHIP_WAND === 366 && d.stack === 1 && typeof d.puse === 'function' && typeof d.ipaint === 'function');
+  ok('...and no recipe makes it (creative only for now)', !V.RECIPES.some((r) => r.o === 366));
+  const x0 = Math.floor(P.x) - 10, z0 = Math.floor(P.z) - 10;
+  let top = 79; while (top > 0 && !V.solidAt(x0 + 1, top, z0 + 1)) top--;
+  const y0 = top + 10, box = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { V.setBlock(x0 + i, y0 + j, z0 + k, B.STONE); box.push([x0 + i, y0 + j, z0 + k]); }
+  const use = (x, y, z, sneak) => { P.sneak = !!sneak; const r = d.puse({ id: 366, count: 1 }, x == null ? null : { x, y, z }, 0.016, true); P.sneak = false; return r; };
+  const said = () => V.SHIPS.said || '', n0 = V.SHIPS.list.length;
+  const r1 = use(x0, y0, z0);
+  ok('a right-click on a block sets the first corner, drawn as a 1x1x1 box (' + said() + ')', r1 === true && String(S.a) === String([x0, y0, z0]) && S.b === null && !!S.mesh && S.mesh.visible && Math.abs(S.mesh.scale.x - 1.04) < 1e-9 && /first corner/.test(said()));
+  use(x0 + 2, y0 + 2, z0 + 2);
+  ok('a right-click on another sets the opposite corner, says the size and draws the box (' + said() + ')', String(S.b) === String([x0 + 2, y0 + 2, z0 + 2]) && /3 x 3 x 3 box/.test(said()) && [S.mesh.scale.x, S.mesh.scale.y, S.mesh.scale.z].every((v) => Math.abs(v - 3.04) < 1e-9) && Math.abs(S.mesh.position.x - (x0 + 1.5)) < 1e-9);
+  use(x0 + 6, y0, z0);
+  ok('a right-click outside the box starts a new one', String(S.a) === String([x0 + 6, y0, z0]) && S.b === null && V.SHIPS.list.length === n0);
+  use(x0 + 6 + 64, y0, z0);
+  ok('an opposite corner making a side over 64 is refused and the first corner kept (' + said() + ')', /Too big/.test(said()) && S.b === null && String(S.a) === String([x0 + 6, y0, z0]));
+  use(null, null, null, true);
+  ok('sneak + right-click clears the box', S.a === null && S.b === null && !S.mesh.visible);
+  /* a chest in the box: refused, nothing moves */
+  const cx = x0 + 1, cy = y0 + 4, cz = z0 + 1; V.setBlock(cx, cy, cz, B.CHEST); V.ensureBE(cx, cy, cz, 'chest');
+  use(cx, cy, cz); use(cx + 1, cy, cz); use(cx, cy, cz);
+  ok('a box holding a chest is not lifted, and says why (' + said() + ')', /contents/.test(said()) && V.SHIPS.list.length === n0 && V.getBlock(cx, cy, cz) === B.CHEST && !!S.b);
+  use(x0, y0, z0); use(x0 + 2, y0 + 2, z0 + 2); use(x0 + 1, y0 + 1, z0 + 1);
+  const s = V.SHIPS.list[V.SHIPS.list.length - 1];
+  ok('a right-click inside the box lifts it into a ship of 27 blocks, leaves air and clears the box (' + said() + ')', V.SHIPS.list.length === n0 + 1 && s.n === 27 && box.every(([x, y, z]) => V.getBlock(x, y, z) === B.AIR) && S.a === null && !S.mesh.visible && /27 blocks/.test(said()));
+  /* the whole path: the wand held, a right-click aimed at the ground under the player */
+  let gy = 79; const gx = Math.floor(P.x), gz = Math.floor(P.z); while (gy > 0 && !V.solidAt(gx, gy, gz)) gy--;
+  P.x = gx + 0.5; P.z = gz + 0.5; P.y = gy + 1; P.vx = P.vy = P.vz = 0; P.pitch = -1.55; P.sneak = false;
+  const held = P.inv[P.sel]; P.inv[P.sel] = { id: 366, count: 1 };
+  const doUse = V.doUse();   /* the export hands out the function */
+  V.MB.r = false; doUse(0.016); V.MB.r = true; doUse(0.016); V.MB.r = false;
+  ok('held and right-clicked at the ground, the wand sets its first corner there (through doUse)', String(S.a) === String([gx, gy, gz]));
+  P.inv[P.sel] = held;
+  V.shipClearAll();
+  ok('clearing the ships (a new world, a load) clears the wand\'s box too', S.a === null && !S.mesh.visible);
 }
 
 boot.done ? boot.done() : null;
