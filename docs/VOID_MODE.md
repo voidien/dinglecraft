@@ -99,6 +99,8 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   (#109), flush faces (#111) and shock propagation (#112). Step 7: fixed and hinge joints (#113). Step 8: islands
   (#114). Step 9: the solve order, from the ground up (#119). Step 10: friction in a cone (#121). Block edits wake the sleepers near them: `wakeAt` (#122). Blocks placed or broken aboard: `reshape` (#124). A ship broken in two splits: `pieces` (#126). Edges crossing between ships: ridge contacts (#128, on by default since #133). The physics is pinned by a step hash (#135) and timed by `tools/spike/bench32.mjs` (#136). The full write-up: `docs/SHIP_PHYSICS.md` (how it works, the maths, every measurement, the knobs, the limits,
   Phase 4).
-- **Phase 4** (the answers above): the ship physics is game source, `src/ships/` (#139).
+- **Phase 4** (the answers above): the ship physics is game source, `src/ships/` (#139). Ships in the world (#140):
+  `shipLift` turns a box of blocks into a ship with its own block grid, drawn by the game's mesher, that falls and lands
+  (no Helm, no wand and no saving yet: the next stages).
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4); its gaps (ship
   against ship, joints, islands) are closed, and `docs/SHIP_PHYSICS.md` section 14 says how it joins. The height (160 in space), the story and the names are picked (above).
