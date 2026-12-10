@@ -48,6 +48,7 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
+| `tools/spike/bench32.mjs` | the 32-ship bench in toy worlds (pile, flight, collisions; section 11.1), a tool like the two above, not one of the four modules; `--base <dir>` runs another checkout beside it | 6 KB |
 | `tests/repo/r_spike.js` | 61 checks on toy worlds, no boot | 49 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 85 KB before any
@@ -641,7 +642,7 @@ All in node 26 on one machine, 3 runs each unless stated, except the browser tab
 
 ### 11.1 Where the body stands (main after #114)
 
-The 32-ship target, in toy worlds (`worldStep`, scratch bench):
+The 32-ship target, in toy worlds (`worldStep`; the scratch bench these came from is now `tools/spike/bench32.mjs`):
 
 | Scenario | Mean ms a frame | p99 |
 |---|---|---|
@@ -652,7 +653,10 @@ The 32-ship target, in toy worlds (`worldStep`, scratch bench):
 | 32 resting skiffs | 0.001 | |
 
 These are with ridges off. With ridges on, the default since #133, the pile sleeps at frame 784, at about 2.9 ms a
-frame awake against 2.1 (section 12).
+frame awake against 2.1 (section 12). `bench32.mjs` with the defaults after #135 (node 26, 3 runs): the pile, frames
+60-400, 2.85-3.07 ms mean, p99 7.9-8.9; seed 3 asleep at frame 784, seed 42 at 918 (up to 554 and 416 pair
+contacts); flight 0.33-0.35 (p99 0.39-0.43); collisions 0.32-0.33 (p99 0.47-0.52). The ridges roughly double the
+pile's p99, still about half a 60 fps frame at worst.
 
 A frame at 60 fps is 16.7 ms: 32 ships piled and awake use under a tenth of it on average and about a quarter in the
 worst frames.
@@ -930,11 +934,14 @@ Exit 0 means the suite failed with the fault, as it should. Two lessons from doi
   Rapier installed (`npm install --prefix out/spike --no-save @dimforge/rapier3d-compat@0.21.0`) it runs Rapier too.
 - `node tools/spike/stairs.mjs [--frames N]`: the stairs tables of step 4, custom against Rapier (about 4 s for the
   custom body alone, 20 s with Rapier); `--frames 1200` runs each drop 20 s, to tell a slow settle from a slide.
+- `node tools/spike/bench32.mjs [--json] [--runs N] [--base <dir>]` (about 13 s): the 32-ship toy-world table of
+  section 11.1 with the defaults, as ranges over the runs; `--base` takes another checkout's root (a worktree of
+  `origin/main`) and runs its modules in the same process, run for run, for before and after numbers.
 
 ### 13.3 How the steps were measured
 
-These patterns were scratch scripts outside the repo; they are worth keeping in mind (and are an idea for the owner: a
-committed `tools/spike/` bench of the 32-ship scenarios).
+These patterns were scratch scripts outside the repo; they are worth keeping in mind (the 32-ship bench is now
+`tools/spike/bench32.mjs`, and its `--base` does the before and after below).
 
 - **The step hash.** A refactor that should not change the physics (step 1's typed arrays, the shared
   `terrainContacts`, the flush-face masks on the terrain path) is checked by running seeded drops of several shapes and

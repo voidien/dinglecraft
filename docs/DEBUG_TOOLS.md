@@ -41,6 +41,7 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
   (`tools/spike/rigid.mjs`) and on Rapier (installed only under `out/spike/`), and the chunk loader's speed ceiling
   (`docs/VOID_MODE_SPIKE.md`).
 - `tools/spike/stairs.mjs`: random cube drops onto toy staircases, the custom body against Rapier from the same starts (how many come to rest; `--frames N` for longer drops)
+- `tools/spike/bench32.mjs`: the 32-ship physics bench in toy worlds (a pile in a pit, flight, head-on collisions), mean and p99 ms a frame and the frame the pile sleeps; `--base <dir>` runs another checkout's modules beside it for before and after (`docs/SHIP_PHYSICS.md` 11.1)
 
 ## Browser QA (`tools/qa/`)
 
