@@ -1,0 +1,1 @@
+- STAGE DOOR MANNERS: the Stage Door no longer clears your builds to make room for itself. It picks a spot nobody built on, and when it has to squeeze in, it squeezes in around your walls.
