@@ -1,0 +1,1 @@
+- THE OTHERS GET A RULE: the torches that go out at night, the someone underground who looks a lot like you and the notes nobody wrote are now a game rule. New worlds start without them (tick The Others on Create New World if you miss them), old worlds keep them, and the Debug Menu can show them out mid-knock.
