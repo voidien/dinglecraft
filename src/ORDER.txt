@@ -83,6 +83,12 @@ features/replay.js
 features/p51_prop_plane.js
 features/p52_big_dingle.js
 
+# Void Mode: ships. The ship physics (tools/spike/ loads these files as its bench); each file is one object, SHP_*
+ships/sh_rigid.js
+ships/sh_broad.js
+ships/sh_joints.js
+ships/sh_world.js
+
 # PART 53: AI players
 ai_players/a1_core.js
 ai_players/a2_world.js
