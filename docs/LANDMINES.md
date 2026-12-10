@@ -104,7 +104,8 @@ Grep for names with `tools/grep-safe.sh`.
   are read through it once and re-saved under the new keys; the banned-names scan (`tests/repo/r_ipscan.js`) fails on
   any old name anywhere else.
 - **Purgatory mobs (`pmob:1`) are never saved**; bosses respawn from `MP`. All purgatory state is the one saved object
-  `MP` (written only when it differs from `mpDefault()`), plus `ENT_STASH`.
+  `MP` (written only when it differs from `mpDefault()`). `ENT_STASH` (every dimension's stashed entities) is saved by the
+  core (`entStashSave`/`entStashLoad` in `p37_dimensions.js`), not by PART 55.
 - **Every purgatory timer runs on `MP.clock`** (it stops in the overworld and during purgatory cutscenes), never on
   `Date.now` or `timeOfDay`.
 - Inside purgatory the core HUD nulls `P.deathPos` as soon as Dan lies on it, and `respawn()` moves the player before the

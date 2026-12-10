@@ -79,6 +79,7 @@ function snapshot(name){
     infkill:[...INFKILL],
     valkill:[...VALKILL],
     ...mpSaveFields(),
+    ...entStashSave(),
     aseen:[...ASEEN],
     pseen:[...PSEEN],
     wdseen:[...WDSEEN],
@@ -182,7 +183,7 @@ function applySave(d){
   NSEEN.clear();NPEND.length=0;for(const v of (d.nseen||[]))NSEEN.add(v);
   INFKILL.clear();for(const v of (d.infkill||[]))INFKILL.add(v);
   VALKILL.clear();for(const v of (d.valkill||[]))VALKILL.add(v);
-  mpLoad(d.mp,d.stash);
+  entStashLoad(d.stash);mpLoad(d.mp);
   ASEEN.clear();APEND.length=0;for(const v of (d.aseen||[]))ASEEN.add(v);
   PSEEN.clear();for(const v of (d.pseen||[]))PSEEN.add(v);
   WDSEEN.clear();for(const v of (d.wdseen||[]))WDSEEN.add(v);

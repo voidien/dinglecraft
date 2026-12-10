@@ -1,0 +1,5 @@
+## What changed (2026-12-10, fix-ent-stash-core)
+
+The entity stash of every dimension (`ENT_STASH`: the mobs, drops and vehicles left behind on a dimension change, Nether and Aether included) is now saved and loaded by the core: `entStashSave()` and `entStashLoad()` beside `ENT_STASH` in `src/world/p37_dimensions.js`, called from `snapshot()` and `applySave()`. Until now only Puppet Purgatory's `mpSaveFields`/`mpLoad` did it, so switching PART 55 off or removing it would have silently dropped Nether and Aether stashes from saves (`docs/CONTENT_AUDIT.md` §3.2, §5). This is the first prep change of the content cleanup's Phase 2.
+
+The save format is unchanged: the same `stash` key, written only while a stash is not empty, in the same place (right after `mp`). Old saves load as before. New checks at the end of `tests/world/w_dims.js`: no stash key when nothing is stashed; a Nether stash is written and comes back on load; the core saves and loads it and `mpSaveFields` no longer touches it. The last two were seen to fail with the core load removed. `p0_smoke`, `p8_saves`, `c0_smoke` and the purgatory statics pass unchanged.

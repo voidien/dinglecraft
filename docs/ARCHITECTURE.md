@@ -292,7 +292,7 @@ Malgorath hunks (`hrMgGrade`, `hrMgSun`, a light mirror).
 ### Puppet Purgatory (PART 55, `src/purgatory/`)
 
 A Stage Door appears in the overworld; inside is a whole dimension with its own blocks, items, crafting, mobs, NPCs,
-three headliner bosses and an exit. All state is one saved object `MP` (plus `ENT_STASH`), written only once it differs
+three headliner bosses and an exit. All state is one saved object `MP` (`ENT_STASH`, the stashed entities of every dimension, is the core's: `entStashSave`/`entStashLoad`), written only once it differs
 from `mpDefault()`. Every purgatory timer runs on `MP.clock`, never on wall time. Purgatory mobs (`pmob:1`) are never
 saved. Packages: P0 contract, entry and guide; P1 world, rules and audio; P2 items, crafting, gear and tiles; P3 mobs and
 NPCs; P4 the headliners and the Strike; P5 the bots inside.
@@ -388,7 +388,7 @@ Anything stateful has to be wired into **three places**, or it silently vanishes
   `tgrSave` in `ui/p07g_title.js`); client settings (render distance, texture pack, sound, the FOV, sensitivity and volume
   sliders, the player's name `pn`) are global, in `vox_settings`. `loadSettings` is async: the title waits for its promise
   (`SETTINGS_P`) before it asks for a name or starts the menu music.
-- The updates each save **one object, only when it is not the default**: `MP`/`ENT_STASH` (purgatory), `save.cr`
+- The updates each save **one object, only when it is not the default**: `MP` (purgatory; the core saves `ENT_STASH` as `save.stash`), `save.cr`
   (creativity, restored by `crLoad` right after `resetWorld()` inside `applySave`), `save.mg` (Malgorath, `mgLoad` then
   `mgLoadDemon`). A world that never used an update saves exactly like the version before it.
 - **Old saves must always load.** `applySave` defaults every missing field. Each update's patch notes tell players to keep
