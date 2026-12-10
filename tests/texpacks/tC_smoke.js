@@ -108,10 +108,15 @@ boot.run(async()=>{
   step(60);ok('all corpses finish',V.hrCorpseCount()===0);
 
   /* ---- a boomer that detonates leaves no corpse ---- */
+  /* the blast lands beside Dan, where the zombies stand (hp 19-20 against up to 22) and the cow wanders: a bystander that
+     died added a corpse that is not the boomer's, and both corpse counts below failed (CI: main on 2026-12-08, PR 139). An hp floor
+     keeps the bystanders alive through it. */
+  const bystanders=V.entities.filter(e=>e.t==='mob'&&!e.dead&&!e.bot);for(const e of bystanders)e.pfloor=1;
   V.P.hp=20;V.spawnMob('boomer',...near(1.8,0));const bm=V.entities[V.entities.length-1];
   const br=recOf(bm.hrM.hr.root),bmH=bm.hrM;let maxFuse=0,strobe=false;
   for(let i=0;i<120&&!bm.dead;i++){step(1);if(br.last)maxFuse=Math.max(maxFuse,br.last.fuse);if(!bm.dead&&bm.mats.some(m=>m.emissive.r>0.6))strobe=true;if(V.P.hp<8)V.P.hp=20;}
   ok('the boomer fused (s.fuse rose) with the white strobe on its own materials',maxFuse>0.5&&strobe);
+  for(const e of bystanders)e.pfloor=null;
   ok('the detonation leaves no corpse and frees the model',bm.dead&&V.hrCorpseCount()===0&&FAKE.disposed.has(bmH.hr.mats[0]));
 
   /* ---- AI players ---- */

@@ -18,6 +18,11 @@
   `docs/VOID_MODE.md` (the answers, Progress), `HANDOFF.md` item 3.
 - A hot spot: `src/ORDER.txt` gains a "Void Mode: ships" block. The owner said to go on without an orchestrator, so this
   PR makes the edit itself.
+- A flake fixed at its root: `tC_smoke`'s boomer goes off beside Dan, where two zombies stand (hp 19 and 20 against up to
+  22) and the cow wanders. A bystander that died left a corpse that was not the boomer's, so "the detonation leaves no
+  corpse" and "a bot death leaves a corpse" both failed (CI on `main` 2026-12-08, and this PR's first run). Moving the cow
+  into the blast reproduced both failures every time. The bystanders now get an hp floor (`e.pfloor`, the game's own) for
+  the blast, and the suite passes with the cow forced into it, 93 of 93.
 
 ## Decisions pending (for the owner)
 
