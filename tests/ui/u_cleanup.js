@@ -2,7 +2,9 @@
    1 The Others (part50's tickHorror: the night torch blackout, the underground twin, the notes): a game rule, on in GR_DEF so a
      world saved before it keeps them, unticked on Create New World. Off, no event starts and the dice still roll as before
      (og_trace counts them); one under way ends, from tickHorror and from the Debug Menu's grToggle.
-   2 The Guilt Ghosts' lines: the two that teased the Snail are rewritten (the owner's picks); still twenty, none about him. */
+   2 The Guilt Ghosts' lines: the two that teased the Snail are rewritten (the owner's picks); still twenty, none about him.
+   3 Jump scares: the slider stays as an opt-in; a world saved before the cleanup (no jscV in its rules) loads with it at 0, once,
+     through applySave and through the Load World rules editor (tgrOpen, tgrSave), and a slider raised after that stays raised. */
 'use strict';
 const boot=require('../lib/c_boot.js'),{ok,skip}=boot;
 const fs=require('fs'),path=require('path');
@@ -60,6 +62,22 @@ boot.run(async()=>{
   {const L=V.GHOST_LINES;
     ok('twenty ghost lines, none about the Snail or the slow one',L.length===20&&!L.some(s=>/snail|slow one|closer/i.test(s)));
     ok('the two new lines are there',L.includes('I left you a review. One star. The star is also dead.')&&L.includes('Do you hear that? It is my mother. She is very disappointed in you.'));}
+
+  /* ===== 3. jump scares in old worlds ===== */
+  {const old=V.snapshot('cleanup');old.gr.jsc=40;delete old.gr.jscV;V.applySave(old);GR.mobSpawn=false;step(10);
+    ok('a world saved before the cleanup with the slider at 40 loads with it at 0',GR.jsc===0&&GR.jscV===1);
+    GR.jsc=60;const now=V.snapshot('cleanup');ok('its next save carries jscV',now.gr.jscV===1&&now.gr.jsc===60);
+    V.applySave(now);step(10);ok('a slider raised after the cleanup stays raised (the opt-in)',GR.jsc===60);
+    const d69=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8'));d69.gr=Object.assign({},d69.gr,{jsc:50});
+    ok('the 6.9 fixture has no jscV (the rig)',!('jscV' in (JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8')).gr||{})));
+    V.applySave(d69);GR.mobSpawn=false;step(10);ok('a shipped 6.9 world with the slider at 50 loads with it at 0',GR.jsc===0);
+    ok('grLoad with no rules at all gives the defaults, slider at 0',V.grLoad(null).jsc===0&&V.grLoad(null).jscV===1);
+    {let r=null;try{r=[V.grLoad(5),V.grLoad('x')];}catch(e){r=null;}
+      ok('corrupt saved rules (a number, a string) give the defaults instead of throwing',!!r&&r.every(o=>o.jsc===0&&o.others===true));}
+    const ed=JSON.parse(JSON.stringify(old));ed.gr.jsc=70;delete ed.gr.jscV;await global.storage.set('vxw:jscold',JSON.stringify(ed));
+    await V.tgrOpen('jscold');await V.tgrSave();
+    const back=JSON.parse((await global.storage.get('vxw:jscold')).value);
+    ok('the Load World rules editor applies it too (it never stamps jscV over a raised slider)',back.gr.jsc===0&&back.gr.jscV===1);}
 
   {const d=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8'));GR.others=false;V.applySave(d);GR.mobSpawn=false;GR.snail=false;step(30);
     ok('a world saved by the shipped 6.9 loads with The Others on',GR.others===true);}

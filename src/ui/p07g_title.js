@@ -81,7 +81,7 @@ const TGR={name:null,save:null};
 async function tgrOpen(name){
   try{
     const r=await window.storage.get('vxw:'+name);if(!r)throw 0;
-    const d=JSON.parse(r.value),g=Object.assign(GR_DEF(),d.gr||{});TGR.name=name;TGR.save=d;
+    const d=JSON.parse(r.value),g=grLoad(d.gr);TGR.name=name;TGR.save=d;
     const w=$('tgr_world');if(w)w.textContent=name;
     const box=$('tgr_list');box.innerHTML='';
     for(const [k,n,desc] of GR_LABELS){if(typeof g[k]!=='boolean')continue;
@@ -95,7 +95,7 @@ async function tgrOpen(name){
 }
 async function tgrSave(){
   if(!TGR.save)return tmShow('load');
-  const g=Object.assign(GR_DEF(),TGR.save.gr||{});
+  const g=grLoad(TGR.save.gr);
   for(const inp of $('tgr_list').querySelectorAll('input[data-k]'))g[inp.getAttribute('data-k')]=!!inp.checked;
   TGR.save.gr=g;
   try{await window.storage.set('vxw:'+TGR.name,JSON.stringify(TGR.save));showToast('Game rules saved for "'+TGR.name+'"');}

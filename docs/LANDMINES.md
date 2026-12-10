@@ -33,6 +33,10 @@ Grep for names with `tools/grep-safe.sh`.
 - **Recipes render icons for every ingredient when the crafting screen opens.** Define an item before any recipe that
   uses it, and use the `tiles`/`toolClass` fields (not `tile`/`tool`), or the icon renderer crashes.
 - **`setBlock` above y≈76 does nothing**, and nothing happens in an unloaded chunk either.
+- **A saved world's game rules go through `grLoad(d.gr)`** (`src/ui/p27_debug_gamerules_settings.js`), never a bare
+  `Object.assign(GR_DEF(),d.gr)`: `applySave` and the Load World rules editor both use it. It sets the jump-scare slider
+  to 0 for a world saved before the 2026-12 cleanup (no `jscV`); merging with `GR_DEF` first would stamp `jscV` and skip
+  that, so a new reader of saved rules must call it too.
 - **A chunk is meshed only once all eight chunks around it exist** (`updateChunks`, Void Fork 0.1): block data is
   generated one ring beyond the render distance, and that ring has blocks but no mesh. A chunk you create yourself
   (`createChunk`, `forceChunksNear`) still marks its four neighbours dirty. Code that looks for meshes at the edge of the
