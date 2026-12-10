@@ -202,6 +202,11 @@ function unstashEnts(){
   }
   ENT_STASH[DIM]=[];
 }
+/* the stashed entities of every dimension are saved by the core: save.stash, written only while one is not empty, so a world
+   that never changed dimension saves as before. Until the content cleanup PART 55 (mpSaveFields/mpLoad) saved them. */
+function entStashSave(){return Object.keys(ENT_STASH).some(k=>ENT_STASH[k]&&ENT_STASH[k].length)?{stash:ENT_STASH}:{};}
+function entStashLoad(stash){if(stash&&typeof stash==='object')for(const k in stash)if(Array.isArray(stash[k]))ENT_STASH[k]=stash[k];}
+VOX_EX.push({ENT_STASH,entStashSave,entStashLoad});
 function setDim(d,x,y,z){
   if(d===DIM){
     if(P){P.x=x;P.y=y;P.z=z;P.vx=P.vy=P.vz=0;P.fallD=0;}

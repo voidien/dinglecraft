@@ -75,4 +75,22 @@ ok('one gravity: GRAV is set once, and each row has grav 1', /\bconst GRAV = 24;
 ok('the Overworld sky is the day sky; updateSky branches only away from it', D.over.sky === 'day' && sky.includes("if(DIM!=='over'){"));
 for (const d of ['nether', 'aether', 'puppet'])
   ok(d + ' sky names its updateSky branch', D[d].sky === d && sky.includes("DIM==='" + d + "'"));
+
+/* the entity stash of every dimension (mobs, drops and vehicles left behind on a dimension change) is saved and loaded by the
+   core, not by PART 55 (content cleanup, Phase 2 prep: Puppet Purgatory can be switched off without losing Nether stashes) */
+{
+  V.startNewWorld('wd-stash', '7', 's');
+  const S = V.ENT_STASH; for (const k of Object.keys(S)) delete S[k];
+  ok('a world with nothing stashed writes no stash key', !('stash' in V.snapshot('wd-s0')));
+  S.nether = [{ t: 'drop', x: 1.5, y: 40, z: 2.5, st: { id: B.STONE, count: 3 } }];
+  const d = JSON.parse(JSON.stringify(V.snapshot('wd-s1')));
+  ok('a Nether stash is written as save.stash', !!(d.stash && d.stash.nether && d.stash.nether.length === 1));
+  for (const k of Object.keys(S)) delete S[k];
+  V.applySave(d);
+  ok('...and comes back on load', !!(V.ENT_STASH.nether && V.ENT_STASH.nether[0] && V.ENT_STASH.nether[0].st.count === 3));
+  const sl = readSrc('core/p07e_save_load.js'), pc = readSrc('purgatory/p0_contract.js');
+  const mpSave = pc.slice(pc.indexOf('function mpSaveFields'), pc.indexOf('function mpReset'));
+  ok('the core saves and loads it (entStashSave, entStashLoad); PART 55 no longer touches save.stash',
+    sl.includes('...entStashSave(),') && sl.includes('entStashLoad(d.stash)') && mpSave.length > 0 && !/ENT_STASH/.test(mpSave));
+}
 boot.done();

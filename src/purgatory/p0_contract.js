@@ -54,8 +54,7 @@ var MP=mpDefault();                                /* var: hooks read it from co
 var MPF={fight:null,flinch:0,cut:false,results:false,dirty:0,giveLog:[],tick:0};   /* transient, never saved; field owners: section 6 matrix */
 var pguOn=false,presOn=false;                      /* panel-open FLAGS read by modalOpen() and the Esc chain (P0-57/58). pguOpen(page)/pguClose()
    and presOpen(stats)/presClose() are the FUNCTIONS (audit A1: a function in modalOpen()'s || chain is always truthy) */
-function mpSaveFields(){const o={};if(JSON.stringify(MP)!==JSON.stringify(mpDefault()))o.mp=MP;
-  if(Object.keys(ENT_STASH).some(k=>ENT_STASH[k]&&ENT_STASH[k].length))o.stash=ENT_STASH;return o;}
+function mpSaveFields(){const o={};if(JSON.stringify(MP)!==JSON.stringify(mpDefault()))o.mp=MP;return o;}   /* save.stash is the core's (entStashSave) */
 /* ---- old saves (Release 1.0 recast). v6.1-v6.3 worlds keyed some saved fields by the old cast names: save.dim, MP.dead,
    MP.deaths, MP.ticks, MP.life.souvenirs, the meter, MP.pm3, the Headliner Trunk entities (hn + name) and each bot's dim.
    They are read once through these aliases and re-saved under the new keys. The old names are stored ROT13 so the build
@@ -71,13 +70,12 @@ function mpLegacyKeys(m){if(!m||typeof m!=='object')return m;m=JSON.parse(JSON.s
   for(const k in MP_LEGACY_HN){mv(m.dead,k,MP_LEGACY_HN[k]);mv(m.deaths,k,MP_LEGACY_HN[k]);mv(m.ticks,k,MP_LEGACY_HN[k]);if(m.life)mv(m.life.souvenirs,k,MP_LEGACY_HN[k]);}
   mv(m,MP_LEGACY_METER,'squeak');mv(m.pm3,MP_LEGACY_PM3,'dare');
   return m;}
-function mpLoad(m,stash){const D=mpDefault();m=mpLegacyKeys(m);MP=Object.assign(D,m||{});
+function mpLoad(m){const D=mpDefault();m=mpLegacyKeys(m);MP=Object.assign(D,m||{});
   /* deep-default nested objects (old saves and partial writes never leave a field undefined) */
   for(const k of ['spawns','dead','open','deaths','cue','stats','life'])MP[k]=Object.assign(mpDefault()[k],(m&&m[k]&&typeof m[k]==='object')?m[k]:{});
   if(!MP.life.souvenirs||typeof MP.life.souvenirs!=='object')MP.life.souvenirs={};
   for(const k of ['trunks','lost','unlock','seenIng','ticks','flats','trees','bots'])if(!MP[k]||typeof MP[k]!=='object'||Array.isArray(MP[k]))MP[k]={};
   if(!Array.isArray(MP.tears))MP.tears=[];
-  if(stash)for(const k in stash)if(Array.isArray(stash[k]))ENT_STASH[k]=stash[k];
   /* a save taken between the strip and the arrival (the 4.5 s of the entry cutscene) is outside with everything in the trunk:
      undo the bank, nothing is lost. A puppet save that somehow says outside is inside. */
   if(MP.inside&&DIM!=='puppet'){mpUnbank();MP.inside=false;}
