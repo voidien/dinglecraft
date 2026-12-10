@@ -56,7 +56,7 @@ boot.run(async()=>{
   const wrong=TILES.filter((n,i)=>C.Tl[n]!==222+i);
   ok('every purgatory tile sits at its pinned slot 222+i'+(wrong.length?' ('+wrong.slice(0,4).join(',')+')':''),wrong.length===0);
   /* v6.2 (lead, CREATIVITY_PLAN.md 3.5): PART 56 registers its tiles at boot, after every top-level tile() (so 222-284 never move) */
-  const crT=V.CR_TILES?V.CR_TILES.length:0,shT=V.SHIP_HELM?V.SHIP_HELM.tiles.length:0;   /* shT: the Void Mode Helm's boot tiles (src/ships/sh_helm.js), after v6.2's */
+  const crT=V.CR_TILES?V.CR_TILES.length:0,shT=(V.SHIP_HELM?V.SHIP_HELM.tiles.length:0)+(V.SHIP_MAG?V.SHIP_MAG.tiles.length:0);   /* shT: the Void Mode Helm's and Floor Magnet's boot tiles (src/ships/), after v6.2's */
   ok('_tn is 285 after PART 55 (+ '+crT+' v6.2 tiles and '+shT+' Void Mode tiles registered at boot) and fits the 1024-slot atlas',C.tn===285+crT+shT&&C.tn<=C.ATLAS*C.ATLAS);
   ok('no pg_stub tile survives with the real P2',Object.keys(C.Tl).every(n=>!/^pg_stub/.test(n)));
   const used=new Set();for(const id in D){const d=D[id];if(!d.pg||d.item||!d.tiles)continue;const t=d.tiles;for(const n of typeof t==='string'?[t]:[t.top,t.side,t.bot])used.add(n);}

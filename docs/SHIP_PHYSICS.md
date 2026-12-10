@@ -1003,7 +1003,7 @@ times the table's factor), registered only while a ship exists; the ship is draw
 Saved with the world since #141 (`save.ships`, written only while ships exist; `shipSaveFields`, `shipLoad`). The
 Ship Wand (item 366, `src/ships/sh_wand.js`, #142) makes ships in play: a right-click on a block for one corner, one on
 another for the opposite corner, and one inside the box calls `shipLift`. The Helm (block 217, `src/ships/sh_helm.js`,
-this PR) steers: a ship with one hovers (each step its velocity eases toward the pilot's wish, the step's gravity is
+#143) steers: a ship with one hovers (each step its velocity eases toward the pilot's wish, the step's gravity is
 cancelled and its spin eases toward upright), and the pilot rides at its place in ship space, turned with the ship.
 
 **A ship's blocks.** A ship's grid holds real block ids, not just solid or air. It is a second block source beside the
@@ -1027,7 +1027,14 @@ when an explosion reaches it, and when its own blocks change. Waking one wakes i
 
 **The player aboard.** Already shown in the spike: the player lives in ship coordinates while aboard, and `moveBody` with
 the ship's block source keeps their feet on the deck through turns, pitch and bobbing (the Floor Magnet's field,
-`d1209-vm-gravity-aboard`). Stepping on and off a ship converts with `toShip` and `toWorld`.
+`d1209-vm-gravity-aboard`). Stepping on and off a ship converts with `toShip` and `toWorld`. Done (the Floor Magnet,
+block 218, `src/ships/sh_magnet.js`): a ship holding one has a field, its blocks' box 2 wider each side, 3 taller and
+1 below. In it the player's move (`updatePlayer`, one call) is the game's `moveBody` in ship space, against a source
+that gives the ship's block in a cell and the world's block at the cell's centre elsewhere; after the ships step,
+`shipAboardSeat` puts the player back at their place in ship space and turns their yaw with the ship's heading. Their
+velocity in the field is relative to the ship (its velocity is taken off on the way in and given back on the way out).
+Gravity stays the world's (ship-down only for an upright ship, which a Helm keeps), and the world itself does not
+collide inside the field beyond those sampled cells.
 
 **Speed.** 60 blocks/s everywhere for now: 1 block a frame, 4 substeps for a ship flying straight, well inside the 8
 blocks a frame the substeps guard and the chunk loader's 116 blocks/s at 30 fps (node). A cap per dimension follows a

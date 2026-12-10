@@ -12,7 +12,10 @@
      new box; sneak clears; a side over 64 and a chest are refused, saying why; no recipe makes it.
    - The Helm (sh_helm.js): block 217 and its boot tiles; a ship with one hovers; right-click takes it; W, Space, Shift and A
      move and turn the ship with the pilot on its seat; letting go is refused in the air and works near the ground;
-     clearing the ships drops the pilot. */
+     clearing the ships drops the pilot.
+   - The Floor Magnet (sh_magnet.js): block 218 and its boot tiles; its ship's field; the player stands on the deck, is
+     stopped by a block aboard, moves and turns with the ship, lets go of the Helm in the air, falls off the edge and out of
+     the field; a ship with no magnet has none; clearing the ships ends it. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -174,7 +177,7 @@ step(40);
 { const B = V.B, d = V.DEFS[217], R = V.SHP_RIGID, K = V.KEY, C = V.crCore(), T = ['sh_helm_t', 'sh_helm_s', 'sh_helm_b'];
   const t0 = C.Tl.cr_c2b + 1;
   ok('the Helm is block 217 (B.SHIP_HELM), solid, axe; its three tiles come after every other boot tile and resolve', !!d && !d.item && d.name === 'Helm' && B.SHIP_HELM === 217 && d.solid !== false && d.toolClass === 'axe' &&
-    T.every((n, i) => C.Tl[n] === t0 + i) && C.tn === t0 + 3 && !!d._t && d._t.top === C.Tl.sh_helm_t && d._t.side === C.Tl.sh_helm_s && d._t.bot === C.Tl.sh_helm_b);
+    T.every((n, i) => C.Tl[n] === t0 + i) && C.tn === t0 + 3 + V.SHIP_MAG.tiles.length && !!d._t && d._t.top === C.Tl.sh_helm_t && d._t.side === C.Tl.sh_helm_s && d._t.bot === C.Tl.sh_helm_b);
   ok('...and no recipe makes it (creative only for now)', !V.RECIPES.some((r) => r.o === 217));
   const P0 = V.P, x0 = Math.floor(P0.x) + 8, z0 = Math.floor(P0.z) + 8;
   let top = 79; while (top > 0 && !V.solidAt(x0 + 1, top, z0 + 1)) top--;
@@ -216,6 +219,79 @@ step(40);
   aim(); click();
   ok('taking it again, then clearing the ships (a new world, a load) drops the pilot', V.P.ride && V.P.ride.t === 'helm' && (V.shipClearAll(), V.P.ride === null && V.SHIPS.pilot === null));
   V.P.inv[V.P.sel] = held;
+}
+
+/* 7: standing aboard, the Floor Magnet (sh_magnet.js) */
+step(40);
+{ const B = V.B, d = V.DEFS[218], R = V.SHP_RIGID, K = V.KEY, C = V.crCore();
+  ok('the Floor Magnet is block 218 (B.SHIP_MAGNET), solid, pick; its two tiles come right after the Helm\'s and resolve; no recipe',
+    !!d && !d.item && d.name === 'Floor Magnet' && B.SHIP_MAGNET === 218 && d.solid !== false && d.toolClass === 'pick' &&
+    C.Tl.sh_mag_t === C.Tl.sh_helm_b + 1 && C.Tl.sh_mag_s === C.Tl.sh_helm_b + 2 && C.tn === C.Tl.sh_mag_s + 1 &&
+    !!d._t && d._t.top === C.Tl.sh_mag_t && d._t.side === C.Tl.sh_mag_s && !V.RECIPES.some((r) => r.o === 218));
+  const P0 = V.P, x0 = Math.floor(P0.x) - 12, z0 = Math.floor(P0.z) + 6;
+  let top = 79; for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) { let t = 79; while (t > 0 && !V.solidAt(x0 + i, t, z0 + k)) t--; top = Math.max(top === 79 ? 0 : top, t); }
+  const y0 = top + 10;
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) V.setBlock(x0 + i, y0, z0 + k, B.PLANK_O);
+  V.setBlock(x0 + 2, y0 + 1, z0 + 2, B.SHIP_HELM); V.setBlock(x0, y0 + 1, z0, B.SHIP_MAGNET);
+  const s = V.shipLift(x0, y0, z0, x0 + 4, y0 + 1, z0 + 4).ship, b = () => s.body, f = V.shipMagField(s);
+  ok('its ship has a field: one magnet, the blocks\' box 2 wider each side, 3 taller, 1 below (' + f.lo + ' / ' + f.hi + ')',
+    f.mags === 1 && String(f.lo) === '-2,0,-2' && String(f.hi) === '7,6,7');
+  const put = (gx, gy, gz, yaw) => { const p = R.toWorld(b(), R.v3(gx, gy, gz)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; P.yaw = yaw; P.pitch = 0; P.sneak = false; P.onGround = false; };
+  const lp = () => R.toShip(b(), R.v3(V.P.x, V.P.y, V.P.z)), A = () => V.SHIPS.aboard;
+  const hold = (k, n) => { K[k] = true; step(n); K[k] = false; };
+  put(2.5, 2.3, 4.5, 0); step(30);
+  ok('put on the deck, the player stands on it, aboard (feet at ship y ' + lp().y.toFixed(4) + ')', !!A() && A().ship === s && V.P.onGround && Math.abs(lp().y - 2) < 1e-3);
+  hold('KeyW', 60);
+  ok('walking ahead (yaw 0, ship -z), the Helm on the deck stops them (ship z ' + lp().z.toFixed(4) + ')', !!A() && Math.abs(lp().z - 3.3) < 0.01 && Math.abs(lp().x - 2.5) < 0.01);
+  let l0 = lp(), w0 = { x: V.P.x, y: V.P.y, z: V.P.z };
+  b().x = R.v3(b().x.x + 3, b().x.y + 1, b().x.z); R.wake(b()); step(1);
+  ok('the ship moved 3 east and 1 up: the player went with it (' + (V.P.x - w0.x).toFixed(3) + ', ' + (V.P.y - w0.y).toFixed(3) + '), keeping their place aboard',
+    Math.abs(V.P.x - w0.x - 3) < 0.05 && Math.abs(V.P.y - w0.y - 1) < 0.05 && Math.hypot(lp().x - l0.x, lp().y - l0.y, lp().z - l0.z) < 0.02);
+  step(30); l0 = lp(); const yaw0 = V.P.yaw, hy0 = V.shipHeading(b().q);
+  b().q = R.qaxis(R.v3(0, 1, 0), 0.5); R.wake(b()); step(1);
+  const dh = V.shipHeading(b().q) - hy0;
+  ok('the ship turned ' + dh.toFixed(3) + ' rad: the player turned with it (' + (V.P.yaw - yaw0).toFixed(3) + ') and kept their place aboard',
+    Math.abs(dh - 0.5) < 0.05 && Math.abs((V.P.yaw - yaw0) - dh) < 1e-6 && Math.hypot(lp().x - l0.x, lp().y - l0.y, lp().z - l0.z) < 0.02);
+  step(30);
+  /* the Helm: taking it from the deck, and letting go in the air with a magnet aboard */
+  const helmTop = () => R.toWorld(b(), R.v3(2.5, 3.0, 2.5)), doUse = V.doUse(), click = () => { V.MB.r = false; doUse(0.016); V.MB.r = true; doUse(0.016); V.MB.r = false; };
+  const held = V.P.inv[V.P.sel]; V.P.inv[V.P.sel] = null;
+  { const h = helmTop(), P = V.P; P.x = h.x; P.y = h.y; P.z = h.z; P.vx = P.vy = P.vz = 0; P.pitch = -1.55; }
+  click(); step(2);
+  ok('taking the Helm from aboard: a helm ride, and no longer standing aboard', !!V.P.ride && V.P.ride.t === 'helm' && A() === null);
+  click(); step(30);
+  ok('in the air, with a Floor Magnet aboard, letting go works (' + (V.SHIPS.said || '') + '), and they stand on the Helm, aboard (ship y ' + lp().y.toFixed(3) + ')',
+    !V.shipHelmLanded() && V.P.ride === null && /let go/.test(V.SHIPS.said || '') && !!A() && Math.abs(lp().y - 3) < 1e-3);
+  V.P.inv[V.P.sel] = held;
+  /* velocity: the ship's taken off on the way in, given back on the way out */
+  { V.SHIPS.aboard = null; put(2.5, 2.01, 4.5, 0); b().v = R.v3(6, 0, 0); V.P.vx = 6;
+    const inn = V.shipMoveAboard(0.016), rel = V.P.vx; V.shipAboardLeave(); const out = V.P.vx;
+    ok('boarding a ship moving at 6 with its speed leaves the player still against it (' + rel.toFixed(2) + '); leaving gives the 6 back (' + out.toFixed(2) + ')',
+      inn && Math.abs(rel) < 0.1 && Math.abs(out - 6) < 0.1 && V.SHIPS.aboard === null);
+    b().v = R.v3(0, 0, 0); V.P.vx = 0; step(20); }
+  /* walking off the edge */
+  put(2.5, 2.0, 4.5, V.shipHeading(b().q) + Math.PI); step(10); hold('KeyW', 40); step(40);
+  ok('walking off the deck\'s edge, they fall out of the field (ship y ' + lp().y.toFixed(2) + ') and are no longer aboard', A() === null && lp().y < -1);
+  /* no magnet, no field */
+  const xa = x0 + 10;
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) V.setBlock(xa + i, y0, z0 + k, B.PLANK_O);
+  V.setBlock(xa + 1, y0 + 1, z0 + 1, B.SHIP_HELM);
+  const s2 = V.shipLift(xa, y0, z0, xa + 2, y0 + 1, z0 + 2).ship; step(20);
+  { const p = R.toWorld(s2.body, R.v3(0.5, 2.3, 0.5)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; }
+  const yTop = R.toWorld(s2.body, R.v3(0.5, 2, 0.5)).y; step(30);
+  ok('a ship with no Floor Magnet has no field: the player falls through its deck (' + (V.P.y - yTop).toFixed(2) + ' below)', V.shipMagField(s2).mags === 0 && A() === null && V.P.y < yTop - 1);
+  /* a magnet ship with no Helm falls and lands with the player on it: carried by the physics step, no fall damage */
+  const xb = x0 + 20;
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) V.setBlock(xb + i, y0, z0 + k, B.STONE);
+  V.setBlock(xb + 2, y0 + 1, z0 + 2, B.SHIP_MAGNET);
+  const s3 = V.shipLift(xb, y0, z0, xb + 2, y0 + 1, z0 + 2).ship;
+  { const p = R.toWorld(s3.body, R.v3(1.0, 2.0, 1.0)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; }
+  const hp0 = V.P.hp, yS = s3.body.x.y; let fr = 0; for (; fr < 600 && !(s3.body.asleep && fr > 30); fr++) step(1);
+  const l3 = R.toShip(s3.body, R.v3(V.P.x, V.P.y, V.P.z));
+  ok('a magnet ship with no Helm falls ' + (yS - s3.body.x.y).toFixed(1) + ' and lands (' + fr + ' frames) with the player standing on it the whole way (ship y ' + l3.y.toFixed(4) + ', hp ' + hp0 + ' to ' + V.P.hp + ')',
+    yS - s3.body.x.y > 5 && s3.body.asleep && !!A() && A().ship === s3 && Math.abs(l3.y - 2) < 1e-3 && V.P.hp === hp0);
+  put(2.5, 2.3, 1.5, 0); step(20);
+  ok('back aboard, clearing the ships (a new world, a load) ends it', !!A() && (V.shipClearAll(), A() === null));
 }
 
 boot.done ? boot.done() : null;

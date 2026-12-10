@@ -8,7 +8,7 @@
    a fixed 1/60 s (at most 4 steps a frame) under the dimension's gravity, registered with frameTickAdd only while a ship exists; ships in other dimensions wait, hidden. A ship
    with no Helm falls; one with a Helm hovers and steers (sh_helm.js). Saved with the world (save.ships, only while ships exist: shipSaveFields, shipLoad); resetWorld clears them. */
 const SHIP_MAX=4096, SHIP_SIDE=64, SHIP_DT=1/60;
-const SHIPS={list:[],worlds:{},acc:0,next:1,opts:{g:-24}};
+const SHIPS={list:[],worlds:{},acc:0,next:1,opts:{g:-24},aboard:null};   /* aboard: the player in a Floor Magnet's field (sh_magnet.js) */
 const SHIP_SOLID=(x,y,z)=>solidAt(x,y,z);
 /* the grid: chunk-like {bl,cx,cz,dirty,meshes} by 'cx,cz', created on the first block set in it */
 function shipGrid(){
@@ -103,6 +103,7 @@ function shipTick(dt){
   }
   for(const s of SHIPS.list){if(s.dim===DIM)shipRemesh(s);shipPlace(s);}
   shipHelmSeat();   /* the pilot rides along (sh_helm.js) */
+  shipAboardSeat();   /* and the player standing aboard (sh_magnet.js) */
 }
 /* saving (stage 5): save.ships, written only while ships exist, so a world without one saves exactly as before and every
    older save (Dan's 6.9 worlds included) loads with none. Each ship: its dimension (d), the body's centre (x), turn (q,
@@ -146,5 +147,6 @@ function shipClearAll(){
   frameTickRemove('ships');
   shipSelClear();   /* the Ship Wand's box (sh_wand.js) */
   shipHelmDrop();   /* nobody stays at a Helm that is gone */
+  SHIPS.aboard=null;   /* nor aboard one (sh_magnet.js) */
 }
 VOX_EX.push({SHIPS,SHIP_MAX,SHIP_SIDE,SHIP_DT,shipGrid,shipLift,shipAdd,shipB64,shipUnB64,shipSaveFields,shipLoad,shipRemesh,shipEuler,shipPlace,shipTick,shipClearAll});

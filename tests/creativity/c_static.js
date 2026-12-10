@@ -28,8 +28,8 @@ boot.run(async()=>{
   ok('easel: solid, not opaque, cut bucket, cross icon, crm easel; painting cell: not solid, hidden, drops nothing, crm paint',
     D[213].solid!==false&&!D[213].opq&&D[213].bucket==='cut'&&D[213].cross&&D[213].crm==='easel'&&
     D[216].solid===false&&!D[216].opq&&D[216].hide&&D[216].drop===null&&D[216].crm==='paint'&&!D[214].hide&&!D[215].hide);
-  ok('212, 218, 219 (spare) and 248, 249 (purgatory spares) stay undefined; 217 went to the Void Mode Helm (ID ledger)',[212,218,219,248,249].every(i=>!D[i])&&!!D[217]&&D[217].name==='Helm');
-  ok('every block id < 256 is now taken except those six',(()=>{for(let i=1;i<256;i++)if(!D[i]&&![212,217,218,219,248,249].includes(i))return false;return true;})());
+  ok('212, 219 (spare) and 248, 249 (purgatory spares) stay undefined; 217 went to the Void Mode Helm, 218 to the Floor Magnet (ID ledger)',[212,219,248,249].every(i=>!D[i])&&!!D[217]&&D[217].name==='Helm'&&!!D[218]&&D[218].name==='Floor Magnet');
+  ok('every block id < 256 is now taken except those four',(()=>{for(let i=1;i<256;i++)if(!D[i]&&![212,219,248,249].includes(i))return false;return true;})());
   const bandUsed=Object.keys(D).map(Number).filter(i=>i>CRC.ID0&&i<=CRC.ID0+CRC.MAXN);
   ok('the work-id band '+(CRC.ID0+1)+'-'+(CRC.ID0+CRC.MAXN)+' holds no static def (works are synthesised at runtime)',bandUsed.length===0&&Object.keys(D).map(Number).every(i=>i<CRC.ID0||i>CRC.ID0+CRC.MAXN));
   ok('caps: 256 works, 600,000 B registry, art 7,000 / song 6,000 chars, three sizes, 32 px per block',
@@ -39,7 +39,7 @@ boot.run(async()=>{
   ok('creativity names collide with no other def name (bots look things up by name)',crN.every(n=>!others.includes(n))&&new Set(crN).size===4);
 
   /* ---- tiles (plan 2.3) ---- */
-  const T=V.CR_TILES,later=['sh_helm_t','sh_helm_s','sh_helm_b'];   /* boot tiles registered after these, in order: the Void Mode Helm (src/ships/sh_helm.js) */
+  const T=V.CR_TILES,later=['sh_helm_t','sh_helm_s','sh_helm_b','sh_mag_t','sh_mag_s'];   /* boot tiles registered after these, in order: the Void Mode Helm and Floor Magnet (src/ships/) */
   ok('13 tiles, registered at boot right after the last PART tile (slot '+I.tile0+' = after purgatory 284)',T.length===13&&I.tile0===285&&
     T.every((n,i)=>C.Tl[n]===I.tile0+i)&&later.every((n,i)=>C.Tl[n]===I.tile0+T.length+i)&&C.tn===I.tile0+T.length+later.length&&C.tn<=C.ATLAS*C.ATLAS);
   const badT=[];for(const i of [213,214,215,216]){const t=D[i].tiles,ns=typeof t==='string'?[t]:[t.top,t.side,t.bot];for(const n of ns)if(C.Tl[n]===undefined||!/^cr_/.test(n))badT.push(i+':'+n);
