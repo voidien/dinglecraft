@@ -1,7 +1,8 @@
 /* u_cleanup.js (core group, quick tier): the content cleanup's switches (docs/CONTENT_AUDIT.md section 10), one section each.
    1 The Others (part50's tickHorror: the night torch blackout, the underground twin, the notes): a game rule, on in GR_DEF so a
      world saved before it keeps them, unticked on Create New World. Off, no event starts and the dice still roll as before
-     (og_trace counts them); one under way ends, from tickHorror and from the Debug Menu's grToggle. */
+     (og_trace counts them); one under way ends, from tickHorror and from the Debug Menu's grToggle.
+   2 The Guilt Ghosts' lines: the two that teased the Snail are rewritten (the owner's picks); still twenty, none about him. */
 'use strict';
 const boot=require('../lib/c_boot.js'),{ok,skip}=boot;
 const fs=require('fs'),path=require('path');
@@ -55,6 +56,11 @@ boot.run(async()=>{
   ok('off: a twin and a blackout under way end on the next tick',H.twin===null&&H.muteT===0);
   GR.others=true;V.horrorTwinSpawn();H.muteT=5;
   ok('the Debug Menu toggle turns it off and ends a twin and a blackout under way',V.grToggle('others')===false&&H.twin===null&&H.muteT===0);
+  /* ===== 2. the Guilt Ghosts' lines ===== */
+  {const L=V.GHOST_LINES;
+    ok('twenty ghost lines, none about the Snail or the slow one',L.length===20&&!L.some(s=>/snail|slow one|closer/i.test(s)));
+    ok('the two new lines are there',L.includes('I left you a review. One star. The star is also dead.')&&L.includes('Do you hear that? It is my mother. She is very disappointed in you.'));}
+
   {const d=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8'));GR.others=false;V.applySave(d);GR.mobSpawn=false;GR.snail=false;step(30);
     ok('a world saved by the shipped 6.9 loads with The Others on',GR.others===true);}
 });

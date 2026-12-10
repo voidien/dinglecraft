@@ -6,11 +6,12 @@ const GHOST_LINES=[
  'I remembered your name. It was the last thing I did.','The figurine? Really? I am DECOR now?',
  'I was two days from retirement.','All I did was walk toward you menacingly.',
  'Was the XP worth it?','I liked you. Past tense now, obviously.',
- 'This is why the villagers whisper about you.','The Eternal Snail hears everything, you know.',
+ 'This is why the villagers whisper about you.','I left you a review. One star. The star is also dead.',
  'I was saving that health for something special.','My hurtbox and I forgive you. One of us is lying.',
- 'You have a bed. I had a patch of grass. Had.','Do you hear it too? The slow one? He is closer.',
+ 'You have a bed. I had a patch of grass. Had.','Do you hear that? It is my mother. She is very disappointed in you.',
  'I voted for you in the mob council. Once.','Even the blocklings cry less than I did.',
  'Tell the pigs I said nothing. They will know what it means.','It is very cold where the despawned go.'];
+VOX_EX.push({GHOST_LINES});
 function spawnGhost(mt,x,y,z){
   if(!MOBT[mt])return;
   const {G,mats}=makeMobMesh(mt);
