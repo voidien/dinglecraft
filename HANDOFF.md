@@ -73,7 +73,7 @@ Each item is one PR from the latest `main`.
    ships (#128, off by default). 32 awake ships cost 0.2-1.4 ms a frame (#117). Limits, in `docs/SHIP_PHYSICS.md`: with
    ridges off, edges crossing between corners go unseen; 1:6 stairs settle slower than Rapier (#118); joints lose energy
    with the step (#129). Next, on the owner's go: Phase 4 (ships in the game; their cost in its frame is unmeasured).
-4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
+4. The rest of Phase 3: 16-bit block ids (not now). Built: `tools/pr.sh` (#132), `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
 5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
