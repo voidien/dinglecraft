@@ -108,11 +108,11 @@ const wakeUp = b => { const s = b.isle; if (s) for (const o of s) { o.asleep = f
 let OY = new Float64Array(0);
 const byHeight = (p, q) => OY[p] - OY[q] || p - q;
 /* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split, cone, plus shock,
-   order and ridges (ridge-across-ridge contacts between ships, broad.mjs's ridgesIn; off by default). */
+   order and ridges (ridge-across-ridge contacts between ships, broad.mjs's ridgesIn; on by default, the owner's call). */
 export function worldStep(w, solid, dt, opts = {}) {
   const B = w.bodies, N = B.length;
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
-  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true, cone = opts.cone ?? true, ridges = opts.ridges ?? false;
+  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true, cone = opts.cone ?? true, ridges = opts.ridges ?? true;
   for (let i = 0; i < N; i++) { const b = B[i]; prep(b); b.ix = i; }
   /* a ship woken from outside (wake) wakes its island; joined ships wake together, and two joined ships do not collide
      unless the joint says so */

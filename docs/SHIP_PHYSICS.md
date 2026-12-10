@@ -43,7 +43,7 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 | File | What it holds | Source size |
 |---|---|---|
 | `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `reshape` (a block placed or broken aboard); `pieces` (a ship's cells in the pieces that touch); `shipSource`, `toWorld`, `toShip` | 30 KB |
-| `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks; `ridgesOf` and the ridge-across-ridge test (`opts.ridges`, off by default) | 17 KB |
+| `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks; `ridgesOf` and the ridge-across-ridge test (`opts.ridges`, on by default) | 17 KB |
 | `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` (reshapes, and splits a ship broken in two) | 24 KB |
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
@@ -355,7 +355,7 @@ point, the normal, the depth, whose corner it is (0 a's in b, 1 b's in a) and it
 
 Two skiffs overlapping by a cabin's width (136 contacts, 272 corners each) take 0.018 ms.
 
-**Ridge across ridge** (#128, `opts.ridges`, off by default). Corners miss two edges crossing between their corners
+**Ridge across ridge** (#128, `opts.ridges`, on by default since #133, the owner's call). Corners miss two edges crossing between their corners
 (section 12). A ship's ridges (`ridgesOf`: the unit lattice edges with one solid cell of the four around them, each with
 its way out) are met in pairs: each ridge of a near b against the ridges of b starting within 1.5 cells of its middle.
 A pair gives a contact when the closest points of the two segments lie strictly inside both (a crossing at a corner is
@@ -616,7 +616,7 @@ The options of `step` and `worldStep` (`opts`):
 | `split` | true | split-impulse position correction (off: Baumgarte) | only to compare (`--no-split`) |
 | `shock` | true (`worldStep` only) | shock propagation | only to compare |
 | `order` | true (`worldStep` only) | solve the contacts from the ground up (5.4) | only to compare |
-| `ridges` | false (`worldStep` only) | ridge-across-ridge contacts between ships (6.2) | ships must not sink into each other edge on edge (costs settling time, section 12) |
+| `ridges` | true (`worldStep` only; on since #133) | ridge-across-ridge contacts between ships (6.2) | ships must not sink into each other edge on edge (costs settling time, section 12) |
 
 The constants, in the code:
 
@@ -650,6 +650,9 @@ The 32-ship target, in toy worlds (`worldStep`, scratch bench):
 | Collisions: 16 head-on pairs of 4-cubes closing at 20 blocks/s (up to 512 contacts) | 0.21 | 0.31 |
 | The pit pile's full run, to all asleep at frame 380 (414 before #121, 926 before #119) | 0.42 (0.40, 0.80) | 3.2 (3.0, 3.4) |
 | 32 resting skiffs | 0.001 | |
+
+These are with ridges off. With ridges on, the default since #133, the pile sleeps at frame 784, at about 2.9 ms a
+frame awake against 2.1 (section 12).
 
 A frame at 60 fps is 16.7 ms: 32 ships piled and awake use under a tenth of it on average and about a quarter in the
 worst frames.
@@ -807,7 +810,8 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
   contact at 0.05, 0.2 or 0.4 deep, and the first at about 0.4 to 0.6 (a probe after #115). Ships balanced edge on edge
   slide apart, so the cost is a brief overlap of up to half a block. The ridge test (#128, `opts.ridges`, 6.2) finds
   them: one contact, straight up, as deep as the overlap; two 4-cubes meeting crossed at 2 blocks/s overlap 0.033
-  instead of 0.5. It is off by default for what it costs: in the 32-ship pile of 3-cubes, ships that sank 0.1 to 0.23
+  instead of 0.5. It was built off by default for what it costs, and the owner turned it on at 6 iterations (2026-12-10:
+  more iterations only if they are needed): in the 32-ship pile of 3-cubes, ships that sank 0.1 to 0.23
   into each other and locked now rest on ridges at the slop and creep off them, so the pile sleeps at frame 784 instead
   of 380 at 6 iterations (343 at 8, 271 at 12, against 329 at 12 without), at about 2.9 ms a frame awake against 2.1;
   where 4-cubes touch the narrowphase costs about 65% more (`collide32` 0.33 ms against 0.20).
@@ -875,7 +879,8 @@ importing the modules directly, no game boot. In groups:
 - **Joints:** the pendulum, the axis, limits, the motor (strong and weak), the base that must stay awake, the fixed
   pair, the chain of 8, the overlapping fixed pair.
 - **Islands:** two cubes asleep in one frame, the stack falling whole, the strike waking and pairing all three.
-- **The solve order:** two 32-ship piles asleep by frame 500 (fails unordered, and top first).
+- **The solve order:** two 32-ship piles asleep by frame 500 with ridges off, the order alone (fails unordered, and top
+  first).
 - **Friction:** a 3-cube slid at 0°, 22.5° and 45°, by `step` and by `worldStep`, stops in the same distance and keeps
   its heading (fails with box friction in either).
 - **Waking on block edits (`wakeAt`):** every cell within a block of a 3-cube in 20 random turns (2,973 cells) wakes
@@ -893,7 +898,8 @@ importing the modules directly, no game boot. In groups:
 - **Ridge across ridge (`opts.ridges`):** two 4-cubes crossed off the lattice, 0.05 to 0.4 deep, give one contact each,
   straight up and as deep as the overlap, where corners give none; a ridge into a face, two flush cubes, a crossing 0.6
   deep and a ridge deep under another give none; meeting crossed at 2 blocks/s they overlap 0.033 with ridges against
-  0.498 without; a 32-ship pile with ridges at 8 iterations sleeps (fails with no ridge rows, with the world not asking
+  0.498 without, and the default is ridges on; a 32-ship pile with the defaults (ridges on, 6 iterations) sleeps by frame
+  1,000, at 784 (fails with the default off, with no ridge rows, with the world not asking
   for them, with edges of two or three solid cells taken as ridges, with the depth or the normal reversed, with the closest points
   allowed outside the segments, without the inside test of a's point, without the depth cap, and without the ridge
   warm start).
@@ -986,7 +992,7 @@ anchors on the ship move by −Δ, the pair memory forgets its warm impulses, an
 4,096-block ship (section 12). A ship whose cells no longer touch splits (#126): the largest piece stays the ship (its
 index and pairs kept), every other piece becomes a new body appended to `w.bodies`, turned as the ship is, with its
 blocks' own velocities and the same ω (momentum and angular momentum kept), and a joint goes with the piece holding the
-cell nearest its anchor. The game must give each new body its share of the block ids and a place in the save. Whether a placed block should slow the ship (momentum kept) is a Phase 4 choice.
+cell nearest its anchor. The game must give each new body its share of the block ids and a place in the save. A placed block does not slow the ship: it moves with it (the owner, 2026-12-10).
 
 **Waking.** Sleepers ignore the world, so the game calls `wakeAt(bodies, x, y, z)` for each block placed or broken
 (it wakes the ships whose box, plus a block, holds the cell; 9.1), and `wake(b)` when the player or a mob pushes it,
@@ -1007,5 +1013,5 @@ optimise is the pair narrowphase (the pile's cost).
 **Open choices for Phase 4 (the owner's, asked before building):** how ships are saved (ship state is saved data:
 position, turn, velocity, blocks, and the persistence triple of `CLAUDE.md` section 4); the largest ship allowed; what a
 ship is built from and how it starts moving (thrusters, the Floor Magnet, a helm); the speed cap per dimension after the
-browser measure; whether ships collide with mobs and dropped items or only with each other and the terrain; and
-whether a block placed aboard slows the ship (momentum kept) or moves with it (as `reshape` does now).
+browser measure; whether ships collide with mobs and dropped items or only with each other and the terrain. Decided (2026-12-10): a block placed aboard moves with the ship and does not slow it,
+as `reshape` does.
