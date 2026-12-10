@@ -4,7 +4,7 @@ This is the full write-up the owner asked for once the custom body was finished 
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
 testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #114.
 
-**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (57 checks, quick tier). Nothing
+**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (58 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
 
 **The owner's calls that shaped it** (all 2026-12-09 to 2026-12-10, recorded in `docs/VOID_MODE.md` and the project
@@ -42,13 +42,13 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 
 | File | What it holds | Source size |
 |---|---|---|
-| `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `reshape` (a block placed or broken aboard); `shipSource`, `toWorld`, `toShip` | 28 KB |
+| `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `reshape` (a block placed or broken aboard); `pieces` (a ship's cells in the pieces that touch); `shipSource`, `toWorld`, `toShip` | 30 KB |
 | `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks | 10 KB |
-| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` | 22 KB |
+| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` (reshapes, and splits a ship broken in two) | 23 KB |
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
-| `tests/repo/r_spike.js` | 57 checks on toy worlds, no boot | 40 KB |
+| `tests/repo/r_spike.js` | 58 checks on toy worlds, no boot | 43 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 66 KB before any
 minification, against Rapier's 4.3 MB.
@@ -827,7 +827,8 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
   32×8×4 hull with ribs, 0.014 ms for a 3-cube (node, `shape` timed over 0.5 s; 9.6, 4.3, 1.8 and 0.07 before #125).
   An explosion's many edits should still rebuild once, not once per block; an update in place is the fix if the game
   needs more.
-- **A ship broken in two moves on as one body.** `reshape` does not split a ship whose cells no longer touch.
+- **A ship broken in two splits only through `reshapeShip`** (#126). `reshape` alone, on a bare body, keeps it one body.
+  A split runs a flood fill over the cells (`pieces`) and builds a shape per piece, so it costs about a rebuild.
 - **The browser.** The physics alone costs the same in Chrome as in node (11.1). Not measured: the body inside the
   game's frame, and the chunk loader's speed ceiling with the GPU upload (the owner's window, on the real GPU).
 
@@ -835,7 +836,7 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
 
 ### 13.1 The checks
 
-`node tests/repo/r_spike.js` (about 3 s; quick tier, so `tools/verify.sh` and CI run it): 57 checks on toy worlds,
+`node tests/repo/r_spike.js` (about 3 s; quick tier, so `tools/verify.sh` and CI run it): 58 checks on toy worlds,
 importing the modules directly, no game boot. In groups:
 
 - **Shapes and `pen`:** corner counts, centre of mass, the way out of a cell (nearest, entry face, held face, buried);
@@ -861,6 +862,11 @@ importing the modules directly, no game boot. In groups:
   was and as fast (to 1e-15), a fixed joint holds across a 2-cube growing to 12 blocks, and a beam asleep on a pillar
   tips off when a column goes on one end (fails without the centre's move, without ω × Δ, without the anchors' move,
   and with nothing woken).
+- **A ship broken in two (`pieces`, `reshapeShip`):** a spinning dumbbell losing its bar becomes two ships of 8 blocks
+  whose blocks keep their places and speeds (to 4e-15) and drift apart; a dumbbell held at one end by a fixed joint
+  loses its bar, the free half falls and the held half stays, the joint now on the held piece; `pieces` sorts and orders
+  as documented (fails with no split, with the new piece given b's velocity, without ω, with the joint left on b, and
+  with the +z neighbour broken in `pieces`).
 
 **Every check was seen to fail** with the rule it guards broken, using `tools/fault.mjs`, which puts one fault in a file,
 runs the command and puts the file back byte for byte:
@@ -947,7 +953,10 @@ start"). Placing or breaking a block aboard calls `reshapeShip(w, b, cells)` (#1
 (mass, centre of mass, inertia, corners) and keeps the ship where it is: the position moves with the centre of mass,
 the velocity at the new centre is v + ω × Δ, ω is kept (a placed block is taken to move with the ship), the joint
 anchors on the ship move by −Δ, the pair memory forgets its warm impulses, and the island wakes. It costs 1.1 ms for a
-4,096-block ship (section 12). Whether a placed block should slow the ship (momentum kept) is a Phase 4 choice.
+4,096-block ship (section 12). A ship whose cells no longer touch splits (#126): the largest piece stays the ship (its
+index and pairs kept), every other piece becomes a new body appended to `w.bodies`, turned as the ship is, with its
+blocks' own velocities and the same ω (momentum and angular momentum kept), and a joint goes with the piece holding the
+cell nearest its anchor. The game must give each new body its share of the block ids and a place in the save. Whether a placed block should slow the ship (momentum kept) is a Phase 4 choice.
 
 **Waking.** Sleepers ignore the world, so the game calls `wakeAt(bodies, x, y, z)` for each block placed or broken
 (it wakes the ships whose box, plus a block, holds the cell; 9.1), and `wake(b)` when the player or a mob pushes it,
