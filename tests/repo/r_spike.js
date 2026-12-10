@@ -326,7 +326,29 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       const y0 = bb.x.y, more = [...beam]; for (let j = 1; j < 4; j++) for (let k = 0; k < 2; k++) more.push([5, j, k]);
       W.reshapeShip(wb, bb, more); for (let f = 0; f < 120; f++) W.worldStep(wb, pillar, 1 / 60);
       ok('reshape: a spinning 3-cube losing a corner keeps every other block where it was (' + dp.toExponential(1) + ') and as fast (' + dv.toExponential(1) + '); a fixed joint holds across a 2-cube growing to 12 blocks (' + je.toFixed(4) + '); a beam asleep on a pillar (frame ' + at + ') tips off when a column goes on one end (fell ' + (y0 - bb.x.y).toFixed(1) + '); no cells, no ship',
-        dp < 1e-9 && dv < 1e-9 && je < 0.01 && at > 0 && y0 - bb.x.y > 3 && R.reshape(R.body(c3, R.v3()), []) === null); } }
+        dp < 1e-9 && dv < 1e-9 && je < 0.01 && at > 0 && y0 - bb.x.y > 3 && R.reshape(R.body(c3, R.v3()), []) === null); }
+    /* shape looks cells and corners up in dense arrays (#125): its corners, normals and flat marks must match a plain
+       build keyed by strings, in the same order, and solid() must answer for every cell of the box and around it */
+    { let sd = 7, bad = 0, wrong = 0, n = 0; const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+      const ref = cells => { const K = (i, j, k) => i + ',' + j + ',' + k, has = new Set(cells.map(c => K(...c))), cs = new Map(), acc = new Map(), N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+        for (const [i, j, k] of cells) { if (N6.every(([a, b, c]) => has.has(K(i + a, j + b, k + c)))) continue;
+          for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) cs.set(K(i + a, j + b, k + c), [i + a, j + b, k + c]); }
+        for (const [i, j, k] of cells) for (const [a, b, c] of N6) { if (has.has(K(i + a, j + b, k + c))) continue;
+          for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) { const x = a ? i + (a > 0 ? 1 : 0) : i + u, y = b ? j + (b > 0 ? 1 : 0) : j + (a ? u : v), z = c ? k + (c > 0 ? 1 : 0) : k + v;
+            const m = acc.get(K(x, y, z)) || [0, 0, 0]; m[0] += a; m[1] += b; m[2] += c; acc.set(K(x, y, z), m); } }
+        return { has, K, pts: [...cs.values()], ns: [...cs.keys()].map(q => acc.get(q) || [0, 0, 0]) }; };
+      for (let t = 0; t < 300; t++) {
+        const s = new Map(), len = 1 + Math.floor(rn() * 200); let p = [Math.floor(rn() * 20) - 10, Math.floor(rn() * 20) - 10, Math.floor(rn() * 20) - 10];
+        for (let q = 0; q < len; q++) { s.set(p.join(), p); p = [...p]; p[Math.floor(rn() * 3)] += rn() < 0.5 ? -1 : 1; }
+        const cells = [...s.values()], sh = R.shape(cells), r = ref(cells); n++;
+        let same = sh.pts.length === r.pts.length;
+        for (let i = 0; same && i < r.pts.length; i++) { const [x, y, z] = r.pts[i], [a, b, c] = r.ns[i], m = Math.hypot(a, b, c);
+          same = sh.P[3 * i] === x - sh.com.x && sh.P[3 * i + 1] === y - sh.com.y && sh.P[3 * i + 2] === z - sh.com.z &&
+            (m ? sh.NS[3 * i] === a / m && sh.NS[3 * i + 1] === b / m && sh.NS[3 * i + 2] === c / m : sh.NS[3 * i] === 0) &&
+            sh.flat[i] === (m > 0 && (a !== 0) + (b !== 0) + (c !== 0) === 1 ? 1 : 0); }
+        if (!same) bad++;
+        for (let i = sh.lo.x - 3; i < sh.hi.x + 3; i++) for (let j = sh.lo.y - 3; j < sh.hi.y + 3; j++) for (let k = sh.lo.z - 3; k < sh.hi.z + 3; k++) if (sh.solid(i, j, k) !== r.has.has(r.K(i, j, k))) wrong++; }
+      ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
