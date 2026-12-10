@@ -366,3 +366,11 @@ against 15.9). Before, each ship that came to rest was frozen and held the rest 
 falls asleep once it and every ship it touches or is joined to are still, and still wakes its whole island (0.62 ms,
 asleep at 652). Islands as engines build them were kept, since only they put a stack to sleep and wake it whole, and 0.8
 ms for 32 ships is well inside a frame; the middle way is a row on the decisions page.
+
+**Step 9: the solve order** (`worldStep`'s `order`, on by default). The contacts are solved from the ground up: terrain
+contacts first, then each pair's by the height of its lower ship. Sequential impulses pass each row's push to the rows
+after it, so the ground's support now reaches the top of a pile in one pass. The pit pile (seed 3) sleeps at frame 414
+for 0.40 ms a frame (was 926 and 0.80). Over six seeds the 3-cube piles sleep at 289 to 414, against 242 to 1012
+unordered. After a 33rd cube lands on a sleeping pile, 4 of 5 seeds are back asleep by frame 219 and one takes 920;
+unordered, two of the five were still awake at 1,200. Top first is worse than either. The tables are in
+`docs/SHIP_PHYSICS.md` (step 9 in 11.2). One new `r_spike` check: two piles asleep by frame 500.

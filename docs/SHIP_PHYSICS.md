@@ -4,7 +4,7 @@ This is the full write-up the owner asked for once the custom body was finished 
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
 testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #114.
 
-**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (52 checks, quick tier). Nothing
+**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (53 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
 
 **The owner's calls that shaped it** (all 2026-12-09 to 2026-12-10, recorded in `docs/VOID_MODE.md` and the project
@@ -44,11 +44,11 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 |---|---|---|
 | `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`); `shipSource`, `toWorld`, `toShip` | 23 KB |
 | `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks | 10 KB |
-| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, shock propagation, joints, islands | 19 KB |
+| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands | 20 KB |
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
-| `tests/repo/r_spike.js` | 52 checks on toy worlds, no boot | 29 KB |
+| `tests/repo/r_spike.js` | 53 checks on toy worlds, no boot | 30 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 66 KB before any
 minification, against Rapier's 4.3 MB.
@@ -233,6 +233,14 @@ diagonally), the usual simplification. μ is 0.5.
 friction rows. More iterations bring the answer closer to the exact one; 6 is enough for everything in section 11
 except tall piles of equal ships (section 12) and mass ratios, which shock propagation handles (section 7).
 
+**The order** (#119, `opts.order`, on by default in `worldStep`). Sequential impulses are Gauss-Seidel: each row sees the
+impulses of the rows before it in the same pass. `worldStep` sorts the contacts before the solve: terrain contacts
+first, then each pair's by the height of its lower ship, a tie kept in the order found. The ground's push then reaches
+the top of a stack within one pass, instead of one ship per pass. In the order found (the broadphase's), a 32-ship
+pile awake as one island kept slumping; ordered, it settles in about half the frames for half the cost (step 9 in 11.2).
+Top first is worse than either. The sort costs nothing measurable: the all-awake pile is 1.23-1.32 ms a frame against
+1.36-1.38. The height is along y, as gravity is; Phase 4 orders along each ship's own down.
+
 ### 5.5 Split impulse: position correction without added speed
 
 Contacts end every substep a little inside the ground, and the depth has to come out. The first body fed it into the
@@ -292,9 +300,10 @@ wall's middle and be pushed out of the far side (`docs/LANDMINES.md`). The owner
 5. For every contact: the tangents, the normal speed before the solve, the three effective masses, the warm impulses
    applied.
 6. `jointsPrep`: the joints' anchors, errors and mass matrices, and their warm impulses.
-7. The split impulse: `iters` passes over the joints, then `iters` passes over the contacts.
-8. `iters` passes of the velocity rows (joints, then contacts).
-9. The impulses kept for the next substep; every awake ship moved.
+7. The solve order (5.4): the contacts sorted from the ground up.
+8. The split impulse: `iters` passes over the joints, then `iters` passes over the contacts, in that order.
+9. `iters` passes of the velocity rows (joints, then contacts in that order).
+10. The impulses kept for the next substep; every awake ship moved.
 
 The world contact layout (`WC` = 30 numbers): 0 ship a, 1 ship b (-1 the terrain), 2-4 r_a, 5-7 r_b, 8-10 n, 11 depth,
 12 k along n, 13-15 t1, 16-18 t2, 19-20 k along t1 and t2, 21-23 the accumulated impulses, 24 the normal speed before
@@ -553,6 +562,12 @@ it and every ship it touches or is joined to are still, and still wakes its whol
 652). Full islands were kept, as only they put a stack to sleep and wake it whole, and 0.8 ms for 32 ships is well inside
 a frame. The choice is a row on the Running Decisions page (`sp-islands-114`; Undo builds the middle way).
 
+**The solve order took most of that cost back** (#119, 5.4). With the contacts solved from the ground up, the same pile
+sleeps at frame 414 for 0.40 ms a frame (p99 3.0), cheaper than before islands; over six seeds the 3-cube piles sleep
+at 289 to 414 (mean 352), against 242 to 1012 (mean 553) unordered. Dropping a 33rd 3-cube on a sleeping pile wakes it
+all; over five seeds the pile is back asleep at 120 to 219, and 920 for one (seed 3), where unordered two of the five
+were still awake at frame 1200.
+
 ## 10. The tuning knobs
 
 The options of `step` and `worldStep` (`opts`):
@@ -568,6 +583,7 @@ The options of `step` and `worldStep` (`opts`):
 | `edges` | true | edge contacts on flat faces | only to compare (`--no-edges`) |
 | `split` | true | split-impulse position correction (off: Baumgarte) | only to compare (`--no-split`) |
 | `shock` | true (`worldStep` only) | shock propagation | only to compare |
+| `order` | true (`worldStep` only) | solve the contacts from the ground up (5.4) | only to compare |
 
 The constants, in the code:
 
@@ -595,10 +611,10 @@ The 32-ship target, in toy worlds (`worldStep`, scratch bench):
 
 | Scenario | Mean ms a frame | p99 |
 |---|---|---|
-| Pile: 32 3-cubes dropped into a 10-wide pit, frames 60-400 (30-32 awake, up to 347 pair contacts) | 1.37 | 4.1 (max 4.5-5.8) |
+| Pile: 32 3-cubes dropped into a 10-wide pit, frames 60-400 (30-32 awake, up to 357 pair contacts) | 1.23-1.32 (1.37 before #119) | 3.4-3.6 (max 4.0-5.9) |
 | Flight: 32 4-cubes at 30 blocks/s with spin, no contacts | 0.35 | 0.64 |
 | Collisions: 16 head-on pairs of 4-cubes closing at 20 blocks/s (up to 512 contacts) | 0.21 | 0.31 |
-| The pit pile's full run, to all asleep at frame 926 | 0.80 | 3.4 |
+| The pit pile's full run, to all asleep at frame 414 (926 before #119) | 0.40 (0.80) | 3.0 (3.4) |
 | 32 resting skiffs | 0.001 | |
 
 A frame at 60 fps is 16.7 ms: 32 ships piled and awake use under a tenth of it on average and about a quarter in the
@@ -618,7 +634,8 @@ The game-booted bench (`tools/spike/ship.mjs`, against the game's world, seed 13
 | Chunk generation / meshing | 1.107 ms (p99 7.2) / 0.835 ms (p99 2.9) a chunk; 33 ms a new column at RD 8 |
 | Top speed the chunk loader keeps up with | 232.6 blocks/s at 60 fps, 116.3 at 30 (node, no GPU upload) |
 
-In the browser (headless Chrome 159, the same machine, the same scenarios in a blank page; 3 runs each, after #116):
+In the browser (headless Chrome 159, the same machine, the same scenarios in a blank page; 3 runs each, after #116, so
+before the solve order):
 
 | Scenario | Node 26, mean / p99 ms | Chrome 159, mean / p99 ms |
 |---|---|---|
@@ -711,6 +728,19 @@ drop.
 
 **Step 7, joints** (#113): the table in 8.3. **Step 8, islands** (#114): the table in 9.2.
 
+**Step 9, the solve order** (#119, 5.4). 32 cubes dropped into the 10-wide pit, all asleep at frame (the bench's seeds):
+
+| Pile | Order found (before) | Ground up (after) | Top first (tried) |
+|---|---|---|---|
+| 3-cubes, seeds 3, 5, 11, 17, 23, 42 | 926, 372, 242, 1012, 274, 493 | 414, 380, 289, 344, 336, 349 | 588, 496, 633, 477, never, 1241 |
+| 2-cubes, the same seeds | 332, 363, 320, 367, 860, 332 | 325, 292, 484, 301, 318, 396 | 284, 286, 309, 334, 412, 313 |
+| A 33rd 3-cube dropped on the sleeping pile, seeds 3, 5, 11, 17, 42 | 320, never, 469, never, 206 | 920, 120, 126, 219, 140 | 322, 211, 257, 502, never |
+| The pile with seed 3: ms a frame over the full run (p99) | 0.80-0.85 (3.4) | 0.40-0.47 (3.0-3.4) | |
+
+"Never": not asleep within 1,200 frames (1,500 for the piles). Unchanged, to the digit: the single-ship hash, the tower
+of four 2-cubes (177 / 152), heavy on light and light on heavy, the joints' chains, the island checks. Sorting each
+pair's contacts together by ship index, the order alone without the height, sat between (3-cubes 274 to 535).
+
 ## 12. Limits and known gaps
 
 - **Two edges crossing between their corners, and the terrain's edges.** Every contact is a corner inside a cell. Between
@@ -733,9 +763,10 @@ drop.
   falls back to the nearest open face. Against another ship this happens when a corner first meets it exactly on a cell
   boundary after sliding along the grid, and it can take a depth-0 side face: 1 of 32 contacts in the probe. The
   flush-face rule covers most of it; no failure is known from the rest.
-- **Tall piles slump at 6 iterations** while awake as one island (section 9). More iterations settle stacks sooner (the
-  tower of four 2-cubes sleeps at frame 152 with 12, against 177 with 6) at about twice the solver cost; the middle way
-  is on the decisions page.
+- **Tall piles settle slowly at 6 iterations** while awake as one island (section 9). The solve order (#119) halved it,
+  but a pile struck from above can still take 900 frames to sleep again (one seed of five). More iterations settle
+  stacks sooner (the tower of four 2-cubes sleeps at frame 152 with 12, against 177 with 6) at about twice the solver
+  cost; the middle way is on the decisions page.
 - **Energy loss in joints.** The pendulum's period is 5% short and it loses about 1% of its height in 8 s: the split
   impulse and few iterations take a little energy each substep. Fine for doors, turrets and rotors; a clock would drift.
 - **Box friction**, not a cone: up to √2 too much friction diagonally.
@@ -752,7 +783,7 @@ drop.
 
 ### 13.1 The checks
 
-`node tests/repo/r_spike.js` (about 1 s; quick tier, so `tools/verify.sh` and CI run it): 52 checks on toy worlds,
+`node tests/repo/r_spike.js` (about 2 s; quick tier, so `tools/verify.sh` and CI run it): 53 checks on toy worlds,
 importing the modules directly, no game boot. In groups:
 
 - **Shapes and `pen`:** corner counts, centre of mass, the way out of a cell (nearest, entry face, held face, buried).
@@ -766,6 +797,7 @@ importing the modules directly, no game boot. In groups:
 - **Joints:** the pendulum, the axis, limits, the motor (strong and weak), the base that must stay awake, the fixed
   pair, the chain of 8, the overlapping fixed pair.
 - **Islands:** two cubes asleep in one frame, the stack falling whole, the strike waking and pairing all three.
+- **The solve order:** two 32-ship piles asleep by frame 500 (fails unordered, and top first).
 
 **Every check was seen to fail** with the rule it guards broken, using `tools/fault.mjs`, which puts one fault in a file,
 runs the command and puts the file back byte for byte:

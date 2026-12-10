@@ -262,7 +262,20 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
         was && fell.every(v => v > 2) && Math.abs(g1) < 0.02 && Math.abs(g2) < 0.02); }
     { const { bs } = stack3(), p = R.body(c2, R.v3(-6, 1, 0)); p.v = R.v3(12, 0, 0); const w = W.world([...bs, p]); let at = -1, pairsAt = 0;
       for (let f = 0; f < 60; f++) { W.worldStep(w, flat, 1 / 60); if (at < 0 && bs.every(b => !b.asleep)) { at = f; pairsAt = w.pairs; } }
-      ok('islands: a ship striking the bottom of a sleeping stack wakes all three (frame ' + at + ') and pairs them in that frame (' + pairsAt + ' pairs)', at > 0 && pairsAt >= 3); } }
+      ok('islands: a ship striking the bottom of a sleeping stack wakes all three (frame ' + at + ') and pairs them in that frame (' + pairsAt + ' pairs)', at > 0 && pairsAt >= 3); }
+    /* the solve order: contacts from the ground up, so the support climbs a pile in one pass. Solved in the order they
+       were found, a pile of 32 awake as one island kept slumping (asleep at frame 926 with seed 3); top first, 1241 with
+       seed 42 */
+    { const pit = (x, y, z) => y < 0 || x < -5 || x > 5 || z < -5 || z > 5, got = [];
+      for (const seed of [3, 42]) {
+        let sd = seed; const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+        const bs = Array.from({ length: 32 }, (_, k) => R.body(c3, R.v3(rn() * 6 - 3, 4 + k * 2.2, rn() * 6 - 3), R.qaxis(R.v3(rn(), rn(), rn()), rn() * 3)));
+        const w = W.world(bs); let at = -1;
+        for (let f = 0; f < 500 && at < 0; f++) { W.worldStep(w, pit, 1 / 60); if (bs.every(b => b.asleep)) at = f; }
+        let close = 0; for (let i = 0; i < 32; i++) for (let j = i + 1; j < 32; j++) if (Math.hypot(bs[i].x.x - bs[j].x.x, bs[i].x.y - bs[j].x.y, bs[i].x.z - bs[j].x.z) < 2.4) close++;
+        got.push({ at, close, out: bs.filter(b => Math.abs(b.x.x) >= 6 || Math.abs(b.x.z) >= 6 || b.x.y <= 0).length }); }
+      ok('solve order: 32 3-cubes dropped into a 10-wide pit all sleep by frame 500 (frames ' + got.map(g => g.at).join(', ') + '), none escaped or inside another',
+        got.every(g => g.at > 0 && g.close === 0 && g.out === 0)); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

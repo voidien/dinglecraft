@@ -69,11 +69,16 @@ const speedOf = b => b.asleep ? 0 : Math.hypot(b.v.x, b.v.y, b.v.z) + Math.hypot
 /* waking a ship wakes its island: every ship it fell asleep with */
 const wakeUp = b => { const s = b.isle; if (s) for (const o of s) { o.asleep = false; o.still = 0; o.isle = null; } b.asleep = false; b.still = 0; };
 
-/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split. */
+/* the solve order (opts.order): terrain contacts first, then each pair's by the height of its lower ship, so the support
+   from the ground climbs a stack within one pass. A tie keeps the order the contacts were found in. */
+let OY = new Float64Array(0);
+const byHeight = (p, q) => OY[p] - OY[q] || p - q;
+/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split, plus shock and
+   order. */
 export function worldStep(w, solid, dt, opts = {}) {
   const B = w.bodies, N = B.length;
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
-  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true;
+  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true;
   for (let i = 0; i < N; i++) { const b = B[i]; prep(b); b.ix = i; }
   /* a ship woken from outside (wake) wakes its island; joined ships wake together, and two joined ships do not collide
      unless the joint says so */
@@ -203,17 +208,25 @@ export function worldStep(w, solid, dt, opts = {}) {
       if (jn || j1 || j2) { imp(o, 8, jn, false); imp(o, 13, j1, false); imp(o, 16, j2, false); }
     }
     for (const b of B) if (!b.asleep) b.ppOk = true;
+    if (!w.ord || w.ord.length < nc) w.ord = new Int32Array(nc * 2);
+    const ORD = w.ord;
+    for (let c = 0; c < nc; c++) ORD[c] = c;
+    if (order) {
+      if (OY.length < nc) OY = new Float64Array(nc * 2);
+      for (let c = 0; c < nc; c++) { const o = c * WC; OY[c] = C[o + 1] < 0 ? -Infinity : Math.min(B[C[o]].x.y, B[C[o + 1]].x.y); }
+      ORD.subarray(0, nc).sort(byHeight);
+    }
     if (J.length) jointsPrep(J, hs, warm);
     /* split impulse: the depth pushed out through the pseudo-velocity, for this substep's move only */
     for (let it = 0; it < iters; it++) if (J.length) jointsSplit(J, beta, h);
-    if (split) for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
-      const o = c * WC; if (it === 0) C[o + 25] = 0;
+    if (split) for (let it = 0; it < iters; it++) for (let k = 0; k < nc; k++) {
+      const o = ORD[k] * WC; if (it === 0) C[o + 25] = 0;
       let j = (beta / h * Math.max(0, C[o + 11] - slop) - rel(o, 8, true)) / C[o + 12];
       const old = C[o + 25]; C[o + 25] = Math.max(0, old + j); j = C[o + 25] - old;
       if (j !== 0) imp(o, 8, j, true);
     }
-    for (let it = 0; it < iters; it++) { if (J.length) jointsSolve(J, h); for (let c = 0; c < nc; c++) {
-      const o = c * WC;
+    for (let it = 0; it < iters; it++) { if (J.length) jointsSolve(J, h); for (let k = 0; k < nc; k++) {
+      const o = ORD[k] * WC;
       const target = Math.max(split ? 0 : beta / h * Math.max(0, C[o + 11] - slop), -e * Math.min(C[o + 24], 0));
       let j = (target - rel(o, 8, false)) / C[o + 12];
       const old = C[o + 21]; C[o + 21] = Math.max(0, old + j); j = C[o + 21] - old;
