@@ -1000,7 +1000,9 @@ an accumulator over the game's variable frame time and the drawn ship placed bet
 works (`hs` rescales the warm impulses) but makes the results depend on the frame rate. Done (#140, `shipTick` in
 `src/ships/sh_ships.js`): 1/60 s steps from an accumulator, at most 4 a frame, under the dimension's gravity (`GRAV`
 times the table's factor), registered only while a ship exists; the ship is drawn at the last state, not between two.
-Saved with the world since #141 (`save.ships`, written only while ships exist; `shipSaveFields`, `shipLoad`).
+Saved with the world since #141 (`save.ships`, written only while ships exist; `shipSaveFields`, `shipLoad`). The
+Ship Wand (item 366, `src/ships/sh_wand.js`, #142) makes ships in play: a right-click on a block for one corner, one on
+another for the opposite corner, and one inside the box calls `shipLift`.
 
 **A ship's blocks.** A ship's grid holds real block ids, not just solid or air. It is a second block source beside the
 world (`shipSource` is the spike's stand-in): the mesher draws it with the ship's transform, raycasts and the player's

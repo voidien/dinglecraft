@@ -26,7 +26,9 @@ boot.run(async()=>{
   const free=[];for(let i=1;i<256;i++)if(!D[i])free.push(i);
   ok('no new block id: the free ids below 256 are still exactly 212, 217, 218, 219, 248, 249',free.join()==='212,217,218,219,248,249');
   const st=Object.keys(D).map(Number).filter(i=>i>=256&&i<10000);
-  ok('one new static item: 365 is the highest static id; 309 and 339 stay unused',Math.max(...st)===365&&!D[309]&&!D[339]);
+  const later=[366];   /* static ids taken after this update, from the ID ledger (docs/ARCHITECTURE.md section 7): 366 the Ship Wand */
+  ok('one new static item: 365 is the highest static id but the later ones in the ledger ('+later.join()+'); 309 and 339 stay unused',
+    Math.max(...st.filter(i=>!later.includes(i)))===365&&later.every(i=>!!D[i])&&!D[309]&&!D[339]);
   const J=D[365];
   ok("item 365 is Malgorath's Jaw: a sword (dmg 10, dur 900), stack 1, hidden from the palette, off-atlas icon painter",!!J&&J.item&&J.name==="Malgorath's Jaw"&&J.tool&&J.tool.type==='sword'&&
     J.tool.dmg===10&&J.tool.dur===900&&J.stack===1&&J.hide===true&&typeof J.ipaint==='function'&&V.IT.MG_JAW===365&&V.MGC.JAW===365);
