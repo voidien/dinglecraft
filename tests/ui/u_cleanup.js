@@ -72,6 +72,8 @@ boot.run(async()=>{
     ok('the 6.9 fixture has no jscV (the rig)',!('jscV' in (JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8')).gr||{})));
     V.applySave(d69);GR.mobSpawn=false;step(10);ok('a shipped 6.9 world with the slider at 50 loads with it at 0',GR.jsc===0);
     ok('grLoad with no rules at all gives the defaults, slider at 0',V.grLoad(null).jsc===0&&V.grLoad(null).jscV===1);
+    {let r=null;try{r=[V.grLoad(5),V.grLoad('x')];}catch(e){r=null;}
+      ok('corrupt saved rules (a number, a string) give the defaults instead of throwing',!!r&&r.every(o=>o.jsc===0&&o.others===true));}
     const ed=JSON.parse(JSON.stringify(old));ed.gr.jsc=70;delete ed.gr.jscV;await global.storage.set('vxw:jscold',JSON.stringify(ed));
     await V.tgrOpen('jscold');await V.tgrSave();
     const back=JSON.parse((await global.storage.get('vxw:jscold')).value);

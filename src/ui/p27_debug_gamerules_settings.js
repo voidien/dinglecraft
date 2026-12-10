@@ -6,7 +6,7 @@ function GR_DEF(){return {keepInv:false,god:false,mobGrief:true,mobSpawn:true,
 const GR=GR_DEF();
 /* a saved world's rules over the defaults. Jump scares are opt-in (the 2026-12 cleanup): a world saved before then has no
    jscV and loads with the slider at 0, once; its next save carries jscV, so a slider raised after that stays raised */
-function grLoad(g){const o=Object.assign(GR_DEF(),g||{});if(!g||!('jscV' in g))o.jsc=0;return o;}
+function grLoad(g){const ok=g&&typeof g==='object',o=Object.assign(GR_DEF(),ok?g:{});if(!ok||!('jscV' in g))o.jsc=0;return o;}
 let dbgmOpen=false;
 const GR_LABELS=[
   ['god',     'God Mode (survival)',       'No damage from anything. Walk through lava judging it.'],
