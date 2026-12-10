@@ -67,10 +67,10 @@ Each item is one PR from the latest `main`.
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
    landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0,
-   `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives. Done (#95-#122): ship against ship, shock,
+   `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives. Done (#95-#126): ship against ship, shock,
    joints, islands, contacts solved from the ground up (#119: a 32-ship pile sleeps by about frame 400), friction in a
-   cone (#121), block edits waking sleepers (`wakeAt`, #122). 32 awake ships cost 0.2-1.4 ms a frame in node and
-   headless Chrome (#117). Limits, in `docs/SHIP_PHYSICS.md`: edges crossing between corners go unseen (#116); 1:6
+   cone (#121), block edits waking sleepers (`wakeAt`, #122), blocks placed or broken aboard (`reshape`, #124; shapes
+   built about 8 times faster, #125), a broken ship splitting (#126). 32 awake ships cost 0.2-1.4 ms a frame (#117). Limits, in `docs/SHIP_PHYSICS.md`: edges crossing between corners go unseen (#116); 1:6
    stairs settle slower than Rapier (#118). Next, on the owner's go: Phase 4 (ships in the game; the cost inside the
    game's frame is not measured).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
@@ -97,7 +97,6 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- The ship physics stretch (2026-12-10) left seven rows, kept unless undone: `sp-flush-faces-111`, `sp-shock-112`,
-  `sp-joints-113`, `sp-islands-114`, `sp-solve-order-119`, `sp-friction-cone-121`, `sp-wake-at-122`.
+- The ship physics stretch (2026-12-10) left ten rows, `sp-flush-faces-111` to `sp-split-126`, kept unless undone.
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
