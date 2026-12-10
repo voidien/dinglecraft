@@ -87,4 +87,41 @@ ok('...and the modules\' own helpers stay inside them (no top-level v3, qmul, wo
   ok('a new world clears the ships (list empty, group out of the scene, the frame tick gone)', V.SHIPS.list.length === 0 && !g.parent.children.includes(g) && !V.FRAME_TICKS.some((k) => k.name === 'ships'));
 }
 
+/* 4: saving with the world (save.ships) */
+{ const B = V.B, rt = (o) => JSON.parse(JSON.stringify(o));
+  ok('a world without ships saves no ships field', !('ships' in V.snapshot('s0')));
+  const bytes = [[], [7], [1, 2], [0, 255, 128], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]];
+  ok('shipB64 and shipUnB64 round-trip every length mod 3; a bad string reads as null', bytes.every((a) => { const u = V.shipUnB64(V.shipB64(Uint8Array.from(a))); return u && u.length === a.length && a.every((x, i) => u[i] === x); }) && V.shipUnB64('ab!d') === null && V.shipUnB64('abc') === null);
+  const P = V.P, x0 = Math.floor(P.x) + 6, z0 = Math.floor(P.z) - 8;
+  let top = 79; while (top > 0 && !V.solidAt(x0 + 1, top, z0 + 1)) top--;
+  const cube = (x, y, z) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) V.setBlock(x + i, y + j, z + k, j === 2 ? B.PLANK_O : B.STONE);
+    return V.shipLift(x, y, z, x + 2, y + 2, z + 2).ship; };
+  const a = cube(x0, top + 6, z0); let f = 0; for (; f < 400 && !a.body.asleep; f++) step(1);
+  /* the second just over where the first came to rest (it may slide as it lands), so it lands on it */
+  const bx = Math.round(a.body.x.x - 1.5), by = Math.floor(a.body.x.y + 1.5) + 2, bz = Math.round(a.body.x.z - 1.5), b = cube(bx, by, bz); step(2);
+  const grid = (s) => { const o = []; for (const c of s.grid.chunks.values()) for (let i = 0; i < c.bl.length; i++) if (c.bl[i] !== B.AIR) o.push(c.cx + ',' + c.cz + ':' + i + '=' + c.bl[i]); return o.sort().join(); };
+  const st = (s) => JSON.stringify([s.dim, s.body.x, s.body.q, s.body.v, s.body.w, s.body.asleep]);
+  const before = [a, b].map((s) => [grid(s), st(s)]);
+  ok('two ships before the save: one landed and asleep, one falling (' + f + ' frames)', a.body.asleep && !b.body.asleep && b.body.v.y < -1);
+  const save = rt(V.snapshot('s1'));
+  ok('the save has both ships, each a few hundred characters', Array.isArray(save.ships) && save.ships.length === 2 && save.ships.every((e) => e.b.length === 144 && JSON.stringify(e).length < 600));
+  V.applySave(rt(save));
+  const L = V.SHIPS.list, held = JSON.stringify(L[1].body.x); V.shipTick(0.05);
+  ok('right after a load, before the chunks under it are back, the falling ship is held (the step waits)', JSON.stringify(L[1].body.x) === held);
+  ok('after a load both ships are back with the same blocks, dimension, place, turn, velocity, spin and sleep', L.length === 2 && L.every((s, i) => grid(s) === before[i][0] && st(s) === before[i][1]));
+  ok('...drawn again (216 opaque vertices each), with the frame tick registered', L.every((s) => s.group.children.filter((m) => m.renderOrder === 0).reduce((n, m) => n + m.geometry.attributes.position.array.length / 3, 0) === 216) && V.FRAME_TICKS.some((k) => k.name === 'ships'));
+  ok('...and the world still has the holes they left (the edits were saved)', V.getBlock(x0 + 1, top + 7, z0 + 1) === B.AIR && V.getBlock(bx + 1, by + 1, bz + 1) === B.AIR);
+  const [a2, b2] = L; let g = 0; for (; g < 500 && !(a2.body.asleep && b2.body.asleep); g++) step(1);
+  ok('the falling one goes on falling and lands on the other; both sleep (' + g + ' frames, ' + (b2.body.x.y - a2.body.x.y).toFixed(2) + ' above it)', a2.body.asleep && b2.body.asleep && b2.body.x.y - a2.body.x.y > 2.6 && b2.body.x.y - a2.body.x.y < 3.4);
+  const s2 = rt(V.snapshot('s2'));
+  ok('ships asleep together save one island number', s2.ships[0].z > 0 && s2.ships[0].z === s2.ships[1].z);
+  V.applySave(rt(s2)); const [a3, b3] = V.SHIPS.list;
+  ok('...and come back as one sleeping island (one set, both in it)', !!a3.body.isle && a3.body.isle === b3.body.isle && a3.body.isle.size === 2);
+  const old = rt(s2); delete old.ships; V.applySave(old);
+  ok('a save without ships (every older save, Dan\'s 6.9 worlds too) loads with none, and no frame tick', V.SHIPS.list.length === 0 && !V.FRAME_TICKS.some((k) => k.name === 'ships'));
+  const bad = rt(s2); bad.ships[0].b = '@@@@'; bad.ships.push({ d: 'nowhere', x: [0, 0, 0], q: [1, 0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], z: 0, b: s2.ships[1].b }, null, { d: 'over' });
+  let threw = null; try { V.applySave(bad); } catch (e) { threw = e; }
+  ok('a ship entry that does not read is skipped, not thrown on (1 of 5 loads)', !threw && V.SHIPS.list.length === 1);
+}
+
 boot.done ? boot.done() : null;
