@@ -305,7 +305,28 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       for (let f = 0; f < 90; f++) W.worldStep(w, ground, 1 / 60);
       const fell = bs.map((b, i) => y0[i] - b.x.y);
       ok('wakeAt: every cell within a block of a turned 3-cube wakes it (' + near + ' cells over 20 turns, ' + missed + ' missed), cells 6 blocks out wake none (' + far + '); a hole dug under a sleeping stack wakes it (' + woke + ' by the edits, ' + away + ' by an edit far off) and it falls whole (fell ' + fell.map(v => v.toFixed(2)).join(', ') + ')',
-        near > 1000 && missed === 0 && far === 0 && was && away === 0 && woke >= 1 && fell.every(v => v > 4)); } }
+        near > 1000 && missed === 0 && far === 0 && was && away === 0 && woke >= 1 && fell.every(v => v > 4)); }
+    /* reshape: a block placed or broken aboard rebuilds the shape and keeps the ship where it is and as fast as it was,
+       its joints holding, and a sleeper wakes to the change */
+    { const cells = cube(3), b = R.body(c3, R.v3(0, 10, 0), R.qaxis(R.v3(1, 2, 3), 0.7)); b.v = R.v3(3, 1, -2); b.w = R.v3(1.5, -0.7, 2);
+      const w = W.world([b]); for (let f = 0; f < 30; f++) W.worldStep(w, none, 1 / 60, { g: 0, sleep: 0 });
+      const keep = cells.filter(c => c.join() !== '2,2,2'), cen = c => R.toWorld(b, R.v3(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5));
+      const vel = p => { const rx = p.x - b.x.x, ry = p.y - b.x.y, rz = p.z - b.x.z; return [b.v.x + b.w.y * rz - b.w.z * ry, b.v.y + b.w.z * rx - b.w.x * rz, b.v.z + b.w.x * ry - b.w.y * rx]; };
+      const P0 = keep.map(cen), V0 = P0.map(vel); W.reshapeShip(w, b, keep); const P1 = keep.map(cen), V1 = P1.map(vel);
+      let dp = 0, dv = 0; for (let i = 0; i < keep.length; i++) { dp = Math.max(dp, Math.hypot(P1[i].x - P0[i].x, P1[i].y - P0[i].y, P1[i].z - P0[i].z)); dv = Math.max(dv, Math.hypot(V1[i][0] - V0[i][0], V1[i][1] - V0[i][1], V1[i][2] - V0[i][2])); }
+      const c2b = cube(2), ja = R.body(R.shape(c2b), R.v3(0, 0, 0)), jb = R.body(R.shape(c2b), R.v3(2, 0, 0)), jt = JN.fixed(ja, jb, R.v3(1, 0, 0));
+      ja.w = R.v3(0.5, 1.5, 0.3); jb.w = R.v3(0.5, 1.5, 0.3); const wj = W.world([ja, jb], [jt]);
+      const jerr = () => { const pa = R.worldPoint(ja, R.v3(...jt.la)), pb = R.worldPoint(jb, R.v3(...jt.lb)); return Math.hypot(pa.x - pb.x, pa.y - pb.y, pa.z - pb.z); };
+      for (let f = 0; f < 60; f++) W.worldStep(wj, none, 1 / 60, { g: 0, sleep: 0 });
+      W.reshapeShip(wj, jb, [...c2b, [2, 0, 0], [2, 1, 0], [2, 0, 1], [2, 1, 1]]); let je = 0;
+      for (let f = 0; f < 120; f++) { W.worldStep(wj, none, 1 / 60, { g: 0, sleep: 0 }); je = Math.max(je, jerr()); }
+      const pillar = (x, y, z) => y < 0 && x === 0 && z >= -1 && z < 1, beam = []; for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) beam.push([i, 0, k]);
+      const bb = R.body(R.shape(beam), R.v3(0.5, 0.5, 0)), wb = W.world([bb]); let at = -1;
+      for (let f = 0; f < 300 && at < 0; f++) { W.worldStep(wb, pillar, 1 / 60); if (bb.asleep) at = f; }
+      const y0 = bb.x.y, more = [...beam]; for (let j = 1; j < 4; j++) for (let k = 0; k < 2; k++) more.push([5, j, k]);
+      W.reshapeShip(wb, bb, more); for (let f = 0; f < 120; f++) W.worldStep(wb, pillar, 1 / 60);
+      ok('reshape: a spinning 3-cube losing a corner keeps every other block where it was (' + dp.toExponential(1) + ') and as fast (' + dv.toExponential(1) + '); a fixed joint holds across a 2-cube growing to 12 blocks (' + je.toFixed(4) + '); a beam asleep on a pillar (frame ' + at + ') tips off when a column goes on one end (fell ' + (y0 - bb.x.y).toFixed(1) + '); no cells, no ship',
+        dp < 1e-9 && dv < 1e-9 && je < 0.01 && at > 0 && y0 - bb.x.y > 3 && R.reshape(R.body(c3, R.v3()), []) === null); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

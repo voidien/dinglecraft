@@ -1,4 +1,4 @@
-import { terrainContacts, GS, SLEEP_V, SLEEP_FRAMES } from './rigid.mjs';
+import { terrainContacts, GS, SLEEP_V, SLEEP_FRAMES, reshape } from './rigid.mjs';
 import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
 import { jointsPrep, jointsSplit, jointsSolve } from './joints.mjs';
 
@@ -21,6 +21,20 @@ export const WC = 31;   /* stride of a world contact (see the layout in solve) *
 export function world(bodies, joints = []) {
   return { bodies, joints, bp: broad(), mems: new Map(), out: new Float64Array(64 * NS), C: new Float64Array(256 * WC), side: [],
     tick: 0, hPrev: 0, substeps: 0, pairs: 0, pairContacts: 0, woken: 0 };
+}
+
+/* reshape (rigid.mjs) for a ship in a world: its joints keep their anchors where they were on the ship, its pairs forget
+   their warm impulses (the corners they were kept for are gone), and its island wakes. Returns reshape's Δ, or null. */
+export function reshapeShip(w, b, cells) {
+  const d = reshape(b, cells); if (!d) return null;
+  for (const j of w.joints) {
+    if (j.a === b) { j.la[0] -= d.x; j.la[1] -= d.y; j.la[2] -= d.z; }
+    if (j.b === b) { j.lb[0] -= d.x; j.lb[1] -= d.y; j.lb[2] -= d.z; }
+  }
+  const i = w.bodies.indexOf(b);
+  for (const k of w.mems.keys()) if (Math.floor(k / 65536) === i || k % 65536 === i) w.mems.delete(k);
+  wakeUp(b);
+  return d;
 }
 
 function prep(b) {
