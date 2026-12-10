@@ -504,8 +504,8 @@ owner's call; no servo to an angle.
 The order inside an iteration: motor, limit, the turn rows, then the point, so the point is the last word and the best
 held. Every row is warm started from the substep before (scaled by hs, as contacts).
 
-**Position errors go through the split impulse,** never as real speed (no Baumgarte). The pendulum below loses a little
-energy (back up to 19.77 of 20 after 8 s) instead of gaining any; that is the price of never pumping energy in.
+**Position errors go through the split impulse,** never as real speed (no Baumgarte). The pendulum below loses energy
+instead of gaining any (its swing shrinks; section 12); that is the price of never pumping energy in.
 
 ### 8.2 Joined ships in the world
 
@@ -524,7 +524,7 @@ joints or none (0.495 ms against 0.450). Found by bisecting the module; changing
 
 | Case | Result |
 |---|---|
-| Pendulum: a 2-cube hinged to the world 3 from its centre, released level | anchor held to 0.0154; stays in its plane (z exactly 0); period 2.84 s against 2.98 s in theory at that swing (-5%); back up to 19.77 of 20 after 8 s |
+| Pendulum: a 2-cube hinged to the world 3 from its centre, released level | anchor held to 0.0154; stays in its plane (z exactly 0); period 2.84 s against 2.98 s in theory for a level release (-5%, the swing shrinking); turns back at 19.77, 19.57, 19.38, 19.21 and 19.06 of 20 in 8 s |
 | The same hung 2 along its axis (the turn rows at work) | axis in line to 6.7e-3 rad, 0.02 along it |
 | Limits ±0.5 | stops at -0.544 (0.044 past), rests on the limit at -0.502, sleeps |
 | Motor, speed 3, a centred 2-cube | spins at 3.0000 after 1 s, anchor still |
@@ -830,8 +830,14 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
   so a tower's wobble dies more slowly (the tower of four 2-cubes sleeps at frame 309 with 6 iterations, 177 with box
   friction, and at 99 with 12). More iterations settle stacks sooner at about twice the solver cost; the middle way is
   on the decisions page.
-- **Energy loss in joints.** The pendulum's period is 5% short and it loses about 1% of its height in 8 s: the split
-  impulse and few iterations take a little energy each substep. Fine for doors, turrets and rotors; a clock would drift.
+- **Energy loss in joints.** The pendulum of 8.3, released level, turns back at 19.77, 19.57, 19.38, 19.21 and 19.06
+  of 20 in 8 s: it loses 31% of its swing's energy at 60 Hz, 19% at 120 Hz and 11% at 240 Hz. The step size does it,
+  not the iterations: 20 give the same numbers as 6 (the joints' split impulse is always on, so its share was not
+  measured apart). Most likely a joint held on velocities loses a little speed each step as the tangent turns under
+  it, more the faster it swings. The period follows the shrinking swing: 5% short over 8 s at 60 Hz (2.84 s against 2.98 for a level release), 2.9% at
+  120 Hz, 1.7% at 240, 0.46% at 960, while a 10° swing keeps time (-0.07%) and a 45° one nearly (-0.23%). Fine for
+  doors, turrets and rotors; a long-swinging crane or a clock would run down. If the game needs better: more substeps
+  for a fast-turning joint, or joints held on positions.
 - **No restitution in use**, and none tested beyond the option.
 - **Speed.** 8 blocks a frame at most (32 substeps of 0.25). Above that, more substeps or a swept test.
 - **Mass ratios in free flight.** Shock propagation needs the ground. A heavy ship pressed onto a light one in open space
