@@ -65,13 +65,13 @@ Each item is one PR from the latest `main`.
    check is built: the `ci done` job passes only when every job passed or was skipped on purpose by the docs-only
    switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
    alone on `main`, then turn on GitHub's auto-merge.
-3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
-   story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
-   (Phase 0, `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives (2026-12-09). Done (#95-#119):
-   ship against ship, shock, joints, islands, contacts solved from the ground up (#119: a 32-ship pile sleeps by
-   about frame 400). 32 awake ships cost 0.2-1.4 ms a frame in node and in headless Chrome (#117). Limits as
-   measured, in `docs/SHIP_PHYSICS.md`: edges crossing between corners go unseen (#116); 1:6 stairs settle slower
-   than Rapier, more at rest by 20 s (#118). Next, on the owner's go: Phase 4 (ships in the game; the cost inside the
+3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
+   landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0,
+   `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives. Done (#95-#122): ship against ship, shock,
+   joints, islands, contacts solved from the ground up (#119: a 32-ship pile sleeps by about frame 400), friction in a
+   cone (#121), block edits waking sleepers (`wakeAt`, #122). 32 awake ships cost 0.2-1.4 ms a frame in node and
+   headless Chrome (#117). Limits, in `docs/SHIP_PHYSICS.md`: edges crossing between corners go unseen (#116); 1:6
+   stairs settle slower than Rapier (#118). Next, on the owner's go: Phase 4 (ships in the game; the cost inside the
    game's frame is not measured).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
@@ -97,7 +97,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- The ship physics stretch (2026-12-10) left five rows, kept unless undone: `sp-flush-faces-111`, `sp-shock-112`,
-  `sp-joints-113`, `sp-islands-114`, `sp-solve-order-119`.
+- The ship physics stretch (2026-12-10) left seven rows, kept unless undone: `sp-flush-faces-111`, `sp-shock-112`,
+  `sp-joints-113`, `sp-islands-114`, `sp-solve-order-119`, `sp-friction-cone-121`, `sp-wake-at-122`.
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
