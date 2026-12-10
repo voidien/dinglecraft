@@ -4,13 +4,13 @@
    gravity is cancelled, and its spin eases toward upright, so with nobody at the Helm it stops, rights itself and
    sleeps in the air. Right-click the Helm (on a ship) to take it: W and S move the ship along the way the pilot looks, A
    and D turn it, Space rises and Shift sinks. Right-click again to let go, which is refused while no ground lies within
-   3 blocks under the pilot (there is no deck to stand on until stage 5). The pilot rides as P.ride, a {t:'helm'} ride,
+   3 blocks under the pilot, unless a Floor Magnet aboard gives a deck to stand on (sh_magnet.js). The pilot rides as P.ride, a {t:'helm'} ride,
    kept at its place in ship space and turned with the ship. No recipe yet: creative only. Its three tiles register at
    boot after every other (shipTiles, from buildAtlas, right after crTiles), seeded by name, so no older slot moves. */
 B.SHIP_HELM=217;
 const SHIP_HELM={fwd:10,up:5,turn:0.8,right:4,ease:2.5,land:3,tiled:0,
   tiles:['sh_helm_t','sh_helm_s','sh_helm_b']};
-function shipTiles(){if(SHIP_HELM.tiled)return;SHIP_HELM.tiled=1;for(const n of SHIP_HELM.tiles)tile(n,c=>shipTilePaint(n,c));}
+function shipTiles(){if(SHIP_HELM.tiled)return;SHIP_HELM.tiled=1;for(const n of [...SHIP_HELM.tiles,...SHIP_MAG.tiles])tile(n,c=>shipTilePaint(n,c));}
 function shipTilePaint(n,c){const f=SHIP_TDEF[n];if(f)f(c,mulberry32(crHash(n)));}
 function shipPlank(c,R){fillN(c,R,'#6e4826',.08);c.fillStyle=shade('#6e4826',-.25);for(let y=3;y<16;y+=4)c.fillRect(0,y,16,1);}
 const SHIP_TDEF={
@@ -73,8 +73,8 @@ function shipHelmLanded(){const x=Math.floor(P.x),y=Math.floor(P.y+1e-6),z=Math.
 function shipHelmUse(e,l,hit){
   const c=SHIPS.pilot;
   if(c&&P.ride===c){
-    if(!shipHelmLanded()){shipSay('Land first: bring the ship within '+SHIP_HELM.land+' blocks of the ground to let go of the Helm.');return true;}
-    shipHelmDrop();P.vx=P.vy=P.vz=0;P.fallD=0;shipSay('You let go of the Helm.');return true;}
+    if(!shipHelmLanded()&&!shipMagField(c.ship).mags){shipSay('Land first: bring the ship within '+SHIP_HELM.land+' blocks of the ground to let go of the Helm, or put a Floor Magnet aboard.');return true;}
+    const bv=c.ship.body.v;shipHelmDrop();P.vx=bv.x;P.vy=bv.y;P.vz=bv.z;P.fallD=0;shipSay('You let go of the Helm.');return true;}
   if(P.ride||!SHIPS.list.length)return false;
   const pk=shipPick(e,l,hit?hit.t:REACH);
   if(!pk||pk.hit.id!==B.SHIP_HELM)return false;

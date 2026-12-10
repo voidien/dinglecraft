@@ -1,6 +1,6 @@
 {
  "_doc": "Hashes of meshChunk output per chunk, from tests/world/w_mesh.js --print. Never edit by hand.",
- "ids": 158,
+ "ids": 159,
  "chunks": {
   "199,-1": "e9bfad619cd4d285a8f16655",
   "199,0": "d3d560e62300eb7631aaa428",
@@ -78,7 +78,7 @@
   "2999,3000": "e648fe7c459a5cfbb3019fb5",
   "2999,3001": "c0ae62f464bb07321d4283ff",
   "3000,2999": "81965004c476e1c8926649be",
-  "3000,3000": "c640c78572cac46af54985cc",
+  "3000,3000": "b1030d7188cd71fa38214884",
   "3000,3001": "87512c2a0b9dfe24fb163f75",
   "3001,2999": "06593f9cf2c48a01a1a864e9",
   "3001,3000": "2bfbb401055ef33e34653e08",

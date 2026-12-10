@@ -134,8 +134,10 @@ function updatePlayer(dt){
   }
   /* -- integrate -- */
   const wasG=P.onGround;
+  if(!shipMoveAboard(dt)){   /* in a Floor Magnet's field the move is made in ship space (src/ships/sh_magnet.js) */
   moveBody(P,P.vx*dt,P.vy*dt,P.vz*dt,P.sneak);
   rampSnap(P,true,0.6);
+  }
   /* fall damage */
   if(!fly&&!P.inWater){
     if(!P.onGround&&P.vy<0)P.fallD+=-P.vy*dt;

@@ -1,0 +1,1 @@
+- THE FLOOR MAGNET: stick one on your ship and the deck finally holds you. Walk around up there while it sails, turns and bobs, let go of the Helm in mid-air and stroll to the railing, or step off the edge and learn about gravity the old way. Creative only, for now.
