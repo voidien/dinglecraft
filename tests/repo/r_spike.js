@@ -207,7 +207,48 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     for (let f = 0; f < 60; f++) W.worldStep(w7, none, 1 / 60, { g: 0, sleep: 0 });
     const pm = fl.sh.mass * fl.v.y + fh.sh.mass * fh.v.y, p0m = fh.sh.mass * -5;
     ok('world: a 6-cube striking a 2-cube from above in open space keeps the momentum (' + pm.toFixed(3) + ' of ' + p0m.toFixed(3) + ') and pushes it (' + fl.v.y.toFixed(2) + ')',
-      Math.abs(pm - p0m) < 1e-6 * Math.abs(p0m) && fl.v.y < -4); }
+      Math.abs(pm - p0m) < 1e-6 * Math.abs(p0m) && fl.v.y < -4);
+    /* joints (joints.mjs): a hinge to the world swings as a pendulum and holds its anchor and its plane, limits stop it,
+       a velocity motor reaches its speed and gives up at its torque, a fixed pair tumbles as one and sleeps together, a
+       chain of 8 holds, and joined ships do not collide */
+    const JN = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'joints.mjs')).href);
+    const pend = (o) => { const b = R.body(c2, R.v3(3, 20, 0)), j = JN.hinge(b, null, R.v3(0, 20, 0), R.v3(0, 0, 1), o), w = W.world([b], [j]); return { b, j, w }; };
+    { const { b, w } = pend(); let drift = 0, zoff = 0, px = b.x.x; const cr = [];
+      for (let f = 0; f < 480; f++) { W.worldStep(w, none, 1 / 60, { sleep: 0 }); drift = Math.max(drift, Math.abs(Math.hypot(b.x.x, b.x.y - 20) - 3)); zoff = Math.max(zoff, Math.abs(b.x.z));
+        if (px < 0 && b.x.x >= 0) cr.push((f + 1) / 60); px = b.x.x; }
+      const m = b.sh.mass, Lq = (1 / b.sh.Iinv[8] + 9 * m) / (3 * m), Tth = 4 * 1.854075 * Math.sqrt(Lq / 20), Tm = cr.length > 2 ? (cr[2] - cr[0]) / 2 : 0;
+      ok('joints: a hinge to the world swings a 2-cube from horizontal as a pendulum: the anchor holds (' + drift.toFixed(4) + '), it stays in its plane (z ' + zoff + '), period ' + Tm.toFixed(2) + ' s against ' + Tth.toFixed(2) + ' s in theory',
+        drift < 0.03 && zoff === 0 && Math.abs(Tm / Tth - 1) < 0.1); }
+    { const b = R.body(c2, R.v3(3, 20, 2)), j = JN.hinge(b, null, R.v3(0, 20, 0), R.v3(0, 0, 1)), w = W.world([b], [j]); let ae = 0, zd = 0;
+      for (let f = 0; f < 480; f++) { W.worldStep(w, none, 1 / 60, { sleep: 0 }); ae = Math.max(ae, Math.hypot(j.E[0], j.E[1])); zd = Math.max(zd, Math.abs(b.x.z - 2)); }
+      ok('joints: a pendulum hung 2 along its hinge axis keeps the axis in line (worst ' + ae.toExponential(2) + ' rad) and its distance along it (' + zd.toFixed(4) + ')', ae < 0.02 && zd < 0.05); }
+    { const { b, j, w } = pend({ lo: -0.5, hi: 0.5 }); let mn = 0;
+      for (let f = 0; f < 240; f++) { W.worldStep(w, none, 1 / 60); mn = Math.min(mn, j.angle); }
+      ok('joints: a hinge limited to +-0.5 stops the pendulum (lowest ' + mn.toFixed(3) + '), rests on the limit (' + j.angle.toFixed(3) + ') and sleeps', mn >= -0.56 && Math.abs(j.angle + 0.5) < 0.01 && b.asleep); }
+    { const b = R.body(c2, R.v3(0, 20, 0)), j = JN.hinge(b, null, R.v3(0, 20, 0), R.v3(0, 0, 1), { motor: { speed: 3, maxTorque: 1000 } }), w = W.world([b], [j]);
+      for (let f = 0; f < 60; f++) W.worldStep(w, none, 1 / 60);
+      const weak = pend({ motor: { speed: 1, maxTorque: 200 } }), strong = pend({ motor: { speed: 1, maxTorque: 2000 } });
+      let wmx = 0; for (let f = 0; f < 240; f++) { W.worldStep(weak.w, none, 1 / 60); wmx = Math.max(wmx, weak.j.angle); }
+      for (let f = 0; f < 120; f++) W.worldStep(strong.w, none, 1 / 60);
+      ok('joints: a hinge motor spins a wheel up to its speed (' + b.w.z.toFixed(4) + ' of 3), a weak one cannot lift the pendulum (hangs at ' + weak.j.angle.toFixed(3) + ', never above ' + wmx.toFixed(3) + ') and a strong one does (' + strong.j.angle.toFixed(3) + ')',
+        Math.abs(b.w.z - 3) < 1e-3 && Math.hypot(b.x.x, b.x.y - 20, b.x.z) < 1e-3 && weak.j.angle < -1 && wmx < 0.01 && strong.j.angle > 1.5); }
+    { const base = R.body(R.shape(cube(4)), R.v3(0, 2, 0)), p = R.body(c2, R.v3(6, 5, 0)), w = W.world([base, p], [JN.hinge(p, base, R.v3(3, 5, 0), R.v3(0, 0, 1))]); let bad = 0;
+      for (let f = 0; f < 600; f++) { W.worldStep(w, flat, 1 / 60); if (base.asleep !== p.asleep) bad++; }
+      ok('joints: a ship at rest on the ground stays awake while the pendulum hinged to it swings (' + bad + ' frames apart)', bad === 0 && !base.asleep); }
+    { const a = R.body(c2, R.v3(0, 6, 0), R.qaxis(R.v3(1, 0.3, 0.2), 0.5)), off = R.qrot(a.q, R.v3(2, 0, 0)), b = R.body(c2, R.v3(off.x, 6 + off.y, off.z), { ...a.q });
+      const an = R.qrot(a.q, R.v3(1, 0, 0)), j = JN.fixed(a, b, R.v3(an.x, 6 + an.y, an.z)), w = W.world([a, b], [j]); a.v = R.v3(3, 0, 1); a.w = R.v3(0, 2, 0);
+      let err = 0, split = false; for (let f = 0; f < 400; f++) { W.worldStep(w, flat, 1 / 60); err = Math.max(err, Math.abs(Math.hypot(a.x.x - b.x.x, a.x.y - b.x.y, a.x.z - b.x.z) - 2)); split = split || a.asleep !== b.asleep; }
+      const dot = Math.abs(a.q.w * b.q.w + a.q.x * b.q.x + a.q.y * b.q.y + a.q.z * b.q.z);
+      ok('joints: two 2-cubes on a fixed joint, thrown spinning onto the ground, keep their distance (' + err.toFixed(4) + ') and turn (' + dot.toFixed(6) + ') and fall asleep together',
+        err < 0.01 && dot > 0.9999 && a.asleep && b.asleep && !split); }
+    { const bs = [], js = []; for (let i = 0; i < 8; i++) bs.push(R.body(c2, R.v3(1 + 2 * i, 30, 0)));
+      js.push(JN.hinge(bs[0], null, R.v3(0, 30, 0), R.v3(0, 0, 1))); for (let i = 1; i < 8; i++) js.push(JN.hinge(bs[i], bs[i - 1], R.v3(2 * i, 30, 0), R.v3(0, 0, 1)));
+      const w = W.world(bs, js); let err = 0;
+      for (let f = 0; f < 600; f++) { W.worldStep(w, none, 1 / 60, { sleep: 0 }); for (const j of js) err = Math.max(err, Math.hypot(...j.C)); }
+      ok('joints: a chain of 8 hinged 2-cubes falling from horizontal holds every anchor (worst ' + err.toFixed(4) + ')', err < 0.03); }
+    { const a = R.body(c2, R.v3(0, 0, 0)), b = R.body(c2, R.v3(1, 0.2, 0.1)), w = W.world([a, b], [JN.fixed(a, b, R.v3(0.5, 0.1, 0))]); let mv = 0;
+      for (let f = 0; f < 60; f++) { W.worldStep(w, none, 1 / 60, { g: 0, sleep: 0 }); mv = Math.max(mv, Math.hypot(a.x.x, a.x.y, a.x.z), Math.hypot(b.x.x - 1, b.x.y - 0.2, b.x.z - 0.1)); }
+      ok('joints: two ships on a fixed joint, half inside each other, do not push apart (moved ' + mv.toExponential(1) + ')', mv < 1e-9); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
