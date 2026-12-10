@@ -3,15 +3,18 @@ import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
 import { jointsPrep, jointsSplit, jointsSolve } from './joints.mjs';
 
 /* world.mjs: many ships in one world, against the terrain and against each other, in one solve. Each frame: the
-   broadphase (pairs), a sleeper woken when an awake ship touches it, substeps on the fastest ship and the fastest pair,
+   broadphase (pairs), a sleeping island woken when a moving ship touches one of its ships, substeps on the fastest ship
+   and the fastest pair,
    then per substep: gravity, every awake ship's terrain contacts (terrainContacts, as step finds them) and every pair's
    contacts (contacts, with the pair's memory), all solved together. The same solver as step: split impulse for the
    depth, then sequential impulses with friction on two tangents, warm started from the substep before (a terrain corner
    on the same face, a ship's corner on the same face of the same other ship). A pair contact pushes both ships, each by
    its own mass and inertia, except under shock propagation: a ship resting on a lighter one that the ground holds up
    (directly or through the ships under it) treats it as immovable in their contact, so a heavy ship on a light one does
-   not sink through it at a few iterations; in free flight both keep their momentum. One ship alone in a world moves as
-   step moves it, up to the order of the sums. */
+   not sink through it at a few iterations; in free flight both keep their momentum. Joints (joints.mjs) are solved in
+   the same iterations. Ships sleep by islands: the ships touching or joined, directly or through others, fall asleep in
+   one frame once every one is still, and wake together. One ship alone in a world moves as step moves it, up to the
+   order of the sums. */
 
 export const WC = 30;   /* stride of a world contact (see the layout in solve) */
 
@@ -25,6 +28,7 @@ function prep(b) {
   if (!b.gbuf || b.gbuf.length < np * GS || !b.Wm) {
     b.warm = new Float64Array(np * 4); b.pp = new Float64Array(np * 3); b.gbuf = new Float64Array(np * GS); b.ppOk = false;
     b.cbuf = null; b.Rm = new Float64Array(9); b.Wm = new Float64Array(9); b.qv = new Float64Array(6); b.S = new Float64Array(18);
+    b.ix = 0; b.isle = null;
   }
 }
 /* the rotation matrix and the world inverse inertia R Iinv R^T, for this substep */
@@ -62,24 +66,28 @@ function pushQ(b, rx, ry, rz, dx, dy, dz, j) {
   q[3] += W[0] * cx + W[1] * cy + W[2] * cz; q[4] += W[3] * cx + W[4] * cy + W[5] * cz; q[5] += W[6] * cx + W[7] * cy + W[8] * cz;
 }
 const speedOf = b => b.asleep ? 0 : Math.hypot(b.v.x, b.v.y, b.v.z) + Math.hypot(b.w.x, b.w.y, b.w.z) * b.sh.radius;
-const wakeUp = b => { b.asleep = false; b.still = 0; };
+/* waking a ship wakes its island: every ship it fell asleep with */
+const wakeUp = b => { const s = b.isle; if (s) for (const o of s) { o.asleep = false; o.still = 0; o.isle = null; } b.asleep = false; b.still = 0; };
 
 /* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split. */
 export function worldStep(w, solid, dt, opts = {}) {
   const B = w.bodies, N = B.length;
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true;
-  for (const b of B) prep(b);
-  /* joined ships wake together, and two joined ships do not collide unless the joint says so */
-  const J = w.joints, skip = new Set(), at = new Map();
+  for (let i = 0; i < N; i++) { const b = B[i]; prep(b); b.ix = i; }
+  /* a ship woken from outside (wake) wakes its island; joined ships wake together, and two joined ships do not collide
+     unless the joint says so */
+  for (const b of B) if (!b.asleep && b.isle) { wakeUp(b); b.isle = null; }
+  const J = w.joints, skip = new Set();
   if (J.length) {
-    B.forEach((b, i) => at.set(b, i));
     for (let ch = true; ch;) { ch = false; for (const j of J) if (j.b && j.a.asleep !== j.b.asleep) { wakeUp(j.a.asleep ? j.a : j.b); ch = true; } }
-    for (const j of J) if (j.b && !j.collide) { const i = at.get(j.a), k = at.get(j.b); skip.add(Math.min(i, k) * 65536 + Math.max(i, k)); }
+    for (const j of J) if (j.b && !j.collide) { const i = j.a.ix, k = j.b.ix; skip.add(Math.min(i, k) * 65536 + Math.max(i, k)); }
   }
-  /* the pairs, and the sleepers an awake ship touches */
-  const bp = pairs(B, dt, w.bp), act = [];
-  let n = 1; w.woken = 0;
+  /* the pairs, and the sleepers an awake ship touches. A moving ship wakes the island of a sleeper it touches; then the
+     pairs are found again, since two ships asleep were not paired (at most 4 rounds) */
+  let bp, act, n = 1, woke = true; w.woken = 0;
+  for (let round = 0; woke && round < 4; round++) {
+  bp = pairs(B, dt, w.bp); act = []; n = 1; woke = false;
   for (let k = 0; k < bp.n; k++) {
     const i = bp.out[2 * k], j = bp.out[2 * k + 1], a = B[i], b = B[j], key = i * 65536 + j;
     if (skip.size && skip.has(Math.min(i, j) * 65536 + Math.max(i, j))) continue;
@@ -87,13 +95,14 @@ export function worldStep(w, solid, dt, opts = {}) {
     if (a.asleep !== b.asleep) {
       const r = contacts(a, b, w.out, null); w.out = r.out;
       if (!r.n) continue;
-      /* a moving ship wakes the sleeper it touches; a still one rests on it as on the terrain, so the two can sleep in
-         turn without waking each other forever (islands, which sleep together, come later) */
-      if (speedOf(a.asleep ? b : a) >= SLEEP_V) { wakeUp(a.asleep ? a : b); w.woken++; }
+      /* a moving ship wakes the sleeper it touches, and so its island; a still one rests on it as on the terrain until
+         it falls asleep, then joins its island (they never wake each other) */
+      if (speedOf(a.asleep ? b : a) >= SLEEP_V) { wakeUp(a.asleep ? a : b); w.woken++; woke = true; }
     }
     act.push(i, j, mem);
     n = Math.max(n, Math.ceil((speedOf(a) + speedOf(b)) * dt / 0.25));
-  }
+  } }
+  const tch = new Uint8Array(act.length / 3);   /* the pairs that touched in some substep */
   for (const b of B) n = Math.max(n, Math.ceil(speedOf(b) * dt / 0.25));
   n = Math.min(32, n);
   const h = dt / n, hs = w.hPrev ? h / w.hPrev : 1;
@@ -153,6 +162,7 @@ export function worldStep(w, solid, dt, opts = {}) {
     for (let k = 0; k < act.length; k += 3) {
       const i = act[k], j = act[k + 1], mem = act[k + 2], a = B[i], b = B[j];
       const r = contacts(a, b, w.out, mem); w.out = r.out;
+      if (r.n) tch[k / 3] = 1;
       for (let c = 0; c < r.n; c++) {
         const q = c * NS, O = r.out, sd = O[q + 7] ? mem.b : mem.a, ci = O[q + 8], face = sd.f[ci], o = add(), C = w.C;
         C[o] = i; C[o + 1] = j;
@@ -233,19 +243,29 @@ export function worldStep(w, solid, dt, opts = {}) {
     }
   }
   w.substeps = n; w.pairs = act.length / 3; w.pairContacts = pc;
-  /* sleep, as step: still for SLEEP_FRAMES frames in a row */
+  /* still, as step: under SLEEP_V for SLEEP_FRAMES frames in a row */
   const sleepAfter = opts.sleep ?? SLEEP_FRAMES;
   for (const b of B) {
     if (b.asleep) { b.contacts = 0; continue; }
     b.substeps = n;
     if (sleepAfter > 0 && speedOf(b) < SLEEP_V) b.still++; else b.still = 0;
   }
-  /* joined ships sleep together: each group (joined directly or through others) only when every one is still */
-  let grp = null;
-  if (J.length) { grp = B.map((_, i) => i); const root = i => { while (grp[i] !== i) i = grp[i] = grp[grp[i]]; return i; };
-    for (const j of J) if (j.b) { const r1 = root(at.get(j.a)), r2 = root(at.get(j.b)); if (r1 !== r2) grp[r1] = r2; }
-    const ok = B.map(() => true); B.forEach((b, i) => { if (!b.asleep && !(sleepAfter > 0 && b.still >= sleepAfter)) ok[root(i)] = false; });
-    grp = B.map((_, i) => ok[root(i)]); }
-  B.forEach((b, i) => { if (!b.asleep && sleepAfter > 0 && b.still >= sleepAfter && (!grp || grp[i])) { b.asleep = true; b.v.x = b.v.y = b.v.z = 0; b.w.x = b.w.y = b.w.z = 0; } });
+  /* islands: the ships joined or touching this frame, directly or through others, with the ships each fell asleep with,
+     sleep together, in one frame, once every one of them is still; waking one wakes them all (wakeUp) */
+  if (sleepAfter > 0) {
+    if (!w.isl || w.isl.length !== N) { w.isl = new Int32Array(N); w.ready = new Uint8Array(N); }
+    const P = w.isl, ok = w.ready, root = i => { while (P[i] !== i) i = P[i] = P[P[i]]; return i; };
+    const join = (i, k) => { const r1 = root(i), r2 = root(k); if (r1 !== r2) P[r1] = r2; };
+    for (let i = 0; i < N; i++) { P[i] = i; ok[i] = 1; }
+    for (let k = 0; k < act.length; k += 3) if (tch[k / 3]) join(act[k], act[k + 1]);
+    for (const j of J) if (j.b) join(j.a.ix, j.b.ix);
+    for (const b of B) if (b.isle) join(b.ix, b.isle[0].ix);
+    for (let i = 0; i < N; i++) { const b = B[i]; if (!b.asleep && b.still < sleepAfter) ok[root(i)] = 0; }
+    for (let i = 0; i < N; i++) { const r = root(i); if (ok[r] === 1 && !B[i].asleep) ok[r] = 2; }   /* 2: ready, and some ship of it awake */
+    let isles = null;
+    for (let i = 0; i < N; i++) { const r = root(i); if (ok[r] !== 2) continue;
+      if (!isles) isles = new Map(); let s = isles.get(r); if (!s) { s = []; isles.set(r, s); } s.push(B[i]); }
+    if (isles) for (const s of isles.values()) for (const b of s) { b.asleep = true; b.isle = s; b.v.x = b.v.y = b.v.z = 0; b.w.x = b.w.y = b.w.z = 0; }
+  }
   return w;
 }

@@ -336,3 +336,32 @@ The pendulum's short period and lost height are the split impulse and the iterat
 substep (it falls short by 0.23 of 20 in 8 s), the price of never pumping energy in. Cost with no joints: none (32 3-cubes
 into the pit, 0.451 ms a frame against 0.451 on main, 3 runs), once the world stand-in had its own object shape (built as
 `{ x, q, asleep }` it shared a hidden class with the ships and made every frame 10% slower, joints or none).
+
+**Step 8: islands** (`worldStep`; the ship's `isle`). Ships slept one by one: a still ship rested on a sleeper as on
+the terrain and fell asleep on its own. Nothing tied them, so a sleeping stack whose bottom ship was woken (its ground
+dug away, say) fell from under the others, which hung in the air asleep. Now an island is the ships touching each other
+in some substep of the frame or joined, directly or through others, together with the ships each fell asleep with. An
+island falls asleep in one frame once every ship of it has been still for `SLEEP_FRAMES`, and each of its ships keeps
+the list (`isle`); waking any one wakes them all, whether a moving ship touches it or `wake()` is called from
+outside. A still ship touching a sleeper still rests on it as on the terrain, and joins its island when it falls asleep:
+the two never wake each other. When a ship wakes an island in the pair pass, the pairs are found again (up to 4 rounds),
+since two ships asleep were never paired: the woken ships meet their contacts in that same frame. The joint groups of
+step 7 are now islands. One union-find a frame (typed arrays, no allocation unless an island falls asleep).
+
+Measured (`r_spike`, 3 new checks, each seen to fail with its rule broken; scratch probes, 3 runs):
+
+| Case | Before (ships sleep alone) | After (islands) |
+|---|---|---|
+| Sleeping stack of three 2-cubes, ground removed, bottom woken | the bottom falls alone; the two above hang asleep | all three fall together (2.57 in 0.5 s, gaps within 0.003) |
+| A 2-cube at 12 blocks/s striking the bottom of a sleeping stack | the bottom one wakes | all three wake in that frame, with their 4 pairs |
+| A 4-cube landed on a 4-cube | they fall asleep in turn | the same frame |
+| Tower of four 2-cubes, all asleep at frame (6 / 12 iterations) | 151 / 143 | 177 / 152 |
+| A 33rd 3-cube dropped on the sleeping pile: back asleep at / ms a frame | 371 / 0.264 | 320 / 0.275 |
+| 32 3-cubes into the pit: all asleep at / ms a frame (p99) | 481 / 0.451 (3.3) | 926 / 0.80 (3.4) |
+
+The cost is the pile. Awake as one island, nothing pins its lower ships, and with 6 iterations a 15-high pile of cubes
+keeps slumping (ships moving at 1 to 4 blocks/s as late as frame 840) until it settles a little lower (top 15.4
+against 15.9). Before, each ship that came to rest was frozen and held the rest up. A middle way was measured: a ship
+falls asleep once it and every ship it touches or is joined to are still, and still wakes its whole island (0.62 ms,
+asleep at 652). Islands as engines build them were kept, since only they put a stack to sleep and wake it whole, and 0.8
+ms for 32 ships is well inside a frame; the middle way is a row on the decisions page.

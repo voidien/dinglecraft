@@ -248,7 +248,21 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       ok('joints: a chain of 8 hinged 2-cubes falling from horizontal holds every anchor (worst ' + err.toFixed(4) + ')', err < 0.03); }
     { const a = R.body(c2, R.v3(0, 0, 0)), b = R.body(c2, R.v3(1, 0.2, 0.1)), w = W.world([a, b], [JN.fixed(a, b, R.v3(0.5, 0.1, 0))]); let mv = 0;
       for (let f = 0; f < 60; f++) { W.worldStep(w, none, 1 / 60, { g: 0, sleep: 0 }); mv = Math.max(mv, Math.hypot(a.x.x, a.x.y, a.x.z), Math.hypot(b.x.x - 1, b.x.y - 0.2, b.x.z - 0.1)); }
-      ok('joints: two ships on a fixed joint, half inside each other, do not push apart (moved ' + mv.toExponential(1) + ')', mv < 1e-9); } }
+      ok('joints: two ships on a fixed joint, half inside each other, do not push apart (moved ' + mv.toExponential(1) + ')', mv < 1e-9); }
+    /* islands: ships touching or joined sleep in one frame and wake together, so a stack whose ground goes falls whole,
+       and a ship striking the bottom of a sleeping stack wakes all of it, its pairs found in that frame */
+    { const lo = R.body(c4, R.v3(0, 2, 0)), hi = R.body(c4, R.v3(0.7, 9, 0.4)), w = W.world([lo, hi]); let apart = 0, met = false;
+      for (let f = 0; f < 300; f++) { W.worldStep(w, flat, 1 / 60); met = met || w.pairContacts > 0; if (met && lo.asleep !== hi.asleep) apart++; }
+      ok('islands: a 4-cube landed on a 4-cube falls asleep with it, in the same frame (' + apart + ' frames apart once they met)', met && apart === 0 && lo.asleep && hi.asleep); }
+    const stack3 = () => { const bs = [0, 1, 2].map(k => R.body(c2, R.v3(0.1 * k, 1 + 2 * k, 0))), w = W.world(bs); for (let f = 0; f < 300; f++) W.worldStep(w, flat, 1 / 60); return { bs, w }; };
+    { const { bs, w } = stack3(), was = bs.every(b => b.asleep), y0 = bs.map(b => b.x.y);
+      R.wake(bs[0]); for (let f = 0; f < 30; f++) W.worldStep(w, none, 1 / 60);
+      const fell = bs.map((b, i) => y0[i] - b.x.y), g1 = bs[1].x.y - bs[0].x.y - 2, g2 = bs[2].x.y - bs[1].x.y - 2;
+      ok('islands: a sleeping stack of three whose ground is gone falls whole when its bottom ship is woken (fell ' + fell.map(v => v.toFixed(2)).join(', ') + '; gaps ' + g1.toFixed(3) + ', ' + g2.toFixed(3) + ')',
+        was && fell.every(v => v > 2) && Math.abs(g1) < 0.02 && Math.abs(g2) < 0.02); }
+    { const { bs } = stack3(), p = R.body(c2, R.v3(-6, 1, 0)); p.v = R.v3(12, 0, 0); const w = W.world([...bs, p]); let at = -1, pairsAt = 0;
+      for (let f = 0; f < 60; f++) { W.worldStep(w, flat, 1 / 60); if (at < 0 && bs.every(b => !b.asleep)) { at = f; pairsAt = w.pairs; } }
+      ok('islands: a ship striking the bottom of a sleeping stack wakes all three (frame ' + at + ') and pairs them in that frame (' + pairsAt + ' pairs)', at > 0 && pairsAt >= 3); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
