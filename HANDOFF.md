@@ -46,8 +46,6 @@ The current state only: what is next and what waits on the owner. Rules live in 
   (#69, #71).
 - Patch-note fragments (#77): `docs/patch-notes/`, folded into `PATCH_LOG` by `scripts/patch_fold.mjs` at a release;
   `npm run release` refuses while one waits (#84).
-- New per-frame ticks register with `frameTickAdd` (#68); new test exports go on `VOX_EX` (#70).
-- The `dinglecraft-guard` Claude Code mod (#27), the mods check (#25, #30) and the guard's shell reader (#26, #29).
 - `tools/spike/` (#89): the Void Mode physics bench and the custom ship body; `r_spike` runs in the quick tier.
 
 ## Next, in order
@@ -88,14 +86,14 @@ Each item is one PR from the latest `main`.
 - Browser QA and the bench need Chrome or Chromium; `tools/qa/chrome.sh` finds it (or `CHROME`). Check with
   `node tools/qa/boot_check.mjs --launch`.
 - Bench timings belong to one machine: run `npm run bench -- --launch --save-baseline` once there. The committed count
-  baseline is the same everywhere.
+  baseline is the same everywhere, but stale since before 2026-12-10 (`docs/CLEANUP_TEST_REPORT.md` §3).
 
 ## Waiting on the owner
 
-Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
-A row left untouched keeps its default.
-
+- **Content cleanup** (`docs/CONTENT_AUDIT.md`): Phase 2 is done (#156-#169). Its report and the owner's playtest
+  checklist: `docs/CLEANUP_TEST_REPORT.md`. **Phase 3 waits for the playtest and the
+  owner's approval**; do not start it.
+- Open questions and ideas are on the Running Decisions page; a row left untouched keeps its default.
 - Branch protection (2026-12-10): a ruleset requires a PR and `ci done`; `tools/land.sh` lands under it (#133).
-- The ship physics stretch's rows (`sp-*`, `tools-pr-sh-132`) were all kept and its three ideas built (2026-12-10).
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
