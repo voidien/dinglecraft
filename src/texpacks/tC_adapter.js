@@ -195,7 +195,7 @@ function hrEntDisable(){
   HRE.on=false;}
 function hrEntQuality(q,prev){
   hrEntRescale((HRQ[q]&&HRQ[q].entScale)||1);
-  const cap=(HRQ[q]&&HRQ[q].corpses)||8;while(HRE.corpses.length>cap)hrCorpseEnd(HRE.corpses.shift());
+  const cap=hrCorpseCap(HRQ[q]);while(HRE.corpses.length>cap)hrCorpseEnd(HRE.corpses.shift());
   for(const e of entities)if(e.hrM)e.hrM.lod=-1;}          /* LOD radii changed: re-evaluate on the next step */
 
 tpRegister({name:'ents',order:30,required:false,

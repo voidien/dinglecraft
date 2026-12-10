@@ -1,7 +1,7 @@
 /* tC_smoke.js (Package C): the cast adapter on a real seed-1337 world with fake models (fake_models.js).
    setPack('hr',{only:['ents']}) with hrInstallFake() (no hrLoadModels on the stub). Frames from 500000, increasing.
    Covers: the live swap (OG meshes stashed, identity on the way back), spawnMob opt-in, s filled from mob state,
-   s.fired on exactly the damage frame, per-instance flashes, corpses (ramp, sink, poof, cap/eviction, explosions
+   s.fired on exactly the damage frame, per-instance flashes, corpses (ramp, sink, poof, cap/eviction, a cap of 0 means none, explosions
    leave none, resetWorld/setDim clear), AI-player bodies (swap, flash, place edge, corpse, Hyperreal respawn), the
    player (third-person model, hat/armour/tool anchors, the first-person fist), LOD, tiers, figurines stay OG. */
 'use strict';
@@ -106,6 +106,12 @@ boot.run(async()=>{
   ok('Low caps corpses at 4',V.hrCorpseCount()===4&&V.getTP().qr===0);
   await V.setQuality(1);
   step(60);ok('all corpses finish',V.hrCorpseCount()===0);
+  /* a cap of 0 means none: the body goes at once, as in OG (it read as 8 before) */
+  {const was=V.HRQ[1].corpses;V.HRQ[1].corpses=0;
+    V.spawnMob('pig',...near(3,3));const p0=V.entities[V.entities.length-1];step(1);const root0=p0.mesh;
+    V.hurtMob(p0,999,1,0);
+    ok('a corpse cap of 0 leaves no corpse; the body leaves the scene at once',V.hrCorpseCount()===0&&p0.dead===true&&!inScene(root0));
+    V.HRQ[1].corpses=was;step(2);}
 
   /* ---- a boomer that detonates leaves no corpse ---- */
   /* the blast lands beside Dan, where the zombies stand (hp 19-20 against up to 22) and the cow wanders: a bystander that

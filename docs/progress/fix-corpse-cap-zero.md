@@ -1,0 +1,3 @@
+## What changed (2026-12-10, fix-corpse-cap-zero)
+
+A Hyperreal tier's corpse cap of 0 now means no corpses: the dead mob or AI player's body goes at once, as in OG. Before, `tpQ().corpses||8` (in `hrCorpse`) and `(HRQ[q].corpses)||8` (in `hrEntQuality`) read 0 as 8. Both now call `hrCorpseCap` in `src/texpacks/tC_corpse.js`, where only a missing field means 8, and `hrCorpse` returns false at a cap of 0, so the callers' OG removal runs (`docs/CONTENT_AUDIT.md` §8 #3; the owner said yes on 2026-12-10). No tier sets 0 today (4/8/8/8); this lets a later setting turn corpses off. New check in `tC_smoke`: with the Medium cap at 0, a killed pig leaves no corpse and its body leaves the scene. It was seen to fail with the old `||8` reading.
