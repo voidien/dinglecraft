@@ -103,6 +103,7 @@ function resetWorld(){
   for(const ch of chunks.values())disposeChunkMeshes(ch);
   chunks.clear();chunkEdits.clear();blockEnts.clear();torches.clear();COLM.clear();
   crReset();
+  shipClearAll();
   initMarket();
   VSEEN.clear();VLAY.clear();VPEND.length=0;VB=null;
   NSEEN.clear();NPEND.length=0;ASEEN.clear();APEND.length=0;INFKILL.clear();VALKILL.clear();

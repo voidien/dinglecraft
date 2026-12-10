@@ -992,17 +992,22 @@ is tested as it ships. The toy-world checks can stay where they are while `tools
 
 **The world.** `solid(x, y, z)` becomes the world's block source (`WORLD_SRC`, #65) asking whether a block is solid to
 ships (which blocks stop a ship, water and plants among them, is a Phase 4 detail). Space is 160
-blocks tall (`d1209-vm-height-pick`); the body has no height limit of its own.
+blocks tall (`d1209-vm-height-pick`); the body has no height limit of its own. For now (#140) the world is `solidAt`, the
+game's own test: what stops the player stops a ship, so water, plants and torches do not.
 
 **The tick.** One `worldStep` a frame, registered with `frameTickAdd`. The step should run at a fixed dt (1/60 s), with
 an accumulator over the game's variable frame time and the drawn ship placed between the last two states; a variable dt
-works (`hs` rescales the warm impulses) but makes the results depend on the frame rate.
+works (`hs` rescales the warm impulses) but makes the results depend on the frame rate. Done (#140, `shipTick` in
+`src/ships/sh_ships.js`): 1/60 s steps from an accumulator, at most 4 a frame, under the dimension's gravity (`GRAV`
+times the table's factor), registered only while a ship exists; the ship is drawn at the last state, not between two.
 
 **A ship's blocks.** A ship's grid holds real block ids, not just solid or air. It is a second block source beside the
 world (`shipSource` is the spike's stand-in): the mesher draws it with the ship's transform, raycasts and the player's
 collision read it in ship coordinates, and the about 250 other `getBlock` callers (liquids, fire, explosions, drops,
 mobs, the AI players) must learn to ask the right source (`docs/VOID_MODE.md`, "Everything works aboard from the
-start"). Placing or breaking a block aboard calls `reshapeShip(w, b, cells)` (#124): it rebuilds the ship's `shape`
+start"). Since #140 the grid is `shipGrid()` (`src/ships/sh_ships.js`): chunk-like arrays by chunk, drawn by the game's own
+`meshChunk` into one `THREE.Group` per ship that follows the body, and `shipLift` makes a ship from a box of the world's
+blocks. Placing or breaking a block aboard calls `reshapeShip(w, b, cells)` (#124): it rebuilds the ship's `shape`
 (mass, centre of mass, inertia, corners) and keeps the ship where it is: the position moves with the centre of mass,
 the velocity at the new centre is v + ω × Δ, ω is kept (a placed block is taken to move with the ship), the joint
 anchors on the ship move by −Δ, the pair memory forgets its warm impulses, and the island wakes. It costs 1.1 ms for a
