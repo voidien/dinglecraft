@@ -366,6 +366,27 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       const pc = R.pieces([[0, 0, 0], [5, 5, 5], [1, 0, 0], [5, 5, 6], [9, 9, 9], [2, 0, 0]]).map(p => p.map(c => c.join('.')).join(' ')).join(' / ');
       ok('split: a spinning dumbbell whose bar breaks becomes ' + n + ' ships (' + sizes + ' blocks), every block where it was (' + dp.toExponential(1) + ') and as fast (' + dv.toExponential(1) + '), flying apart (' + gap.toFixed(2) + ' after 1 s); held at one end by a world joint, the other half falls (' + (y0 - h.x.y).toFixed(1) + ') and the held half stays (' + (held ? Math.abs(held.x.y - hy0) : -1).toFixed(3) + '), the joint going with it; pieces: ' + pc,
         n === 2 && sizes === '8 and 8' && dp < 1e-9 && dv < 1e-9 && gap > 6 && y0 - h.x.y > 5 && held && jt.a === held && Math.abs(held.x.y - hy0) < 0.01 && pc === '0.0.0 1.0.0 2.0.0 / 5.5.5 5.5.6 / 9.9.9'); }
+      /* ridges: two edges crossing between their corners (opts.ridges), found by neither ship's corners */
+    { const BP = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'broad.mjs')).href), s4 = R.shape(cube(4)), hd = Math.SQRT2 * 2;
+      const rows = (r, k) => { const o = []; for (let c = 0; c < r.n; c++) if (r.out[c * 9 + 7] === k) o.push(Array.from(r.out.slice(c * 9 + 3, c * 9 + 7))); return o; };
+      const cross = (off, d) => [R.body(s4, R.v3(off, 2 * hd - d, off), R.qaxis(R.v3(1, 0, 0), Math.PI / 4)), R.body(s4, R.v3(0, 0, 0), R.qaxis(R.v3(0, 0, 1), Math.PI / 4))];
+      let found = 0, off = 0;   /* off the lattice, 0.05 to 0.4 deep: one row each, straight up, as deep as the overlap */
+      for (const o of [0.3, 0.5]) for (const d of [0.05, 0.2, 0.4]) { const [a, b] = cross(o, d), r0 = BP.contacts(a, b), r = BP.contacts(a, b, undefined, null, true), e = rows(r, 2);
+        if (o === 0.3 && d < 0.3) off += r0.n; if (e.length === 1 && Math.abs(e[0][1] - 1) < 1e-9 && Math.abs(e[0][3] - d) < 1e-9) found++; }
+      let extra = 0;   /* none where corners already hold: a ridge into a face, two cubes flush, crossing too deep */
+      { const a = R.body(s4, R.v3(0.3, 2 + hd - 0.2, 0.3), R.qaxis(R.v3(1, 0, 0), Math.PI / 4)), b = R.body(s4, R.v3(0, 0, 0)); extra += rows(BP.contacts(a, b, undefined, null, true), 2).length; }
+      { const a = R.body(s4, R.v3(0.3, 3.99, 0.2)), b = R.body(s4, R.v3(0, 0, 0)); extra += rows(BP.contacts(a, b, undefined, null, true), 2).length; }
+      { const [a, b] = cross(0.3, 0.6); extra += rows(BP.contacts(a, b, undefined, null, true), 2).length; }
+      { const [a, b] = cross(0.3, 2 * hd + 0.2); extra += rows(BP.contacts(a, b, undefined, null, true), 2).length; }   /* a's top ridge just under b's, deep inside */
+      const deep = ridges => { const [a, b] = cross(0.3, -0.3); a.v = R.v3(0, -1, 0); b.v = R.v3(0, 1, 0); const wr = W.world([a, b]); let m = 0;
+        for (let f = 0; f < 60; f++) { W.worldStep(wr, none, 1 / 60, { g: 0, sleep: 0, ridges }); for (const e of rows(BP.contacts(a, b, undefined, null, true), 2)) m = Math.max(m, e[3]); } return m; };
+      const d0 = deep(false), d1 = deep(true);
+      let slept = -1;   /* 32 3-cubes piled in a pit with ridges at 8 iterations sleep (by frame 343; 1,287 without the ridges' warm start) */
+      { let sd = 3; const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296, pit = (x, y, z) => y < 0 || x < -5 || x > 5 || z < -5 || z > 5, s3 = R.shape(cube(3));
+        const bs = Array.from({ length: 32 }, (_, k) => R.body(s3, R.v3(rn() * 6 - 3, 4 + k * 2.2, rn() * 6 - 3), R.qaxis(R.v3(rn(), rn(), rn()), rn() * 3))), wp = W.world(bs);
+        for (let f = 0; f < 700 && slept < 0; f++) { W.worldStep(wp, pit, 1 / 60, { ridges: true, iters: 8 }); if (bs.every(b => b.asleep)) slept = f; } }
+      ok('ridges: two 4-cubes crossing edge on edge off the lattice give one contact, straight up and as deep as they overlap (' + found + ' of 6; corners alone ' + off + '), none where corners hold (' + extra + '), and meeting at 2 blocks/s they overlap ' + d1.toFixed(3) + ' with ridges against ' + d0.toFixed(3) + ' without; a 32-ship pile with ridges at 8 iterations sleeps at frame ' + slept,
+        found === 6 && off === 0 && extra === 0 && d1 < 0.06 && d0 > 0.4 && slept >= 0); }
     ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');

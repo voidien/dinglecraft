@@ -4,7 +4,7 @@ This is the full write-up the owner asked for once the custom body was finished 
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
 testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #114.
 
-**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (58 checks, quick tier). Nothing
+**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (59 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
 
 **The owner's calls that shaped it** (all 2026-12-09 to 2026-12-10, recorded in `docs/VOID_MODE.md` and the project
@@ -43,12 +43,12 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 | File | What it holds | Source size |
 |---|---|---|
 | `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `reshape` (a block placed or broken aboard); `pieces` (a ship's cells in the pieces that touch); `shipSource`, `toWorld`, `toShip` | 30 KB |
-| `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks | 10 KB |
-| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` (reshapes, and splits a ship broken in two) | 23 KB |
+| `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks; `ridgesOf` and the ridge-across-ridge test (`opts.ridges`, off by default) | 17 KB |
+| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` (reshapes, and splits a ship broken in two) | 24 KB |
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
-| `tests/repo/r_spike.js` | 58 checks on toy worlds, no boot | 43 KB |
+| `tests/repo/r_spike.js` | 59 checks on toy worlds, no boot | 46 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 66 KB before any
 minification, against Rapier's 4.3 MB.
@@ -355,6 +355,16 @@ point, the normal, the depth, whose corner it is (0 a's in b, 1 b's in a) and it
 
 Two skiffs overlapping by a cabin's width (136 contacts, 272 corners each) take 0.018 ms.
 
+**Ridge across ridge** (#128, `opts.ridges`, off by default). Corners miss two edges crossing between their corners
+(section 12). A ship's ridges (`ridgesOf`: the unit lattice edges with one solid cell of the four around them, each with
+its way out) are met in pairs: each ridge of a near b against the ridges of b starting within 1.5 cells of its middle.
+A pair gives a contact when the closest points of the two segments lie strictly inside both (a crossing at a corner is
+the corners' case), the two are not near parallel (|d × e| ≥ 0.2), the normal d × e points out of b's ridge and a's
+ridge points into b, the depth along it is between 0 and `RIDGE_MAX` (0.5; deeper, the corners have it), and each
+point lies inside the other ship. Two of these tests cover each other (a's ridge pointing into b, and b's point inside
+a): either alone rejects a's top ridge just under b's, deep inside it. Ridge rows (kind 2) warm start from a map in the pair's memory keyed by the two ridges; without it a pile
+sleeps four times later.
+
 ### 6.3 The pair's memory: `pairMem`
 
 Ships built on a grid often lie on the same grid as each other: two level ships, one on top of the other. Then a corner
@@ -606,6 +616,7 @@ The options of `step` and `worldStep` (`opts`):
 | `split` | true | split-impulse position correction (off: Baumgarte) | only to compare (`--no-split`) |
 | `shock` | true (`worldStep` only) | shock propagation | only to compare |
 | `order` | true (`worldStep` only) | solve the contacts from the ground up (5.4) | only to compare |
+| `ridges` | false (`worldStep` only) | ridge-across-ridge contacts between ships (6.2) | ships must not sink into each other edge on edge (costs settling time, section 12) |
 
 The constants, in the code:
 
@@ -619,6 +630,7 @@ The constants, in the code:
 | `SLEEP_FRAMES` | 30 | `rigid.mjs` | half a second still, then sleep |
 | `EDGE_DOT` | 0.7 | `rigid.mjs` | how far off a face's normal a way out must point to be an edge |
 | `EDGE_MAX` | 0.5 | `rigid.mjs` | how close open air must be along the face normal |
+| `RIDGE_MAX` | 0.5 | `broad.mjs` | the deepest ridge-across-ridge contact; deeper, corners take over |
 | shock threshold | \|n.y\| > 0.7 | `worldStep` | which pair contacts count as one ship on another |
 | limit slop | 0.002 rad | `jointsSplit` | angle past a hinge limit left alone |
 | pair rounds | 4 | `worldStep` | wake-then-pair passes a frame |
@@ -793,15 +805,20 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
   contacts at every depth from 0.05, wherever it lies. Two edges crossing between their corners are not found: the same
   cube edge-down across the ridge of a cube turned the other way, the crossing 0.3 or 0.5 off the lattice, gives no
   contact at 0.05, 0.2 or 0.4 deep, and the first at about 0.4 to 0.6 (a probe after #115). Ships balanced edge on edge
-  slide apart, so the cost is a brief overlap of up to half a block. The terrain has no corners of its own, so there a
-  step's edge pressing into a ship's face between its corners goes unseen except where the edge contacts of section 4
-  apply (a corner inside one flat face). On 1:6 stairs this costs time, not rest: the 8 and 16-cubes come to rest within
+  slide apart, so the cost is a brief overlap of up to half a block. The ridge test (#128, `opts.ridges`, 6.2) finds
+  them: one contact, straight up, as deep as the overlap; two 4-cubes meeting crossed at 2 blocks/s overlap 0.033
+  instead of 0.5. It is off by default for what it costs: in the 32-ship pile of 3-cubes, ships that sank 0.1 to 0.23
+  into each other and locked now rest on ridges at the slop and creep off them, so the pile sleeps at frame 784 instead
+  of 380 at 6 iterations (343 at 8, 271 at 12, against 329 at 12 without), at about 2.9 ms a frame awake against 2.1;
+  where 4-cubes touch the narrowphase costs about 65% more (`collide32` 0.33 ms against 0.20).
+  The terrain has no corners of its own, so there a step's edge pressing into a ship's face between its corners goes
+  unseen except where the edge contacts of section 4 apply (a corner inside one flat face). On 1:6 stairs this costs
+  time, not rest: the 8 and 16-cubes come to rest within
   10 s less often than on Rapier (11 of 16 against 15), but within 20 s all 16 do, as on Rapier, and over all 96 drops
   the custom body has more at rest than Rapier (84 against 78 at 20 s, 87 against 78 at 30 s; step 4 in 11.2). Terrain
   points (the lattice points of a step's edge that lie inside a ship, each pushing it out along the ship's face) were
   tried after #117 and did worse: 62 of 96 at rest at 10 s against 70, the new contacts having no warm start and
-  jittering at 0.01 to 0.07 blocks/s. An edge test (surface edges against edges) stays the fix for edges crossing
-  between ships; the stairs do not need it.
+  jittering at 0.01 to 0.07 blocks/s. Between ships the ridge test above is the fix; the stairs do not need it.
 - **`penInto`'s boundary case.** Cells are `floor`ed, and the entry-face test uses strict comparisons (`ox < cx`,
   `ox > cx + 1`), so a corner whose place a substep before lay exactly on a face plane finds no crossing on that axis and
   falls back to the nearest open face. Against another ship this happens when a corner first meets it exactly on a cell
@@ -836,7 +853,7 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
 
 ### 13.1 The checks
 
-`node tests/repo/r_spike.js` (about 3 s; quick tier, so `tools/verify.sh` and CI run it): 58 checks on toy worlds,
+`node tests/repo/r_spike.js` (about 4 s; quick tier, so `tools/verify.sh` and CI run it): 59 checks on toy worlds,
 importing the modules directly, no game boot. In groups:
 
 - **Shapes and `pen`:** corner counts, centre of mass, the way out of a cell (nearest, entry face, held face, buried);
@@ -867,6 +884,13 @@ importing the modules directly, no game boot. In groups:
   loses its bar, the free half falls and the held half stays, the joint now on the held piece; `pieces` sorts and orders
   as documented (fails with no split, with the new piece given b's velocity, without ω, with the joint left on b, and
   with the +z neighbour broken in `pieces`).
+- **Ridge across ridge (`opts.ridges`):** two 4-cubes crossed off the lattice, 0.05 to 0.4 deep, give one contact each,
+  straight up and as deep as the overlap, where corners give none; a ridge into a face, two flush cubes, a crossing 0.6
+  deep and a ridge deep under another give none; meeting crossed at 2 blocks/s they overlap 0.033 with ridges against
+  0.498 without; a 32-ship pile with ridges at 8 iterations sleeps (fails with no ridge rows, with the world not asking
+  for them, with edges of two or three solid cells taken as ridges, with the depth or the normal reversed, with the closest points
+  allowed outside the segments, without the inside test of a's point, without the depth cap, and without the ridge
+  warm start).
 
 **Every check was seen to fail** with the rule it guards broken, using `tools/fault.mjs`, which puts one fault in a file,
 runs the command and puts the file back byte for byte:

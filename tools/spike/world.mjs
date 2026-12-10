@@ -107,12 +107,12 @@ const wakeUp = b => { const s = b.isle; if (s) for (const o of s) { o.asleep = f
    from the ground climbs a stack within one pass. A tie keeps the order the contacts were found in. */
 let OY = new Float64Array(0);
 const byHeight = (p, q) => OY[p] - OY[q] || p - q;
-/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split, cone, plus shock
-   and order. */
+/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split, cone, plus shock,
+   order and ridges (ridge-across-ridge contacts between ships, broad.mjs's ridgesIn; off by default). */
 export function worldStep(w, solid, dt, opts = {}) {
   const B = w.bodies, N = B.length;
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
-  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true, cone = opts.cone ?? true;
+  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true, cone = opts.cone ?? true, ridges = opts.ridges ?? false;
   for (let i = 0; i < N; i++) { const b = B[i]; prep(b); b.ix = i; }
   /* a ship woken from outside (wake) wakes its island; joined ships wake together, and two joined ships do not collide
      unless the joint says so */
@@ -132,7 +132,7 @@ export function worldStep(w, solid, dt, opts = {}) {
     if (skip.size && skip.has(Math.min(i, j) * 65536 + Math.max(i, j))) continue;
     let mem = w.mems.get(key); if (!mem) { mem = pairMem(); w.mems.set(key, mem); }
     if (a.asleep !== b.asleep) {
-      const r = contacts(a, b, w.out, null); w.out = r.out;
+      const r = contacts(a, b, w.out, null, ridges); w.out = r.out;
       if (!r.n) continue;
       /* a moving ship wakes the sleeper it touches, and so its island; a still one rests on it as on the terrain until
          it falls asleep, then joins its island (they never wake each other) */
@@ -205,20 +205,21 @@ export function worldStep(w, solid, dt, opts = {}) {
     /* each pair's contacts */
     for (let k = 0; k < act.length; k += 3) {
       const i = act[k], j = act[k + 1], mem = act[k + 2], a = B[i], b = B[j];
-      const r = contacts(a, b, w.out, mem); w.out = r.out;
+      const r = contacts(a, b, w.out, mem, ridges); w.out = r.out;
       if (r.n) tch[k / 3] = 1;
-      for (let c = 0; c < r.n; c++) {
-        const q = c * NS, O = r.out, sd = O[q + 7] ? mem.b : mem.a, ci = O[q + 8], face = sd.f[ci], o = add(), C = w.C;
+      for (let c = 0, rw; c < r.n; c++) {
+        const q = c * NS, O = r.out, kd = O[q + 7], sd = kd === 2 ? null : kd ? mem.b : mem.a, ci = O[q + 8], face = sd ? sd.f[ci] : 7, o = add(), C = w.C;
         C[o] = i; C[o + 1] = j;
         C[o + 2] = O[q] - a.x.x; C[o + 3] = O[q + 1] - a.x.y; C[o + 4] = O[q + 2] - a.x.z;
         C[o + 5] = O[q] - b.x.x; C[o + 6] = O[q + 1] - b.x.y; C[o + 7] = O[q + 2] - b.x.z;
         C[o + 8] = O[q + 3]; C[o + 9] = O[q + 4]; C[o + 10] = O[q + 5]; C[o + 11] = O[q + 6]; C[o + 26] = 1; C[o + 27] = ci; C[o + 28] = face;
         C[o + 29] = 1;
         if (shock && Math.abs(O[q + 4]) > 0.7) { const lo = O[q + 4] > 0 ? b : a, hi = lo === a ? b : a; if (lo.sh.mass < hi.sh.mass) { C[o + 29] = 0; heavy = true; } }
-        if (!sd.wj) { sd.wj = new Float64Array(sd.f.length * 3); sd.wc = new Uint8Array(sd.f.length); sd.wt = new Int32Array(sd.f.length); }
-        if (warm && sd.wt[ci] === tick - 1 && sd.wc[ci] === face) { C[o + 21] = sd.wj[3 * ci] * hs; C[o + 22] = sd.wj[3 * ci + 1] * hs; C[o + 23] = sd.wj[3 * ci + 2] * hs; }
+        if (sd && !sd.wj) { sd.wj = new Float64Array(sd.f.length * 3); sd.wc = new Uint8Array(sd.f.length); sd.wt = new Int32Array(sd.f.length); }
+        if (sd && warm && sd.wt[ci] === tick - 1 && sd.wc[ci] === face) { C[o + 21] = sd.wj[3 * ci] * hs; C[o + 22] = sd.wj[3 * ci + 1] * hs; C[o + 23] = sd.wj[3 * ci + 2] * hs; }
+        else if (!sd && warm && (rw = mem.rw && mem.rw.get(ci)) && rw[3] === tick - 1) { C[o + 21] = rw[0] * hs; C[o + 22] = rw[1] * hs; C[o + 23] = rw[2] * hs; }   /* a ridge row (face 7): by its two ridges */
         else { C[o + 21] = 0; C[o + 22] = 0; C[o + 23] = 0; }
-        w.side[nc - 1] = sd;
+        w.side[nc - 1] = sd || mem;
         a.contacts++; b.contacts++;
       }
       pc += r.n;
@@ -293,6 +294,7 @@ export function worldStep(w, solid, dt, opts = {}) {
     for (let c = 0; c < nc; c++) {
       const o = c * WC, ci = C[o + 27];
       if (C[o + 26] === 0) { const WS = B[C[o]].warm; WS[4 * ci] = C[o + 21]; WS[4 * ci + 1] = C[o + 22]; WS[4 * ci + 2] = C[o + 23]; }
+      else if (C[o + 28] === 7) { const m = w.side[c]; if (!m.rw) m.rw = new Map(); let rw = m.rw.get(ci); if (!rw) m.rw.set(ci, rw = new Float64Array(4)); rw[0] = C[o + 21]; rw[1] = C[o + 22]; rw[2] = C[o + 23]; rw[3] = tick; }
       else { const sd = w.side[c]; sd.wj[3 * ci] = C[o + 21]; sd.wj[3 * ci + 1] = C[o + 22]; sd.wj[3 * ci + 2] = C[o + 23]; sd.wc[ci] = C[o + 28]; sd.wt[ci] = tick; }
     }
     /* move */

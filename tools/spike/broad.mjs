@@ -109,6 +109,83 @@ function cornersIn(a, b, out, n, sign, side) {
   }
   return n;
 }
+/* a shape's ridges: the unit lattice edges with exactly one solid cell of the four around them, where two of the ship's
+   faces meet outward. Each is 6 numbers in E: its start (a lattice point, ship cells' space), its axis (0 x, 1 y, 2 z),
+   and the signs (-1 or 1) of its way out along the next two axes, from the solid cell toward the edge. at(i, j, k) gives
+   the first ridge starting at that lattice point (an index into E / 6, or -1), nx the next one there. */
+export function ridgesOf(sh) {
+  if (sh.ridges) return sh.ridges;
+  const G = gridOf(sh), E = [], p = [0, 0, 0], c = [0, 0, 0];
+  for (const [i, j, k] of sh.cells) for (let ax = 0; ax < 3; ax++) {
+    const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+    for (let s1 = 0; s1 < 2; s1++) for (let s2 = 0; s2 < 2; s2++) {
+      p[0] = i; p[1] = j; p[2] = k; p[a1] += s1; p[a2] += s2; let m = 0;
+      for (let d1 = -1; d1 < 1; d1++) for (let d2 = -1; d2 < 1; d2++) { c[ax] = p[ax]; c[a1] = p[a1] + d1; c[a2] = p[a2] + d2; if (G.solid(c[0], c[1], c[2])) m++; }
+      if (m === 1) E.push(p[0], p[1], p[2], ax, s1 ? 1 : -1, s2 ? 1 : -1);
+    }
+  }
+  const X = G.x1 - G.x0 + 1, Y = G.y1 - G.y0 + 1, Z = G.z1 - G.z0 + 1, head = new Int32Array(X * Y * Z).fill(-1), nx = new Int32Array(E.length / 6);
+  for (let r = E.length / 6 - 1; r >= 0; r--) { const l = (E[6 * r] - G.x0) + X * ((E[6 * r + 1] - G.y0) + Y * (E[6 * r + 2] - G.z0)); nx[r] = head[l]; head[l] = r; }
+  const at = (i, j, k) => i < G.x0 || i > G.x1 || j < G.y0 || j > G.y1 || k < G.z0 || k > G.z1 ? -1 : head[(i - G.x0) + X * ((j - G.y0) + Y * (k - G.z0))];
+  return (sh.ridges = { E: Int32Array.from(E), at, nx });
+}
+/* ridge across ridge: two edges crossing between their corners, which no corner finds (a ridge of a pressing into a
+   ridge of b, the two not parallel). For each ridge of a near b, the ridges of b within reach: the closest points of the
+   two segments, both strictly inside their segments (a crossing at a corner is the corners' to find), the normal their
+   cross product turned out of b's ridge, a's ridge pointing into b, the depth (how far a's point lies inside b's ridge
+   along the normal) between 0 and RIDGE_MAX, and each point inside the other ship. Rows as cornersIn's, kind 2, the index naming both ridges (a's × b's count + b's). */
+export const RIDGE_MAX = 0.5;
+function ridgesIn(a, b, out, n) {
+  const A = rot(a.q), B = rot(b.q), ra = ridgesOf(a.sh), rb = ridgesOf(b.sh), Ea = ra.E, Eb = rb.E, Ga = gridOf(a.sh), Gb = gridOf(b.sh);
+  const ca = a.sh.com, cb = b.sh.com, rr = (b.sh.radius + 1) ** 2;
+  for (let r = 0; r < Ea.length; r += 6) {
+    const ax = Ea[r + 3], lx = Ea[r] - ca.x, ly = Ea[r + 1] - ca.y, lz = Ea[r + 2] - ca.z;
+    const wx = a.x.x + A[0] * lx + A[1] * ly + A[2] * lz, wy = a.x.y + A[3] * lx + A[4] * ly + A[5] * lz, wz = a.x.z + A[6] * lx + A[7] * ly + A[8] * lz;
+    const dx = wx - b.x.x, dy = wy - b.x.y, dz = wz - b.x.z;
+    if (dx * dx + dy * dy + dz * dz > rr) continue;
+    /* the ridge in b's grid: start P, direction d; its way out o */
+    const px = B[0] * dx + B[3] * dy + B[6] * dz + cb.x, py = B[1] * dx + B[4] * dy + B[7] * dz + cb.y, pz = B[2] * dx + B[5] * dy + B[8] * dz + cb.z;
+    const ux = A[ax], uy = A[3 + ax], uz = A[6 + ax];
+    const ex = B[0] * ux + B[3] * uy + B[6] * uz, ey = B[1] * ux + B[4] * uy + B[7] * uz, ez = B[2] * ux + B[5] * uy + B[8] * uz;
+    const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3, s1 = Ea[r + 4], s2 = Ea[r + 5];
+    const vx = A[a1] * s1 + A[a2] * s2, vy = A[3 + a1] * s1 + A[3 + a2] * s2, vz = A[6 + a1] * s1 + A[6 + a2] * s2;
+    const ox = B[0] * vx + B[3] * vy + B[6] * vz, oy = B[1] * vx + B[4] * vy + B[7] * vz, oz = B[2] * vx + B[5] * vy + B[8] * vz;
+    const mx = px + 0.5 * ex, my = py + 0.5 * ey, mz = pz + 0.5 * ez;
+    if (mx < Gb.x0 - 1.5 || mx > Gb.x1 + 1.5 || my < Gb.y0 - 1.5 || my > Gb.y1 + 1.5 || mz < Gb.z0 - 1.5 || mz > Gb.z1 + 1.5) continue;
+    for (let i = Math.floor(mx - 1.5); i <= Math.ceil(mx + 1.5); i++) for (let j = Math.floor(my - 1.5); j <= Math.ceil(my + 1.5); j++) for (let k = Math.floor(mz - 1.5); k <= Math.ceil(mz + 1.5); k++)
+    for (let s = rb.at(i, j, k); s >= 0; s = rb.nx[s]) {
+      const bx = Eb[6 * s + 3], c = ex * (bx === 0) + ey * (bx === 1) + ez * (bx === 2), den = 1 - c * c;
+      if (den < 0.04) continue;                                        /* nearly parallel: the corners' case */
+      const w0x = px - i, w0y = py - j, w0z = pz - k, dw = ex * w0x + ey * w0y + ez * w0z, fw = bx === 0 ? w0x : bx === 1 ? w0y : w0z;
+      const sa = (c * fw - dw) / den, tb = (fw - c * dw) / den;
+      if (!(sa > 0 && sa < 1 && tb > 0 && tb < 1)) continue;
+      /* n = d × e, out of b's ridge */
+      let nx = bx === 0 ? 0 : bx === 1 ? -ez : ey, ny = bx === 0 ? ez : bx === 1 ? 0 : -ex, nz = bx === 0 ? -ey : bx === 1 ? ex : 0;
+      const b1 = (bx + 1) % 3, b2 = (bx + 2) % 3, obx = (b1 === 0) * Eb[6 * s + 4] + (b2 === 0) * Eb[6 * s + 5], oby = (b1 === 1) * Eb[6 * s + 4] + (b2 === 1) * Eb[6 * s + 5], obz = (b1 === 2) * Eb[6 * s + 4] + (b2 === 2) * Eb[6 * s + 5];
+      const nl = Math.sqrt(den), sg = nx * obx + ny * oby + nz * obz < 0 ? -1 / nl : 1 / nl; nx *= sg; ny *= sg; nz *= sg;
+      if (nx * obx + ny * oby + nz * obz < 0.1 || nx * ox + ny * oy + nz * oz > -0.1) continue;   /* not ridge against ridge */
+      const qax = px + sa * ex, qay = py + sa * ey, qaz = pz + sa * ez, qbx = i + (bx === 0) * tb, qby = j + (bx === 1) * tb, qbz = k + (bx === 2) * tb;
+      const depth = (qbx - qax) * nx + (qby - qay) * ny + (qbz - qaz) * nz;
+      if (!(depth > 0 && depth < RIDGE_MAX)) continue;
+      if (!Gb.solid(Math.floor(qax - 1e-6 * nx), Math.floor(qay - 1e-6 * ny), Math.floor(qaz - 1e-6 * nz))) continue;   /* a's point inside b */
+      /* b's point inside a: back to the world, then into a's grid */
+      const hx = qbx - cb.x, hy = qby - cb.y, hz = qbz - cb.z;
+      const gx = b.x.x + B[0] * hx + B[1] * hy + B[2] * hz - a.x.x, gy = b.x.y + B[3] * hx + B[4] * hy + B[5] * hz - a.x.y, gz = b.x.z + B[6] * hx + B[7] * hy + B[8] * hz - a.x.z;
+      const ax2 = A[0] * gx + A[3] * gy + A[6] * gz + ca.x, ay2 = A[1] * gx + A[4] * gy + A[7] * gz + ca.y, az2 = A[2] * gx + A[5] * gy + A[8] * gz + ca.z;
+      const nax = A[0] * (B[0] * nx + B[1] * ny + B[2] * nz) + A[3] * (B[3] * nx + B[4] * ny + B[5] * nz) + A[6] * (B[6] * nx + B[7] * ny + B[8] * nz);
+      const nay = A[1] * (B[0] * nx + B[1] * ny + B[2] * nz) + A[4] * (B[3] * nx + B[4] * ny + B[5] * nz) + A[7] * (B[6] * nx + B[7] * ny + B[8] * nz);
+      const naz = A[2] * (B[0] * nx + B[1] * ny + B[2] * nz) + A[5] * (B[3] * nx + B[4] * ny + B[5] * nz) + A[8] * (B[6] * nx + B[7] * ny + B[8] * nz);
+      if (!Ga.solid(Math.floor(ax2 + 1e-6 * nax), Math.floor(ay2 + 1e-6 * nay), Math.floor(az2 + 1e-6 * naz))) continue;
+      const o = n * NS;
+      if (o + NS > out.length) return -1;
+      const mxw = 0.5 * (qax + qbx) - cb.x, myw = 0.5 * (qay + qby) - cb.y, mzw = 0.5 * (qaz + qbz) - cb.z;
+      out[o] = b.x.x + B[0] * mxw + B[1] * myw + B[2] * mzw; out[o + 1] = b.x.y + B[3] * mxw + B[4] * myw + B[5] * mzw; out[o + 2] = b.x.z + B[6] * mxw + B[7] * myw + B[8] * mzw;
+      out[o + 3] = B[0] * nx + B[1] * ny + B[2] * nz; out[o + 4] = B[3] * nx + B[4] * ny + B[5] * nz; out[o + 5] = B[6] * nx + B[7] * ny + B[8] * nz;
+      out[o + 6] = depth; out[o + 7] = 2; out[o + 8] = (r / 6) * (Eb.length / 6) + s; n++;
+    }
+  }
+  return n;
+}
 /* stride of a ship-against-ship contact: point x y z, normal x y z (from b toward a), depth, whose corner it is (0: a's in
    b, 1: b's in a) and that corner's index in its ship's shape (for warm starting, with the pair's memory) */
 export const NS = 9;
@@ -116,12 +193,14 @@ export const NS = 9;
    way corners meet the terrain), every normal turned to point from b toward a. Returns the count; out grows as needed
    (pass the returned buffer back in).
    mem: the pair's memory (pairMem()), kept by the caller from frame to frame for this pair (a and b in the same order):
-   with it, a corner takes the face it entered the other ship by, or held last frame. */
+   with it, a corner takes the face it entered the other ship by, or held last frame.
+   ridges: add ridge-across-ridge contacts (ridgesIn), kind 2, with no memory of their own. */
 export function pairMem() { return { a: { ok: false }, b: { ok: false } }; }
-export function contacts(a, b, out = new Float64Array(64 * NS), mem = null) {
+export function contacts(a, b, out = new Float64Array(64 * NS), mem = null, ridges = false) {
   for (;;) {
     let n = cornersIn(a, b, out, 0, 1, mem && mem.a);
     if (n >= 0) n = cornersIn(b, a, out, n, -1, mem && mem.b);
+    if (n >= 0 && ridges) n = ridgesIn(a, b, out, n);
     if (n >= 0) { if (mem) for (const s of [mem.a, mem.b]) { [s.p, s.np] = [s.np, s.p]; [s.f, s.nf] = [s.nf, s.f]; s.ok = true; } return { n, out }; }
     out = new Float64Array(out.length * 2);
   }
