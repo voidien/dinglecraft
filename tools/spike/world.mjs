@@ -1,5 +1,6 @@
 import { terrainContacts, GS, SLEEP_V, SLEEP_FRAMES } from './rigid.mjs';
 import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
+import { jointsPrep, jointsSplit, jointsSolve } from './joints.mjs';
 
 /* world.mjs: many ships in one world, against the terrain and against each other, in one solve. Each frame: the
    broadphase (pairs), a sleeper woken when an awake ship touches it, substeps on the fastest ship and the fastest pair,
@@ -14,8 +15,8 @@ import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
 
 export const WC = 30;   /* stride of a world contact (see the layout in solve) */
 
-export function world(bodies) {
-  return { bodies, bp: broad(), mems: new Map(), out: new Float64Array(64 * NS), C: new Float64Array(256 * WC), side: [],
+export function world(bodies, joints = []) {
+  return { bodies, joints, bp: broad(), mems: new Map(), out: new Float64Array(64 * NS), C: new Float64Array(256 * WC), side: [],
     tick: 0, hPrev: 0, substeps: 0, pairs: 0, pairContacts: 0, woken: 0 };
 }
 
@@ -69,11 +70,19 @@ export function worldStep(w, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true;
   for (const b of B) prep(b);
+  /* joined ships wake together, and two joined ships do not collide unless the joint says so */
+  const J = w.joints, skip = new Set(), at = new Map();
+  if (J.length) {
+    B.forEach((b, i) => at.set(b, i));
+    for (let ch = true; ch;) { ch = false; for (const j of J) if (j.b && j.a.asleep !== j.b.asleep) { wakeUp(j.a.asleep ? j.a : j.b); ch = true; } }
+    for (const j of J) if (j.b && !j.collide) { const i = at.get(j.a), k = at.get(j.b); skip.add(Math.min(i, k) * 65536 + Math.max(i, k)); }
+  }
   /* the pairs, and the sleepers an awake ship touches */
   const bp = pairs(B, dt, w.bp), act = [];
   let n = 1; w.woken = 0;
   for (let k = 0; k < bp.n; k++) {
     const i = bp.out[2 * k], j = bp.out[2 * k + 1], a = B[i], b = B[j], key = i * 65536 + j;
+    if (skip.size && skip.has(Math.min(i, j) * 65536 + Math.max(i, j))) continue;
     let mem = w.mems.get(key); if (!mem) { mem = pairMem(); w.mems.set(key, mem); }
     if (a.asleep !== b.asleep) {
       const r = contacts(a, b, w.out, null); w.out = r.out;
@@ -184,14 +193,16 @@ export function worldStep(w, solid, dt, opts = {}) {
       if (jn || j1 || j2) { imp(o, 8, jn, false); imp(o, 13, j1, false); imp(o, 16, j2, false); }
     }
     for (const b of B) if (!b.asleep) b.ppOk = true;
+    if (J.length) jointsPrep(J, hs, warm);
     /* split impulse: the depth pushed out through the pseudo-velocity, for this substep's move only */
+    for (let it = 0; it < iters; it++) if (J.length) jointsSplit(J, beta, h);
     if (split) for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
       const o = c * WC; if (it === 0) C[o + 25] = 0;
       let j = (beta / h * Math.max(0, C[o + 11] - slop) - rel(o, 8, true)) / C[o + 12];
       const old = C[o + 25]; C[o + 25] = Math.max(0, old + j); j = C[o + 25] - old;
       if (j !== 0) imp(o, 8, j, true);
     }
-    for (let it = 0; it < iters; it++) for (let c = 0; c < nc; c++) {
+    for (let it = 0; it < iters; it++) { if (J.length) jointsSolve(J, h); for (let c = 0; c < nc; c++) {
       const o = c * WC;
       const target = Math.max(split ? 0 : beta / h * Math.max(0, C[o + 11] - slop), -e * Math.min(C[o + 24], 0));
       let j = (target - rel(o, 8, false)) / C[o + 12];
@@ -204,7 +215,7 @@ export function worldStep(w, solid, dt, opts = {}) {
         C[o + 22 + t] = Math.max(-lim, Math.min(lim, ot + jt)); jt = C[o + 22 + t] - ot;
         if (jt !== 0) imp(o, d, jt, false);
       }
-    }
+    } }
     /* keep the impulses for the next substep */
     for (let c = 0; c < nc; c++) {
       const o = c * WC, ci = C[o + 27];
@@ -227,8 +238,14 @@ export function worldStep(w, solid, dt, opts = {}) {
   for (const b of B) {
     if (b.asleep) { b.contacts = 0; continue; }
     b.substeps = n;
-    if (sleepAfter > 0 && speedOf(b) < SLEEP_V) { if (++b.still >= sleepAfter) { b.asleep = true; b.v.x = b.v.y = b.v.z = 0; b.w.x = b.w.y = b.w.z = 0; } }
-    else b.still = 0;
+    if (sleepAfter > 0 && speedOf(b) < SLEEP_V) b.still++; else b.still = 0;
   }
+  /* joined ships sleep together: each group (joined directly or through others) only when every one is still */
+  let grp = null;
+  if (J.length) { grp = B.map((_, i) => i); const root = i => { while (grp[i] !== i) i = grp[i] = grp[grp[i]]; return i; };
+    for (const j of J) if (j.b) { const r1 = root(at.get(j.a)), r2 = root(at.get(j.b)); if (r1 !== r2) grp[r1] = r2; }
+    const ok = B.map(() => true); B.forEach((b, i) => { if (!b.asleep && !(sleepAfter > 0 && b.still >= sleepAfter)) ok[root(i)] = false; });
+    grp = B.map((_, i) => ok[root(i)]); }
+  B.forEach((b, i) => { if (!b.asleep && sleepAfter > 0 && b.still >= sleepAfter && (!grp || grp[i])) { b.asleep = true; b.v.x = b.v.y = b.v.z = 0; b.w.x = b.w.y = b.w.z = 0; } });
   return w;
 }

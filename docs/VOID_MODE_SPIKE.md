@@ -297,3 +297,42 @@ Measured (`r_spike`, 3 new checks, and scratch probes; 6 iterations):
 | Beams of 12 and 8 on beams of 4 and 2, off the grid by 0.3 | the upper beam falls and rolls over | rests |
 | 6-cube striking a 2-cube from above in open space | momentum kept | momentum kept (to 1e-6) |
 | 32 equal 3-cubes into a pit (3 runs) | 0.44 ms a frame | 0.45 ms (no change: nothing lighter underneath) |
+
+**Step 7: joints** (`tools/spike/joints.mjs`; `world(bodies, joints)`). Two kinds, each holding an anchor point of ship a
+on the same point of ship b, or of the world when b is null:
+
+- `fixed(a, b, anchor)`: the two also keep the turn between them they had when joined;
+- `hinge(a, b, anchor, axis, { lo, hi, motor: { speed, maxTorque }, collide })`: the two keep one axis in line and turn
+  freely about it, within the limits `lo`/`hi` (radians from the angle when joined) if given, driven by a velocity
+  motor if given: toward a target spin (rad/s, a's about the axis relative to b's) with at most `maxTorque` (an impulse
+  of at most maxTorque × h a substep). No servo: the owner chose a velocity motor (2026-12-10).
+
+The rows, solved in the same substeps and iterations as the contacts: the point (3 rows as one block, its 3×3 mass
+matrix inverted), then for a fixed joint the turn (3 rows, (Wa + Wb) inverted; the error is 2·vec(qa·conj(qb·q0)), q0
+the turn when joined), for a hinge two turn rows square to a's axis (the error is how far b's axis has turned off a's),
+a limit row (one-sided, on the axis, the angle taken between a reference direction kept in each ship) and a motor row
+(clamped to ±maxTorque·h). An impulse acts on a with +j and on b with -j. As for the contacts, the error in position or
+angle comes out through the split-impulse pseudo-velocity (beta 0.25 a substep), never as real speed, and every row is
+warm started from the substep before. Joined ships do not collide with each other unless `collide` is set, wake each
+other, and sleep only as a group (joined directly or through others, a union-find each frame): the first step toward
+islands. A joint whose ships both sleep is skipped.
+
+Measured (`r_spike`, 8 new checks, each seen to fail with its row or rule broken; 6 iterations, 60 Hz):
+
+| Case | Result |
+|---|---|
+| Pendulum: a 2-cube hinged to the world 3 from its centre, released level | anchor held to 0.0154; stays in its plane (z exactly 0); period 2.84 s against 2.98 s in theory at that swing (−5%); back up to 19.77 of 20 after 8 s |
+| The same hung 2 along its axis (the turn rows at work) | axis in line to 6.7e-3 rad, 0.02 along it |
+| Limits ±0.5 | stops at −0.544 (0.044 past), rests on the limit at −0.502, sleeps |
+| Motor, speed 3, a centred 2-cube | spins at 3.0000 after 1 s, anchor still |
+| Motor on the pendulum, maxTorque 200 (its weight's torque is 480) | cannot lift it: never above 0, hangs at −1.25 |
+| The same, maxTorque 2000 | lifts it to 1.97 rad in 2 s |
+| Fixed pair, thrown spinning onto the ground | distance held to 0.0037, turn kept (dot 1.000000), both asleep together |
+| A ship at rest on the ground with a pendulum hinged to it | never sleeps while the pendulum swings |
+| Chain of 8 hinged 2-cubes falling from level | worst anchor error 0.0132 (0.0195 for a chain of 4); axis 8.8e-3 rad; about 0.09 ms a frame |
+| Two ships on a fixed joint, half inside each other | do not move |
+
+The pendulum's short period and lost height are the split impulse and the iterations taking a little energy at each
+substep (it falls short by 0.23 of 20 in 8 s), the price of never pumping energy in. Cost with no joints: none (32 3-cubes
+into the pit, 0.451 ms a frame against 0.451 on main, 3 runs), once the world stand-in had its own object shape (built as
+`{ x, q, asleep }` it shared a hidden class with the ships and made every frame 10% slower, joints or none).
