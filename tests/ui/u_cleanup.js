@@ -4,7 +4,8 @@
      (og_trace counts them); one under way ends, from tickHorror and from the Debug Menu's grToggle. */
 'use strict';
 const boot=require('../lib/c_boot.js'),{ok,skip}=boot;
-const fs=require('fs');
+const fs=require('fs'),path=require('path');
+const {FIX}=require('../lib/paths.js');
 const V=boot({});
 const step=boot.stepper(600000);
 const doc=global.document,el=id=>doc.getElementById(id);
@@ -35,9 +36,25 @@ boot.run(async()=>{
   ok('off: no blackout starts, whatever the dice say',H.muteT===0&&H.twin===null);
   {GR.others=true;V.horrorReset();const on=rolls(0.999,()=>V.tickHorror(0.05));GR.others=false;const off=rolls(0.999,()=>V.tickHorror(0.05));
     ok('off: the dice roll as often as with the rule on ('+on+' and '+off+')',on>0&&on===off);}
+  /* underground at night, every event's gate: the twin needs the camera underground (ugT > 0.85), the notes need nothing */
+  {const P=V.P,x=Math.floor(P.x),z=Math.floor(P.z),y=V.surfaceTop(x,z)-10,tst=el('toast');
+    for(const yy of [y,y+1])V.setBlock(x,yy,z,V.B.AIR);
+    GR.god=true;GR.others=false;P.x=x+0.5;P.z=z+0.5;P.y=y;P.vx=P.vy=P.vz=0;step(60);
+    GR.others=true;V.horrorReset();if(tst)tst.textContent='';
+    rolls(0,()=>V.tickHorror(0.05));
+    ok('on, underground at night: the twin comes (the control)',!!H.twin);
+    if(!tst)skip('the notes','no toast element in this boot');
+    else ok('on: a note shows (the control)',tst.textContent.length>0);
+    V.horrorReset();GR.others=false;if(tst)tst.textContent='';
+    rolls(0,()=>V.tickHorror(0.05));
+    ok('off, underground at night: no twin and no blackout, whatever the dice say',H.twin===null&&H.muteT===0);
+    if(tst)ok('off: no note, whatever the dice say',tst.textContent==='');
+    GR.god=false;}
   GR.others=true;V.horrorTwinSpawn();H.muteT=5;GR.others=false;
   rolls(0.999,()=>V.tickHorror(0.05));
   ok('off: a twin and a blackout under way end on the next tick',H.twin===null&&H.muteT===0);
   GR.others=true;V.horrorTwinSpawn();H.muteT=5;
   ok('the Debug Menu toggle turns it off and ends a twin and a blackout under way',V.grToggle('others')===false&&H.twin===null&&H.muteT===0);
+  {const d=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8'));GR.others=false;V.applySave(d);GR.mobSpawn=false;GR.snail=false;step(30);
+    ok('a world saved by the shipped 6.9 loads with The Others on',GR.others===true);}
 });

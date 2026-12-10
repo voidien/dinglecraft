@@ -2,7 +2,8 @@
 const HRR={quietT:0,muteT:0,twinT:0,twin:null};
 function tickHorror(dt){
   if(!playing||paused||!P||P.dead)return;
-  /* the rule The Others (off for new worlds): no new events, and one under way ends. The dice still roll (og_trace counts them) */
+  /* the rule The Others (off for new worlds): no new events, and one under way ends. Each roll comes before the rule's check,
+     so with the rule on (old worlds, og_trace) the dice are exactly as before */
   if(!GR.others&&(HRR.twin||HRR.muteT>0))horrorReset();
   /* undocumented event one */
   if(HRR.muteT>0){
