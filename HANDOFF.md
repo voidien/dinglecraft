@@ -66,13 +66,13 @@ Each item is one PR from the latest `main`.
    switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
-   landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0,
-   `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives. Done (#95-#126): ship against ship, shock,
-   joints, islands, contacts solved from the ground up (#119: a 32-ship pile sleeps by about frame 400), friction in a
-   cone (#121), block edits waking sleepers (`wakeAt`, #122), blocks placed or broken aboard (`reshape`, #124; shapes
-   built about 8 times faster, #125), a broken ship splitting (#126). 32 awake ships cost 0.2-1.4 ms a frame (#117). Limits, in `docs/SHIP_PHYSICS.md`: edges crossing between corners go unseen (#116); 1:6
-   stairs settle slower than Rapier (#118). Next, on the owner's go: Phase 4 (ships in the game; the cost inside the
-   game's frame is not measured).
+   landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0, `docs/VOID_MODE_SPIKE.md`)
+   chose custom JS. Done (#95-#129): ship against ship, shock, joints, islands, contacts solved from the ground up
+   (#119), friction in a cone (#121), block edits waking sleepers (`wakeAt`, #122), blocks placed or broken aboard
+   (`reshape`, #124; shapes built 8 times faster, #125), a broken ship splitting (#126), ridge across ridge between
+   ships (#128, off by default). 32 awake ships cost 0.2-1.4 ms a frame (#117). Limits, in `docs/SHIP_PHYSICS.md`: with
+   ridges off, edges crossing between corners go unseen; 1:6 stairs settle slower than Rapier (#118); joints lose energy
+   with the step (#129). Next, on the owner's go: Phase 4 (ships in the game; their cost in its frame is unmeasured).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
@@ -97,6 +97,6 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- The ship physics stretch (2026-12-10) left ten rows, `sp-flush-faces-111` to `sp-split-126`, kept unless undone.
+- The ship physics stretch (2026-12-10) left eleven rows, `sp-flush-faces-111` to `sp-ridges-128`, kept unless undone.
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
