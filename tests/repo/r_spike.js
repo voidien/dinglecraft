@@ -389,6 +389,26 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
         found === 6 && off === 0 && extra === 0 && d1 < 0.06 && d0 > 0.4 && dd === d1 && slept >= 0); }
     ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
 
+  /* the step hash: seeded drops (step, and a 12-ship world with the defaults), every final state to 17 digits, hashed.
+     A change that should not move the physics (a refactor, a speed-up) must keep it; one that should updates it in its
+     own PR and says why (docs/SHIP_PHYSICS.md 13.1). */
+  { const W = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'world.mjs')).href), PIN = '6e3b16f7';
+    const stairs = (x, y, z) => y < Math.floor(-x / 4) || y < -40, pit = (x, y, z) => y < 0 || x < -5 || x > 5 || z < -5 || z > 5;
+    let rnd = 7; const r = () => (rnd = (Math.imul(rnd, 1664525) + 1013904223) >>> 0) / 4294967296, out = [];
+    const fix = (v) => typeof v === 'number' ? v.toPrecision(17) : v;
+    for (const [n, opts] of [[4, {}], [8, {}], [8, { split: false }], [8, { edges: false }], [8, { warm: false }]]) {
+      const b = R.body(R.shape(cube(n)), R.v3(r() * 20, 10 + r() * 5, r() * 3), R.qaxis(R.v3(r(), r(), r()), r() * 3));
+      b.v = R.v3(r() * 4 - 2, 0, r() * 2 - 1); b.w = R.v3(r(), r(), r());
+      for (let f = 0; f < 400; f++) R.step(b, stairs, 1 / 60, opts);
+      out.push([b.x.x, b.x.y, b.x.z, b.q.w, b.q.x, b.v.y, b.asleep, b.contacts].map(fix).join(',')); }
+    const s3 = R.shape(cube(3)), bs = Array.from({ length: 12 }, (_, k) => R.body(s3, R.v3(r() * 6 - 3, 4 + k * 2.2, r() * 6 - 3), R.qaxis(R.v3(r(), r(), r()), r() * 3)));
+    const w = W.world(bs);
+    for (let f = 0; f < 240; f++) W.worldStep(w, pit, 1 / 60);
+    for (const b of bs) out.push([b.x.x, b.x.y, b.x.z, b.q.w, b.q.x, b.v.y, b.asleep].map(fix).join(','));
+    const s = out.join('\n'); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    const got = h.toString(16).padStart(8, '0');
+    ok('step hash: 5 seeded drops on stairs and a 12-ship pile end where they did when it was pinned (' + got + ' against ' + PIN + ')', got === PIN); }
+
   /* docs/SHIP_PHYSICS.md gives this suite's count, this check included, in three places (r_shipdoc checks its other figures) */
   { const said = [...require('fs').readFileSync(path.join(P.REPO, 'docs', 'SHIP_PHYSICS.md'), 'utf8').matchAll(/(\d+) checks(, quick tier| on toy worlds)/g)].map(m => +m[1]), n = pass + fail + 1;
     ok('docs/SHIP_PHYSICS.md gives this suite\'s count, ' + n + ', in its status line, file table and 13.1 (' + said.join(', ') + ')', said.length === 3 && said.every(x => x === n)); }
