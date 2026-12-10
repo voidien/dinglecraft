@@ -1,5 +1,8 @@
 /* PART 31 — pretty shaders (toggleable post-processing) */
 const SHD={on:false,rt:null,scn:null,cam:null,mat:null};
+/* do meshes cast and take shadows: Shaders (OG) or a Hyperreal tier with shadows. The world mesher and ships call it, so it
+   lives in the core, not in PART 54 (TP is declared in the core prologue). */
+function shadowsOn(){return SHD.on||(TP.hr&&TP.shadow);}
 function initShaders(){
   if(SHD.rt||typeof renderer==='undefined'||!renderer)return;
   const w=window.innerWidth,h=window.innerHeight;

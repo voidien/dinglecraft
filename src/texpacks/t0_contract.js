@@ -33,7 +33,6 @@ function tpOn(ev,fn){(TP.ev[ev]||(TP.ev[ev]=[])).push(fn);}
 function tpEmit(ev,a){const L=TP.ev[ev];if(L)for(const f of L)try{f(a);}catch(e){console.warn('[TP] '+ev+' listener',e);}}
 function hrRep(s,from,to,tag){if(s.indexOf(from)<0)throw new Error('[HR] shader anchor missing: '+tag);return s.replace(from,()=>to);}
 function hrTag(m){if(m){m.userData=m.userData||{};m.userData.hr=1;}return m;}
-function shadowsOn(){return SHD.on||(TP.hr&&TP.shadow);}
 function tpNote(msg,quiet){if(!quiet&&typeof showToast==='function')showToast(msg);if(typeof console!=='undefined')console.log('[TP] '+msg);}
 TP.warm=function(){};                                     /* B replaces on enable (compile + upload with the right render target) */
 function tpCaps(){const c={webgl2:false,maxTex:0,maxLayers:0,floatRT:false,aniso:1,mobile:false};
