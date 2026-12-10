@@ -1,0 +1,1 @@
+- THE STAGE DOOR IS A RULE NOW: new worlds start without a door to Puppet Purgatory turning up after ten minutes. Tick The Stage Door on Create New World to invite it. Worlds that already have a door keep it, and anyone mid-show gets to finish the show.

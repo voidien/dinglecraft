@@ -278,8 +278,9 @@ function mpFail(where,err){if(MP_FAILED[where])return;MP_FAILED[where]=1;try{con
 /* ---- structure compass (P0-55/56) ---- */
 function mpCmpDoor(){const d=MP.door;if(!d||!P)return {x:0,z:0,d:0,ok:false};   /* PURE: renderCmp() calls cmpFind() for every target */
   return {x:d.x+0.5,z:d.z+0.5,d:Math.hypot(d.x+0.5-P.x,d.z+0.5-P.z),ok:true};}
-function mpCmpTuned(){if(!MP.door&&DIM==='over')mpStampDoor();}
-CMP_DEFS.push({k:'pdoor',n:'Stage Door'});
+function mpCmpTuned(){if(!MP.door&&DIM==='over'&&GR.stageDoor!==false)mpStampDoor();}
+/* with the rule off and no door standing, the compass does not offer one */
+CMP_DEFS.push({k:'pdoor',n:'Stage Door',hide:()=>!MP.door&&GR.stageDoor===false});
 
 /* ---- small shared helpers (P0) ---- */
 function mpWords(n){n=Math.max(0,Math.round(n));const W=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',

@@ -8,7 +8,7 @@
 
 /* ---- the door timer (bible 2.1): 10 minutes of pointer-locked survival play in the overworld; seam PGEX.mpSetPlayT ---- */
 function mpDoorTimer(dt){
-  if(!P||P.dead||MP.door)return;
+  if(!P||P.dead||MP.door||GR.stageDoor===false)return;   /* the rule The Stage Door (off for new worlds): the clock waits */
   if(P.mode==='s'&&document.pointerLockElement)MP.playT+=dt;
   if(MP.playT>=600&&DIM==='over')mpStampDoor();}
 function mpSetPlayT(t){MP.playT=Math.max(0,+t||0);return MP.playT;}
