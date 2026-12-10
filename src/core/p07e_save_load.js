@@ -88,6 +88,7 @@ function snapshot(name){
     ...mgSaveFields(),
     gr:{...GR},
     ...crSaveFields(),
+    ...shipSaveFields(),
     bots:agSnapshot(),
     spw:[...SPW.keys()],
     edits,be,ents};
@@ -134,6 +135,7 @@ function applySave(d){
   crLoad(d);
   SEED=d.seed|0;
   mgLoad(d);
+  shipLoad(d);
   timeOfDay=+d.time||0.3;
   const dd=typeof mpDimAlias==='function'?mpDimAlias(d.dim):d.dim;        /* Release 1.0: the old purgatory key loads as 'puppet' */
   DIM=(dd==='nether'||dd==='aether'||dd==='puppet')?dd:'over';

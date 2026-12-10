@@ -101,6 +101,6 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   Phase 4).
 - **Phase 4** (the answers above): the ship physics is game source, `src/ships/` (#139). Ships in the world (#140):
   `shipLift` turns a box of blocks into a ship with its own block grid, drawn by the game's mesher, that falls and lands
-  (no Helm, no wand and no saving yet: the next stages).
+  (no Helm and no wand yet: the next stages). Ships are saved with the world (#141).
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4); its gaps (ship
   against ship, joints, islands) are closed, and `docs/SHIP_PHYSICS.md` section 14 says how it joins. The height (160 in space), the story and the names are picked (above).
