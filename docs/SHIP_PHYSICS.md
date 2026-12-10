@@ -2,7 +2,7 @@
 
 This is the full write-up the owner asked for once the custom body was finished (`docs/VOID_MODE.md`, "After the spike":
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
-testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #114.
+testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #129.
 
 **Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (59 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
@@ -50,7 +50,7 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
 | `tests/repo/r_spike.js` | 59 checks on toy worlds, no boot | 46 KB |
 
-The sizes are of the commented source; the four modules the game would carry come to about 66 KB before any
+The sizes are of the commented source; the four modules the game would carry come to about 85 KB before any
 minification, against Rapier's 4.3 MB.
 
 The two entry points:
