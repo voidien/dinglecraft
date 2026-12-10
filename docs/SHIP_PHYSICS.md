@@ -42,17 +42,20 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 
 | File | What it holds | Source size |
 |---|---|---|
-| `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `reshape` (a block placed or broken aboard); `pieces` (a ship's cells in the pieces that touch); `shipSource`, `toWorld`, `toShip` | 30 KB |
-| `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks; `ridgesOf` and the ridge-across-ridge test (`opts.ridges`, on by default) | 17 KB |
-| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` (reshapes, and splits a ship broken in two) | 24 KB |
-| `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
+| `src/ships/sh_rigid.js` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `reshape` (a block placed or broken aboard); `pieces` (a ship's cells in the pieces that touch); `shipSource`, `toWorld`, `toShip` | 31 KB |
+| `src/ships/sh_broad.js` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks; `ridgesOf` and the ridge-across-ridge test (`opts.ridges`, on by default) | 18 KB |
+| `src/ships/sh_world.js` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands; `reshapeShip` (reshapes, and splits a ship broken in two) | 25 KB |
+| `src/ships/sh_joints.js` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 15 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
 | `tools/spike/bench32.mjs` | the 32-ship bench in toy worlds (pile, flight, collisions; section 11.1), a tool like the two above, not one of the four modules; `--base <dir>` runs another checkout beside it | 6 KB |
 | `tests/repo/r_spike.js` | 61 checks on toy worlds, no boot | 49 KB |
 
-The sizes are of the commented source; the four modules the game would carry come to about 85 KB before any
-minification, against Rapier's 4.3 MB.
+The sizes are of the commented source; the four modules the game carries come to about 88 KB before any
+minification, against Rapier's 4.3 MB. Since #139 they are game source, `src/ships/` (Phase 4, section 14): each file is
+one frozen object, `SHP_RIGID`, `SHP_BROAD`, `SHP_JOINTS` and `SHP_WORLD`, exported for tests. `tools/spike/rigid.mjs`,
+`broad.mjs`, `joints.mjs` and `world.mjs` are now shims over `tools/spike/load.mjs`, which runs those four files, so the
+benches, `r_spike` and its step hash run the code the game ships.
 
 The two entry points:
 
@@ -868,7 +871,9 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
 ### 13.1 The checks
 
 `node tests/repo/r_spike.js` (about 6 s; quick tier, so `tools/verify.sh` and CI run it): 61 checks on toy worlds,
-importing the modules directly, no game boot. Its last check holds this write-up to its count of checks (the status line,
+importing the modules (the game's `src/ships/` files, through the shims), no game boot. `tests/world/w_ships.js` (quick
+tier) boots the built game: the four objects are exported and frozen, no helper leaks to the top level, and 3-cubes
+dropped on the game's terrain rest and sleep, in neither the ground nor each other. Its last check holds this write-up to its count of checks (the status line,
 section 1 and here), and `tests/repo/r_shipdoc.js` (quick tier) holds section 1's sizes and the four modules' total to
 the files, within 1 KB. The step hash is pinned (`PIN` in r_spike: five seeded drops on stairs under `step` and a
 12-ship pile under `worldStep` with the defaults, every final state to 17 digits): a change meant to keep the physics
@@ -916,7 +921,7 @@ the files, within 1 KB. The step hash is pinned (`PIN` in r_spike: five seeded d
 runs the command and puts the file back byte for byte:
 
 ```sh
-node tools/fault.mjs --file tools/spike/world.mjs --find 'if (lo.sh.mass < hi.sh.mass)' \
+node tools/fault.mjs --file src/ships/sh_world.js --find 'if (lo.sh.mass < hi.sh.mass)' \
   --replace 'if (false)' -- node tests/repo/r_spike.js
 ```
 
@@ -975,11 +980,12 @@ These patterns were scratch scripts outside the repo; they are worth keeping in 
 Phase 4 is ships in the game, on the owner's go. What follows is how this body would join, as far as the code shows it;
 the open choices are listed at the end and are the owner's.
 
-**The code.** The four modules become plain functions in the one classic script: one new file (or a few) in its own
-update folder, listed in `src/ORDER.txt` by the orchestrator, every top-level name with one prefix (the game has about
-3,800 shared names, and a second function of the same name silently replaces the first; `r_names` checks). No ES
-modules, no imports. Exports for tests go on `VOX_EX`. The hot paths already follow the game's per-frame rules: typed
-arrays, no allocation, no `Math.random`, `Date.now` or `performance.now`.
+**The code** (done, #139). The four modules are `src/ships/sh_rigid.js`, `sh_broad.js`, `sh_joints.js` and
+`sh_world.js`, at the end of the core in `src/ORDER.txt`. Each wraps its module in a function and keeps one top-level
+name, a frozen object (`SHP_RIGID`, `SHP_BROAD`, `SHP_JOINTS`, `SHP_WORLD`): the game has about 3,800 shared names, and
+the modules' own helpers (`v3`, `qmul`, `cross` and more, some in two modules) stay inside. No ES modules, no imports.
+The hot paths already follow the game's per-frame rules: typed arrays, no allocation, no `Math.random`, `Date.now` or
+`performance.now`.
 
 **The tests.** `r_spike`'s checks move into a suite that boots the game, registered in `tests/gate.json`, so the body
 is tested as it ships. The toy-world checks can stay where they are while `tools/spike/` remains the bench.

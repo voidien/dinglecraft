@@ -46,6 +46,16 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
 | (in chat) | Which joints first? | **Fixed and hinge** (docking and welds; doors, turrets, rotors). |
 | (in chat) | A write-up? | **Yes: when the custom physics is finished, a full write-up, as detailed as it can be**: how the body works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs, testing and debugging, and how it joins the game in Phase 4. |
 
+## Phase 4: ships in the game (owner, 2026-12-10, before a 4-hour stretch)
+
+| question | answer |
+|---|---|
+| Go? | **Yes** ("a go for everything"), without an orchestrator: Phase 4 PRs make their own `src/ORDER.txt` and other hot-spot edits and say so. |
+| How does a player make a ship and fly it? | **A wand selects the region that becomes a ship; a Helm block steers it.** |
+| The largest ship? | **4,096 blocks.** |
+| Are ships saved? | **Yes, with the world**, from the first playable PR; written only when ships exist, so old saves load unchanged. |
+| Where, and how much first? | **Every dimension, in stages:** the physics in `src/`, the ship's grid as a block source, drawing, standing aboard, the Helm and the wand, saving. Mobs and items against ships, and the rest of "everything works aboard", follow. |
+
 ## What the answers change in the plan
 
 - **The order.** The block-source refactor and the dimension table come before the physics spike, so the spike runs on
@@ -89,5 +99,6 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   (#109), flush faces (#111) and shock propagation (#112). Step 7: fixed and hinge joints (#113). Step 8: islands
   (#114). Step 9: the solve order, from the ground up (#119). Step 10: friction in a cone (#121). Block edits wake the sleepers near them: `wakeAt` (#122). Blocks placed or broken aboard: `reshape` (#124). A ship broken in two splits: `pieces` (#126). Edges crossing between ships: ridge contacts (#128, on by default since #133). The physics is pinned by a step hash (#135) and timed by `tools/spike/bench32.mjs` (#136). The full write-up: `docs/SHIP_PHYSICS.md` (how it works, the maths, every measurement, the knobs, the limits,
   Phase 4).
+- **Phase 4** (the answers above): the ship physics is game source, `src/ships/` (#139).
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4); its gaps (ship
   against ship, joints, islands) are closed, and `docs/SHIP_PHYSICS.md` section 14 says how it joins. The height (160 in space), the story and the names are picked (above).

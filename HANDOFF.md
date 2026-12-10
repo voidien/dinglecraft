@@ -70,8 +70,8 @@ Each item is one PR from the latest `main`.
    (`reshape`, #124; shapes built 8 times faster, #125), a broken ship splitting (#126), ridge across ridge between
    ships (#128, on since #133), the step hash pinned (#135), the doc's figures held to the code (#134). 32 awake ships
    cost 0.3-3.1 ms a frame (`tools/spike/bench32.mjs`, #136). Limits, in
-   `docs/SHIP_PHYSICS.md`: 1:6 stairs settle slower than Rapier (#118); joints lose energy with the step (#129). Next,
-   on the owner's go: Phase 4 (ships in the game; their cost in its frame is unmeasured).
+   `docs/SHIP_PHYSICS.md`: 1:6 stairs settle slower than Rapier (#118); joints lose energy with the step (#129). Phase 4
+   (ships in the game; go and answers 2026-12-10, `docs/VOID_MODE.md`): the physics is in `src/ships/` (#139).
 4. The rest of Phase 3: 16-bit block ids (not now). Built: `tools/pr.sh` (#132), `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).

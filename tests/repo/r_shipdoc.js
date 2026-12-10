@@ -1,6 +1,6 @@
 // r_shipdoc: docs/SHIP_PHYSICS.md's figures match the code it describes (r_spike checks the count of its own checks the
-// doc gives, as only a run knows it). Each file-table size is the file's size in KB (1,000 bytes, rounded) to within 1 KB; and "the four modules the game would carry" total
-// (rigid, broad, world, joints) is their sum, to within 1 KB. Reads files only.
+// doc gives, as only a run knows it). Each file-table size is the file's size in KB (1,000 bytes, rounded) to within 1 KB; and "the four modules the game carries" total
+// (src/ships/sh_rigid, sh_broad, sh_world, sh_joints) is their sum, to within 1 KB. Reads files only.
 // node tests/repo/r_shipdoc.js
 // Last line "N passed, M failed".
 'use strict';
@@ -24,8 +24,8 @@ for (const r of rows) {
 }
 
 /* the four modules' total */
-const four = ['tools/spike/rigid.mjs', 'tools/spike/broad.mjs', 'tools/spike/world.mjs', 'tools/spike/joints.mjs'];
-const tm = doc.match(/the four modules the game would carry come to about (\d+) KB/);
+const four = ['src/ships/sh_rigid.js', 'src/ships/sh_broad.js', 'src/ships/sh_world.js', 'src/ships/sh_joints.js'];
+const tm = doc.match(/the four modules the game carries come to about (\d+) KB/);
 const sum = four.reduce((s, f) => s + kb(f), 0);
 ok('the four modules\' total is given (' + (tm ? tm[1] : 'none') + ' KB) and is their sum to within 1 (' + sum.toFixed(1) + ' KB)', !!tm && Math.abs(sum - +tm[1]) <= 1);
 
