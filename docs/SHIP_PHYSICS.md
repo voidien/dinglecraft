@@ -587,8 +587,7 @@ The constants, in the code:
 
 ## 11. Measurements
 
-All in node 26 on one machine, 3 runs each unless stated. A browser is slower than node by an unmeasured factor (section
-12).
+All in node 26 on one machine, 3 runs each unless stated, except the browser table in 11.1.
 
 ### 11.1 Where the body stands (main after #114)
 
@@ -618,6 +617,21 @@ The game-booted bench (`tools/spike/ship.mjs`, against the game's world, seed 13
 | The player aboard a turning, pitching, bobbing skiff | feet at the deck top (1.0001) throughout; stops at the bow rail; 0.002 ms |
 | Chunk generation / meshing | 1.107 ms (p99 7.2) / 0.835 ms (p99 2.9) a chunk; 33 ms a new column at RD 8 |
 | Top speed the chunk loader keeps up with | 232.6 blocks/s at 60 fps, 116.3 at 30 (node, no GPU upload) |
+
+In the browser (headless Chrome 159, the same machine, the same scenarios in a blank page; 3 runs each, after #116):
+
+| Scenario | Node 26, mean / p99 ms | Chrome 159, mean / p99 ms |
+|---|---|---|
+| Pile, frames 60-400 | 1.36-1.37 / 4.1 | 1.33-1.52 / 4.3-4.6 |
+| Pile, the full run to all asleep | 1.07-1.08 / 3.5-3.8 (asleep at 926) | 0.99-1.11 / 3.3-4.3 (asleep at 928) |
+| Flight, 32 4-cubes | 0.34-0.35 / 0.41-0.44 | 0.32-0.35 / 0.4-0.5 |
+| Collisions, 16 head-on pairs | 0.22 / 0.38 | 0.21-0.23 / 0.3-0.4 |
+
+Chrome costs the same as node to within 10%: both run V8, and the body touches no DOM. The full-run means here count the
+first frames (the JIT warming up, up to 13 ms once), so they sit above the 0.80 measured over a longer run. The results
+are not bit-identical across the two (the pile falls asleep two frames apart): `Math` functions may differ by an ulp
+between V8 versions, so replays or lockstep would need their own care. Not measured: the body beside the game's own
+frame (the renderer and its garbage).
 
 ### 11.2 Step by step
 
@@ -716,8 +730,8 @@ drop.
   by thrust alone is back to plain iterations.
 - **Sleepers ignore the world.** A block removed under a sleeping ship leaves it hanging until something wakes it.
 - **Shapes are fixed.** A ship's `shape` is built once; a block placed or broken aboard needs a new shape (section 14).
-- **Node only.** Every timing is node 26 on one machine. The browser's cost is not measured, nor the chunk loader's
-  speed ceiling with the GPU upload.
+- **The browser.** The physics alone costs the same in Chrome as in node (11.1). Not measured: the body inside the
+  game's frame, and the chunk loader's speed ceiling with the GPU upload (the owner's window, on the real GPU).
 
 ## 13. Testing and debugging
 
@@ -834,8 +848,8 @@ the ship's block source keeps their feet on the deck through turns, pitch and bo
 blocks a frame the substeps guard and the chunk loader's 116 blocks/s at 30 fps (node). A cap per dimension follows a
 browser measure.
 
-**The budget.** 32 awake ships cost 0.2 to 1.4 ms a frame in node, depending on contacts. The browser measure comes first
-in Phase 4: if it is several times slower, the knobs are `iters` and the sleep thresholds, and the first code to
+**The budget.** 32 awake ships cost 0.2 to 1.4 ms a frame in node and in Chrome alike, depending on contacts. If the
+game's own frame leaves less room than that, the knobs are `iters` and the sleep thresholds, and the first code to
 optimise is the pair narrowphase (the pile's cost).
 
 **Open choices for Phase 4 (the owner's, asked before building):** how ships are saved (ship state is saved data:
