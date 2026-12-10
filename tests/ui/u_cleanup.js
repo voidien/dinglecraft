@@ -4,7 +4,9 @@
      (og_trace counts them); one under way ends, from tickHorror and from the Debug Menu's grToggle.
    2 The Guilt Ghosts' lines: the two that teased the Snail are rewritten (the owner's picks); still twenty, none about him.
    3 Jump scares: the slider stays as an opt-in; a world saved before the cleanup (no jscV in its rules) loads with it at 0, once,
-     through applySave and through the Load World rules editor (tgrOpen, tgrSave), and a slider raised after that stays raised. */
+     through applySave and through the Load World rules editor (tgrOpen, tgrSave), and a slider raised after that stays raised.
+   4 The Snail keeps his touch but spares ship parts: walled in by Helms or Floor Magnets he cannot dig through, while the
+     same wall of stone goes (the control). */
 'use strict';
 const boot=require('../lib/c_boot.js'),{ok,skip}=boot;
 const fs=require('fs'),path=require('path');
@@ -78,6 +80,27 @@ boot.run(async()=>{
     await V.tgrOpen('jscold');await V.tgrSave();
     const back=JSON.parse((await global.storage.get('vxw:jscold')).value);
     ok('the Load World rules editor applies it too (it never stamps jscV over a raised slider)',back.gr.jsc===0&&back.gr.jscV===1);}
+
+  /* ===== 4. the Snail spares ship parts ===== */
+  {const B=V.B;
+    ok('he may not break the Helm or the Floor Magnet; stone and dirt yes, bedrock no',!V.snailBreakable(B.SHIP_HELM)&&!V.snailBreakable(B.SHIP_MAGNET)&&V.snailBreakable(B.STONE)&&V.snailBreakable(B.DIRT)&&!V.snailBreakable(B.BEDROCK));
+    /* a bedrock corridor in the air, 3 wide and 3 high, the player at one end, the snail at the other, a 3x3 wall between */
+    const run=(id)=>{const p=V.P,x0=Math.floor(p.x),z0=Math.floor(p.z),Y=60;
+      for(let x=x0-2;x<=x0+12;x++)for(let z=z0-2;z<=z0+2;z++)for(let y=Y-1;y<=Y+3;y++){
+        const side=z===z0-2||z===z0+2||y===Y-1||y===Y+3;V.setBlock(x,y,z,side?B.BEDROCK:B.AIR);}
+      for(let z=z0-1;z<=z0+1;z++)for(let y=Y;y<=Y+2;y++)V.setBlock(x0+4,y,z,id);
+      GR.god=true;GR.snail=true;p.x=x0+1.5;p.y=Y;p.z=z0+0.5;p.vx=p.vy=p.vz=0;
+      let s=V.entities.find(e=>e.t==='esnail'&&!e.dead);if(!s){V.snailReset();step(2);s=V.entities.find(e=>e.t==='esnail'&&!e.dead);}
+      if(!s)return null;s.x=x0+8.5;s.y=Y;s.z=z0+0.5;s.vx=s.vy=s.vz=0;s.blkT=0;
+      for(let i=0;i<200;i++){p.x=x0+1.5;p.z=z0+0.5;p.vx=p.vz=0;step(1);}
+      let left=0;for(let z=z0-1;z<=z0+1;z++)for(let y=Y;y<=Y+2;y++)if(V.getBlock(x0+4,y,z)===id)left++;
+      return {left,sx:s.x-x0};};
+    const st=run(B.STONE),hm=run(B.SHIP_HELM),mg=run(B.SHIP_MAGNET);
+    if(!st)skip('the Snail corridor','no snail would spawn');
+    else{ok('a stone wall in his way loses blocks (the control: '+st.left+' of 9 left)',st.left<9);
+      ok('a wall of Helms stays whole, and he stays behind it ('+hm.left+' of 9)',hm.left===9&&hm.sx>4);
+      ok('a wall of Floor Magnets stays whole ('+mg.left+' of 9)',mg.left===9&&mg.sx>4);}
+    GR.snail=false;GR.god=false;for(const e of V.entities)if(e.t==='esnail')V.removeEnt(e);}
 
   {const d=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8'));GR.others=false;V.applySave(d);GR.mobSpawn=false;GR.snail=false;step(30);
     ok('a world saved by the shipped 6.9 loads with The Others on',GR.others===true);}
