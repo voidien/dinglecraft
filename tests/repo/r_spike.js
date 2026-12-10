@@ -288,7 +288,24 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
         got.push({ d: Math.hypot(b.x.x - x0, b.x.z - z0), off: Math.abs(Math.atan2(b.x.z - z0, b.x.x - x0) - ang) * 180 / Math.PI }); }
       const ds = got.map(g => g.d);
       ok('friction cone: a 3-cube sliding at 6 blocks/s stops in the same distance along an axis, at 22.5° and 45° (' + ds.map(d => d.toFixed(2)).join(', ') + '; ' + want.toFixed(2) + ' in theory) and keeps its heading (' + Math.max(...got.map(g => g.off)).toFixed(1) + '° off at most)',
-        Math.max(...ds) / Math.min(...ds) < 1.03 && ds.every(d => Math.abs(d / want - 1) < 0.05) && got.every(g => g.off < 1.5)); } }
+        Math.max(...ds) / Math.min(...ds) < 1.03 && ds.every(d => Math.abs(d / want - 1) < 0.05) && got.every(g => g.off < 1.5)); }
+    /* wakeAt: a sleeper ignores the world, so the game calls wakeAt for each block it places or breaks. Every cell within
+       a block of a turned ship must wake it; a hole dug under a sleeping stack wakes its bottom ship, the island the rest */
+    { let sd = 9, near = 0, missed = 0, far = 0; const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+      const off = [[0, 0, 0], [0.99, 0, 0], [-0.99, 0, 0], [0, 0.99, 0], [0, -0.99, 0], [0, 0, 0.99], [0, 0, -0.99]];
+      for (let t = 0; t < 20; t++) {
+        const b = R.body(c3, R.v3(rn() * 10, 5 + rn() * 10, rn() * 10), R.qaxis(R.v3(rn() - 0.5, rn() - 0.5, rn() - 0.5), rn() * 6)), cells = new Set();
+        for (const l of c3.pts) { const p = R.worldPoint(b, l); for (const [dx, dy, dz] of off) cells.add(Math.floor(p.x + dx) + ',' + Math.floor(p.y + dy) + ',' + Math.floor(p.z + dz)); }
+        for (const c of cells) { b.asleep = true; near++; const [x, y, z] = c.split(',').map(Number); if (R.wakeAt([b], x, y, z) !== 1 || b.asleep) missed++; }
+        b.asleep = true; const r6 = c3.radius + 6;
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) far += R.wakeAt([b], Math.floor(b.x.x + dx * r6), Math.floor(b.x.y + dy * r6), Math.floor(b.x.z + dz * r6)); }
+      const { bs, w } = stack3(), hole = new Set(), ground = (x, y, z) => y < 0 && !hole.has(x + ',' + y + ',' + z);
+      const was = bs.every(b => b.asleep), y0 = bs.map(b => b.x.y), away = R.wakeAt(bs, 30, -1, 30); let woke = 0;
+      for (let x = -3; x < 4; x++) for (let z = -3; z < 4; z++) for (let y = -6; y < 0; y++) { hole.add(x + ',' + y + ',' + z); woke += R.wakeAt(bs, x, y, z); }
+      for (let f = 0; f < 90; f++) W.worldStep(w, ground, 1 / 60);
+      const fell = bs.map((b, i) => y0[i] - b.x.y);
+      ok('wakeAt: every cell within a block of a turned 3-cube wakes it (' + near + ' cells over 20 turns, ' + missed + ' missed), cells 6 blocks out wake none (' + far + '); a hole dug under a sleeping stack wakes it (' + woke + ' by the edits, ' + away + ' by an edit far off) and it falls whole (fell ' + fell.map(v => v.toFixed(2)).join(', ') + ')',
+        near > 1000 && missed === 0 && far === 0 && was && away === 0 && woke >= 1 && fell.every(v => v > 4)); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

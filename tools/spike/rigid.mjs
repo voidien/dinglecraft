@@ -55,8 +55,11 @@ export function shape(cells) {
     flat[i] = m > 0 && (n[0] !== 0) + (n[1] !== 0) + (n[2] !== 0) === 1 ? 1 : 0; });
   const pts = [...corners.values()].map(p => sub(p, com));
   let radius = 0; for (const p of pts) radius = Math.max(radius, len(p));
+  const lo = v3(Infinity, Infinity, Infinity), hi = v3(-Infinity, -Infinity, -Infinity);   /* the cells' box, in ship space */
+  for (const [i, j, k] of cells) { lo.x = Math.min(lo.x, i); lo.y = Math.min(lo.y, j); lo.z = Math.min(lo.z, k);
+    hi.x = Math.max(hi.x, i + 1); hi.y = Math.max(hi.y, j + 1); hi.z = Math.max(hi.z, k + 1); }
   const P = new Float64Array(pts.length * 3); pts.forEach((p, i) => { P[3 * i] = p.x; P[3 * i + 1] = p.y; P[3 * i + 2] = p.z; });
-  return { cells, com, mass: cells.length, Iinv: m3inv(I), pts, P, NS, flat, radius, has, key };
+  return { cells, com, mass: cells.length, Iinv: m3inv(I), pts, P, NS, flat, radius, lo, hi, has, key };
 }
 
 /* how deep a world point sits in a solid cell, and the way out: the nearest face whose neighbour is open.
@@ -311,6 +314,21 @@ export function step(b, solid, dt, opts = {}) {
 }
 export const SLEEP_V = 0.05, SLEEP_FRAMES = 30;
 export function wake(b) { b.asleep = false; b.still = 0; return b; }
+/* a block edit at cell (x, y, z): wake every sleeping ship in bodies whose box of cells, grown by a block, holds the
+   cell (its centre, taken into ship space, within the box grown by 1 + sqrt(3)/2, so a turned ship counts too). A
+   sleeper ignores the world, so the game calls this for each cell it places or breaks; in a world (worldStep) the
+   ship's island wakes with it. Returns how many it woke. */
+const WAKE_PAD = 1 + Math.sqrt(3) / 2;
+export function wakeAt(bodies, x, y, z) {
+  let n = 0;
+  for (const b of bodies) {
+    if (!b.asleep) continue;
+    const p = toShip(b, v3(x + 0.5, y + 0.5, z + 0.5)), lo = b.sh.lo, hi = b.sh.hi;
+    if (p.x >= lo.x - WAKE_PAD && p.x <= hi.x + WAKE_PAD && p.y >= lo.y - WAKE_PAD && p.y <= hi.y + WAKE_PAD &&
+      p.z >= lo.z - WAKE_PAD && p.z <= hi.z + WAKE_PAD) { wake(b); n++; }
+  }
+  return n;
+}
 
 /* the ship as a block source for things aboard (the player in ship coordinates: the Floor Magnet's field). get answers the
    ship's grid only, so the game's own moveBody collides against the deck however the ship moves or turns. */

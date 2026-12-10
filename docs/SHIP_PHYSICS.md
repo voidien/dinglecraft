@@ -4,7 +4,7 @@ This is the full write-up the owner asked for once the custom body was finished 
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
 testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #114.
 
-**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (54 checks, quick tier). Nothing
+**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (55 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
 
 **The owner's calls that shaped it** (all 2026-12-09 to 2026-12-10, recorded in `docs/VOID_MODE.md` and the project
@@ -42,13 +42,13 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 
 | File | What it holds | Source size |
 |---|---|---|
-| `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`); `shipSource`, `toWorld`, `toShip` | 23 KB |
+| `tools/spike/rigid.mjs` | vectors and quaternions; `shape` (a ship's cells to mass, inertia, surface corners); `body`; `penInto` (the way out of a solid cell); `terrainContacts`; `step` (one ship against the terrain); sleep (`SLEEP_V`, `SLEEP_FRAMES`, `wake`, `wakeAt`); `shipSource`, `toWorld`, `toShip` | 26 KB |
 | `tools/spike/broad.mjs` | `pairs` (the broadphase, sweep and prune); `contacts` (the narrowphase, corners in the other ship's grid); `pairMem`; `octOf` and the flush-face allow masks | 10 KB |
-| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands | 20 KB |
+| `tools/spike/world.mjs` | `world(bodies, joints)` and `worldStep(w, solid, dt, opts)`: every ship against the terrain and each other in one solve, the solve order, shock propagation, joints, islands | 21 KB |
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
-| `tests/repo/r_spike.js` | 54 checks on toy worlds, no boot | 32 KB |
+| `tests/repo/r_spike.js` | 55 checks on toy worlds, no boot | 34 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 66 KB before any
 minification, against Rapier's 4.3 MB.
@@ -533,8 +533,13 @@ sleeping ship:
 - counts as immovable in a contact with an awake ship;
 - costs nothing: 32 skiffs at rest cost 0.001 ms a frame, against 1.9 ms awake.
 
-So **a sleeping ship does not notice the world changing under it.** The game must wake it (`wake(b)`) when a block near
-it changes (section 14).
+So **a sleeping ship does not notice the world changing under it.** The game must wake it when a block near it changes
+(section 14). `wakeAt(bodies, x, y, z)` does that for one block edit (#122): it wakes every sleeper whose box of cells,
+grown by `1 + √3/2` in ship space, holds the edited cell's centre taken into ship space. So any cell whose cube comes
+within a block of the ship's box wakes it, however the ship is turned; the test is a box, so a few cells near a turned
+ship's corners wake it needlessly, which costs a frame or two awake. In `worldStep` the woken ship wakes its island at
+the start of the next frame (9.2). The loop costs one rotation per sleeper and edit; a game with many sleepers would ask
+the broadphase first.
 
 ### 9.2 Islands
 
@@ -809,6 +814,8 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
 - **Mass ratios in free flight.** Shock propagation needs the ground. A heavy ship pressed onto a light one in open space
   by thrust alone is back to plain iterations.
 - **Sleepers ignore the world.** A block removed under a sleeping ship leaves it hanging until something wakes it.
+  `wakeAt` (#122) wakes the ships near a block edit, but only if the game calls it for every edit: the player's, an
+  explosion's, a mob's, a fluid's, a chunk reload's.
 - **Shapes are fixed.** A ship's `shape` is built once; a block placed or broken aboard needs a new shape (section 14).
 - **The browser.** The physics alone costs the same in Chrome as in node (11.1). Not measured: the body inside the
   game's frame, and the chunk loader's speed ceiling with the GPU upload (the owner's window, on the real GPU).
@@ -817,7 +824,7 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
 
 ### 13.1 The checks
 
-`node tests/repo/r_spike.js` (about 3 s; quick tier, so `tools/verify.sh` and CI run it): 54 checks on toy worlds,
+`node tests/repo/r_spike.js` (about 3 s; quick tier, so `tools/verify.sh` and CI run it): 55 checks on toy worlds,
 importing the modules directly, no game boot. In groups:
 
 - **Shapes and `pen`:** corner counts, centre of mass, the way out of a cell (nearest, entry face, held face, buried).
@@ -834,6 +841,9 @@ importing the modules directly, no game boot. In groups:
 - **The solve order:** two 32-ship piles asleep by frame 500 (fails unordered, and top first).
 - **Friction:** a 3-cube slid at 0°, 22.5° and 45°, by `step` and by `worldStep`, stops in the same distance and keeps
   its heading (fails with box friction in either).
+- **Waking on block edits (`wakeAt`):** every cell within a block of a 3-cube in 20 random turns (2,973 cells) wakes
+  it, cells 6 blocks beyond its radius wake none, and a hole dug under a sleeping stack of three wakes its bottom ship
+  and the island drops whole (fails with the pad at 0.5, with the turn ignored, and with nothing woken).
 
 **Every check was seen to fail** with the rule it guards broken, using `tools/fault.mjs`, which puts one fault in a file,
 runs the command and puts the file back byte for byte:
@@ -920,9 +930,9 @@ start"). Placing or breaking a block aboard rebuilds the ship's `shape` (mass, c
 4,096-voxel ship is the cost to measure) and keeps the ship where it is: the position moves with the centre of mass, and
 the velocity at the new centre is v + ω × Δ.
 
-**Waking.** Sleepers ignore the world, so the game wakes a ship (`wake(b)`) when a block changes within its box (plus a
-block), when the player or a mob pushes it, when an explosion reaches it, and when its own blocks change. Waking one wakes
-its island.
+**Waking.** Sleepers ignore the world, so the game calls `wakeAt(bodies, x, y, z)` for each block placed or broken
+(it wakes the ships whose box, plus a block, holds the cell; 9.1), and `wake(b)` when the player or a mob pushes it,
+when an explosion reaches it, and when its own blocks change. Waking one wakes its island.
 
 **The player aboard.** Already shown in the spike: the player lives in ship coordinates while aboard, and `moveBody` with
 the ship's block source keeps their feet on the deck through turns, pitch and bobbing (the Floor Magnet's field,
