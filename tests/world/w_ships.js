@@ -15,7 +15,8 @@
      clearing the ships drops the pilot.
    - The Floor Magnet (sh_magnet.js): block 218 and its boot tiles; its ship's field; the player stands on the deck, is
      stopped by a block aboard, moves and turns with the ship, lets go of the Helm in the air, falls off the edge and out of
-     the field; a ship with no magnet has none; clearing the ships ends it. */
+     the field; a ship with no magnet has none; clearing the ships ends it.
+   - A save made aboard a turned ship loads with the player standing on the same place on the loaded ship's deck. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -292,6 +293,26 @@ step(40);
     yS - s3.body.x.y > 5 && s3.body.asleep && !!A() && A().ship === s3 && Math.abs(l3.y - 2) < 1e-3 && V.P.hp === hp0);
   put(2.5, 2.3, 1.5, 0); step(20);
   ok('back aboard, clearing the ships (a new world, a load) ends it', !!A() && (V.shipClearAll(), A() === null));
+}
+
+/* 8: a save made aboard: after the load the player stands on the same place on the deck of the loaded ship */
+step(20);
+{ const B = V.B, rt = (o) => JSON.parse(JSON.stringify(o)), P0 = V.P, x0 = Math.floor(P0.x) - 12, z0 = Math.floor(P0.z) + 16;
+  let top = 0; for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) { let t = 75; while (t > 0 && !V.solidAt(x0 + i, t, z0 + k)) t--; top = Math.max(top, t); }
+  const y0 = top + 10;
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) V.setBlock(x0 + i, y0, z0 + k, B.PLANK_O);
+  V.setBlock(x0 + 2, y0 + 1, z0 + 2, B.SHIP_HELM); V.setBlock(x0, y0 + 1, z0, B.SHIP_MAGNET);
+  const s = V.shipLift(x0, y0, z0, x0 + 4, y0 + 1, z0 + 4).ship;
+  s.body.q = R.qaxis(R.v3(0, 1, 0), 0.6); R.wake(s.body);
+  { const p = R.toWorld(s.body, R.v3(2.5, 1.01, 4.5)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; }
+  step(40);
+  const here = () => { const S = V.SHIPS.list[0], l = R.toShip(S.body, R.v3(V.P.x, V.P.y, V.P.z)); return { S, l, y: V.P.y, a: V.SHIPS.aboard }; };
+  const h0 = here(), hp0 = V.P.hp;
+  ok('standing on a turned Helm ship with a Floor Magnet before the save (ship y ' + h0.l.y.toFixed(4) + ')', !!h0.a && h0.a.ship === s && V.P.onGround && Math.abs(h0.l.y - 1) < 1e-3);
+  V.applySave(rt(V.snapshot('s8'))); step(60);
+  const h1 = here(), d = Math.hypot(h1.l.x - h0.l.x, h1.l.y - h0.l.y, h1.l.z - h0.l.z);  ok('after the save loads, the player stands on the loaded ship at the same place (' + d.toFixed(4) + ' away), the same height, unhurt',
+    V.SHIPS.list.length === 1 && h1.S !== s && !!h1.a && h1.a.ship === h1.S && V.P.onGround && d < 0.02 && Math.abs(h1.y - h0.y) < 0.02 && V.P.hp >= hp0);
+  V.shipClearAll();
 }
 
 boot.done ? boot.done() : null;
