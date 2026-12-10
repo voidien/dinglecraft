@@ -82,9 +82,15 @@ async function setPack(id,opt){opt=opt||{};id=id==='hr'?'hr':'og';
   if(TP.want){const w=TP.want;TP.want=null;w[2](await setPack(w[0],w[1]));}
   else if(TP.hr&&(TP.q<0?tpAutoQ():TP.q)!==TP.qr)await setQuality(TP.q);   /* a tier change that arrived while busy */
   return TP.id===id;}
+/* the Hyperreal cast setting (off by default): live, it re-runs Hyperreal with or without the cast */
+TP.cast=false;
+async function tpSetCast(on){TP.cast=!!on;if(!TP.hr&&!(TP.busy&&TP.want&&TP.want[0]==='hr'))return true;
+  return setPack('hr',{only:TP.mods.map(m=>m.name).filter(n=>TP.cast||n!=='ents'),quiet:true});}
 async function tpEnable(opt){
   if(!renderer||!scene){tpNote('Hyperreal needs a running game',true);return false;}
-  const mods=TP.mods.filter(m=>!opt.only||opt.only.includes(m.name));
+  /* the Hyperreal cast (module 'ents': the mobs, the AI players, Dan in third person, the fist) is a setting, off by default
+     (TP.cast, tc in vox_settings); an explicit `only` decides for itself */
+  const mods=TP.mods.filter(m=>(!opt.only||opt.only.includes(m.name))&&(opt.only||TP.cast||m.name!=='ents'));
   if(!mods.length){tpNote('Hyperreal unavailable: '+(opt.only?'no module '+opt.only.join('/'):'not in this build'),opt.quiet);return false;}
   for(const m of mods)if(m.required&&!opt.only&&m.supported&&!m.supported()){tpNote('Hyperreal unavailable: '+(m.why?m.why():m.name),opt.quiet);return false;}
   const use=mods.filter(m=>!m.supported||m.supported());
@@ -135,7 +141,8 @@ function tpPerf(n){return new Promise(res=>{const t=[];let last=performance.now(
   const step=()=>{const now=performance.now();t.push(now-last);last=now;if(++k<(n||300))requestAnimationFrame(step);else{t.sort((a,b)=>a-b);
     const I=renderer.info;res({avg:t.reduce((a,b)=>a+b,0)/t.length,p95:t[Math.floor(t.length*.95)],calls:I.render.calls,tris:I.render.triangles,
       programs:I.programs?I.programs.length:0,geos:I.memory.geometries,texs:I.memory.textures,tier:TP.hr?tpQ().n:'OG'});}};requestAnimationFrame(step);});}
-Object.assign(TPEX,{setPack,setQuality,HRQ,tpCaps,tpAutoQ,tpHashFrame,tpPerf,tpRenderOnce,__tpx:TPEX,
+Object.assign(TPEX,{setPack,setQuality,tpSetCast,HRQ,tpCaps,tpAutoQ,tpHashFrame,tpPerf,tpRenderOnce,__tpx:TPEX,
   tpRegister,tpOn,tpEmit,tpTierFields,tpQ,hrRep,hrTag,shadowsOn,                    /* test seams */
-  getTP:()=>({id:TP.id,q:TP.q,qr:TP.qr,hr:TP.hr,busy:TP.busy,want:TP.want?TP.want[0]:null,shadow:TP.shadow,
+  tpModsRaw:()=>TP.mods,   /* test seam: the registered module objects */
+  getTP:()=>({id:TP.id,q:TP.q,qr:TP.qr,cast:TP.cast,hr:TP.hr,busy:TP.busy,want:TP.want?TP.want[0]:null,shadow:TP.shadow,
     mods:TP.mods.map(m=>m.name),live:TP.live.map(m=>m.name),errs:TPERR.slice()})});
