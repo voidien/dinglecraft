@@ -226,6 +226,48 @@ boot.run(async()=>{
   await V.setPack('og');
   ok('OG back after the new world',V.getTP().id==='og'&&hrMeshesInScene()===0);
 
+  /* ---- the Hyperreal cast setting (the content cleanup): off by default, so a plain setPack('hr') leaves the mobs, the AI
+     players, Dan and the fist OG; tpSetCast turns it on and off live; it is saved as tc in vox_settings. The stub supports
+     neither 'world' nor 'light', so a fake module stands in for the rest of Hyperreal and the required flags are lifted. ---- */
+  {const T=()=>V.getTP(),live=()=>T().live.slice().sort().join(','),MODS=V.tpModsRaw();
+    ok('the cast is off by default',T().cast===false);
+    V.tpRegister({name:'tcrest',order:5,enable(){},disable(){}});
+    const req=MODS.filter(m=>m.required);for(const m of req)m.required=false;
+    try{
+      ok('a plain setPack(hr) with the cast off leaves it out',await V.setPack('hr')===true&&live()==='tcrest'&&V.getHRE().on===false);
+      V.spawnMob('sheep',...near(2,3));const sh=V.entities[V.entities.length-1];step(1);
+      ok('a mob spawned then is OG',!sh.hrM&&sh.legs.length>0);
+      ok('turning the cast on live brings it in',await V.tpSetCast(true)===true&&live()==='ents,tcrest'&&V.getHRE().on===true&&!!sh.hrM);
+      ok('and the player model with it',(V.setCam(1),step(2),X.pl().hr===true));V.setCam(0);step(2);
+      ok('turning it off live takes it out and keeps the rest',await V.tpSetCast(false)===true&&live()==='tcrest'&&V.getHRE().on===false&&!sh.hrM&&T().hr===true);
+      await V.setPack('og');
+      ok('with the pack on OG the switch only sets the flag',await V.tpSetCast(true)===true&&T().cast===true&&T().id==='og');
+      V.saveSettings();const sv=JSON.parse((await global.storage.get('vox_settings')).value);
+      ok('it is saved as tc in vox_settings',sv.tc===1);
+      sv.tc=0;await global.storage.set('vox_settings',JSON.stringify(sv));await V.loadSettings();
+      ok('settings with tc 0 load with the cast off',T().cast===false);
+      delete sv.tc;await V.tpSetCast(true);await global.storage.set('vox_settings',JSON.stringify(sv));await V.loadSettings();
+      ok('settings saved before the switch (no tc) load with it off',T().cast===false);
+      /* the busy window: a module whose prepare waits on a gate holds a switch half-way */
+      let gate=null;const hold=()=>{let r;gate={p:new Promise(x=>r=x)};gate.r=r;};
+      const spin=async n=>{for(let i=0;i<n;i++)await new Promise(r=>setImmediate(r));};
+      const rel=async()=>{const g=gate;gate=null;g.r();await spin(60);};
+      V.tpRegister({name:'tcslow',order:6,async prepare(){if(gate)await gate.p;},enable(){},disable(){}});
+      await V.tpSetCast(false);await V.setPack('hr');
+      hold();const pOn=V.tpSetCast(true);await spin(5);
+      const midA=T();const pOff=V.tpSetCast(false);await rel();await pOn;await pOff;await spin(10);
+      ok('a second click while the first reload is loading wins: the cast ends off ('+live()+')',midA.busy&&T().cast===false&&live()==='tcrest,tcslow'&&V.getHRE().on===false);
+      hold();const pq=V.setQuality(T().qr===1?2:1);await spin(5);
+      const pOG=V.setPack('og');const pC=V.tpSetCast(true);await rel();const rOG=await pOG;await pC;await pq;await spin(10);
+      ok('a click while a switch to OG waits in the queue keeps that switch (OG, the flag set)',rOG===true&&T().id==='og'&&T().cast===true);
+      await V.tpSetCast(false);
+      {const s2=JSON.parse((await global.storage.get('vox_settings')).value);s2.tp='hr';s2.tc=1;await global.storage.set('vox_settings',JSON.stringify(s2));
+        await V.loadSettings();for(let i=0;i<200&&T().busy;i++)await spin(5);
+        ok('settings with tp hr and tc 1 boot into Hyperreal with the cast',T().id==='hr'&&T().cast===true&&live().includes('ents')&&V.getHRE().on===true);
+        s2.tp='og';s2.tc=0;await global.storage.set('vox_settings',JSON.stringify(s2));await V.setPack('og');}
+    }finally{for(const m of req)m.required=true;for(const n of ['tcrest','tcslow']){const i=MODS.findIndex(m=>m.name===n);if(i>=0)MODS.splice(i,1);}await V.tpSetCast(false);}
+    ok('OG again',V.getTP().id==='og'&&hrMeshesInScene()===0);}
+
   /* ---- a cast bug never stops the game loop: OG bodies come back, Hyperreal stays live ---- */
   await V.setPack('hr',{only:['ents']});
   V.spawnMob('pig',...near(3,1));const bp=V.entities[V.entities.length-1];step(2);

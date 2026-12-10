@@ -23,6 +23,7 @@ function tpSyncUI(){try{
   if(sp){sp.value=want;const o=sp.options&&sp.options[1];
     if(o){o.disabled=!!why;o.textContent=why?'Hyperreal ('+why+')':'Hyperreal (cursed PBR)';}}
   if(sq)sq.value=String(TP.q);
+  const sc=$('s_cast');if(sc)sc.textContent='Hyperreal Cast: '+(TP.cast?'On':'Off');
   const hrUI=TP.hr||want==='hr';
   if(row&&row.style)row.style.display=hrUI?'':'none';
   if(sh&&sh.style&&(TP.hr||sh.style.display==='none'))sh.style.display=TP.hr?'none':'';   /* OG never touches it */
@@ -35,6 +36,7 @@ function tpSyncUI(){try{
     const ok=await setPack(v,{progress:tpProgress});
     syncSetUI();saveSettings();playS('click');
     if(ok&&TP.id===v)showToast(v==='hr'?'Welcome to the uncanny valley':'Back to honest pixels');};
+  const sc=$('s_cast');if(sc)sc.onclick=async()=>{await tpSetCast(!TP.cast);syncSetUI();saveSettings();playS('click');};
   const sq=$('s_q');if(sq)sq.onchange=async()=>{tpProgress.s=-1;await setQuality(+sq.value,{progress:tpProgress});
     syncSetUI();saveSettings();playS('click');};
 }

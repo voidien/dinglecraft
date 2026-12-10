@@ -44,7 +44,7 @@ const boot=async()=>{for(let i=0;i<240;i++){let v=false;try{v=await ev("return t
 await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
 await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
 await send('Page.addScriptToEvaluateOnNewDocument',{source:"try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}"+
-  "s.snd=0;s.mus=0;s.tp='og';localStorage.setItem(k,JSON.stringify(s));}catch(e){}"+
+  "s.snd=0;s.mus=0;s.tp='og';if(s.tc===undefined)s.tc=1;localStorage.setItem(k,JSON.stringify(s));}catch(e){}"+
   "window.__DINGLE_BRAIN={url:'http://127.0.0.1:9',token:null};window.requestAnimationFrame=function(){return 0;};"});
 await send('Page.navigate',{url:`http://127.0.0.1:${SRV}/${BUILD}?b=${Date.now()}`});await boot();
 const I0=await ev("return {ver:__vox.GAME_VERSION,stubs:__vox.mgInfo().stubs,sound:soundOn,hr:typeof __vox.setPack==='function'}");

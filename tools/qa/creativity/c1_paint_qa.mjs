@@ -99,7 +99,7 @@ const boot=async(fresh)=>{
 await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
 await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
 await send('Page.addScriptToEvaluateOnNewDocument',{source:"try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}"+
-  "s.snd=0;s.mus=0;s.tp='og';localStorage.setItem(k,JSON.stringify(s));}catch(e){}"});
+  "s.snd=0;s.mus=0;s.tp='og';if(s.tc===undefined)s.tc=1;localStorage.setItem(k,JSON.stringify(s));}catch(e){}"});
 const URL0=`http://127.0.0.1:${SRV}/${BUILD}?b=${Date.now()}`;
 await send('Page.navigate',{url:URL0});await boot(true);
 const info=await ev("return {ver:__vox.GAME_VERSION,stubs:__vox.crInfo().stubs,sound:soundOn,hr:typeof __vox.setPack==='function'}");

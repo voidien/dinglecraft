@@ -147,7 +147,7 @@ function setRD(n,skipSave){
   if(!skipSave)saveSettings();
 }
 function saveSettings(){
-  try{storage.set('vox_settings',JSON.stringify({rd:RD,snd:soundOn?1:0,mus:musicOn?1:0,fb:fullbright?1:0,sh:SHD.on?1:0,plk:usePLock?1:0,tp:TP.id,tq:TP.q,ui:UIS.pref,fov:FOVB,ms:MSENS,sv:SFXVOL,mv:MUSVOL,pn:PNAME_SET?PNAME:undefined}));}catch(err){}
+  try{storage.set('vox_settings',JSON.stringify({rd:RD,snd:soundOn?1:0,mus:musicOn?1:0,fb:fullbright?1:0,sh:SHD.on?1:0,plk:usePLock?1:0,tp:TP.id,tq:TP.q,tc:TP.cast?1:0,ui:UIS.pref,fov:FOVB,ms:MSENS,sv:SFXVOL,mv:MUSVOL,pn:PNAME_SET?PNAME:undefined}));}catch(err){}
 }
 async function loadSettings(){
   try{
@@ -161,7 +161,9 @@ async function loadSettings(){
       if(s.sh!==undefined)setShaders(!!s.sh);
       if(s.plk!==undefined)setLock(!!s.plk);
       if(s.tq!==undefined)TP.q=s.tq|0;
-      if(s.tp&&s.tp!==TP.id)setPack(s.tp,{quiet:true});
+      const tc=!!s.tc;                                     /* the Hyperreal cast: off unless saved on; set before the pack */
+      if(s.tp&&s.tp!==TP.id){TP.cast=tc;setPack(s.tp,{quiet:true});}
+      else if(tc!==TP.cast&&typeof tpSetCast==='function')tpSetCast(tc);
       if(s.fov)FOVB=clamp(s.fov|0,50,110);
       if(s.ms)MSENS=clamp(+s.ms,0.1,3);
       if(s.pn&&pnValid(pnClean(s.pn))){PNAME=pnClean(s.pn);PNAME_SET=true;}

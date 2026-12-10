@@ -1,6 +1,7 @@
 // cdp.mjs: the shared tiny CDP client for the MUTED QA rigs (from the v6.3 m3_lib.mjs). Your own headless Chrome
 // (tools/qa/chrome.sh <port>) and your own static server on port+100 (node scripts/serve.mjs --port <port+100>).
 // MUTED, always: Chrome runs with --mute-audio; every document gets vx_vox_settings {snd:0, mus:0, tp:'og'} merged in before
+// the game runs (and tc:1, the Hyperreal cast, unless the profile already says: the rigs were written for the full cast);
 // the game runs; every evaluation sets soundOn=false and suspends AC; requestAnimationFrame is disabled from the first line
 // (only __vox.frameStep or an explicit render draws); the brain URL points at a dead port (127.0.0.1:9).
 // vx_vox_settings is shared by every page on the origin: call restoreOG() at the end of any Hyperreal session.
@@ -25,7 +26,7 @@ export async function connect(port){const list=await (await fetch(`http://127.0.
   const open=async(url)=>{await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
     await send('Page.addScriptToEvaluateOnNewDocument',{source:"try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}"+
-      "s.snd=0;s.mus=0;s.tp='og';if(!s.pn)s.pn='QA';localStorage.setItem(k,JSON.stringify(s));}catch(e){}"+
+      "s.snd=0;s.mus=0;s.tp='og';if(!s.pn)s.pn='QA';if(s.tc===undefined)s.tc=1;localStorage.setItem(k,JSON.stringify(s));}catch(e){}"+
       "window.__DINGLE_BRAIN={url:'http://127.0.0.1:9',token:null};window.requestAnimationFrame=function(){return 0;};"});
     await send('Page.navigate',{url});
     for(let i=0;i<400;i++){try{const ok=await ev("return typeof window.__vox==='object'&&document.readyState==='complete'");if(ok)break;}catch(e){}await sleep(250);}

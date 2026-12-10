@@ -73,18 +73,27 @@ function tpHand(){if(typeof handG!=='undefined'&&handG&&(handKind===-1||handKind
 async function setPack(id,opt){opt=opt||{};id=id==='hr'?'hr':'og';
   if(TP.busy){if(TP.want)TP.want[2](false);return new Promise(res=>{TP.want=[id,opt,res];});}
   if(id===TP.id&&(id==='hr')===TP.hr&&!opt.only)return true;     /* no-op: loadSettings runs repeatedly */
-  TP.busy=true;
+  TP.busy=true;TP.going=id;
   try{if(id==='hr'){if(TP.hr)tpDisable();await tpEnable(opt);}else tpDisable();}
   catch(err){console.warn('[TP]',err);try{tpDisable();}catch(e){console.warn('[TP]',e);}
     if(id==='hr')tpNote('Hyperreal could not start: staying on OG',opt.quiet);}
-  TP.busy=false;
+  TP.busy=false;TP.going=null;
   if(typeof syncSetUI==='function')syncSetUI();
   if(TP.want){const w=TP.want;TP.want=null;w[2](await setPack(w[0],w[1]));}
   else if(TP.hr&&(TP.q<0?tpAutoQ():TP.q)!==TP.qr)await setQuality(TP.q);   /* a tier change that arrived while busy */
   return TP.id===id;}
+/* the Hyperreal cast setting (off by default): live, it re-runs Hyperreal with or without the cast */
+TP.cast=false;
+async function tpSetCast(on){TP.cast=!!on;
+  const goal=TP.want?TP.want[0]:(TP.busy&&TP.going)?TP.going:TP.id;      /* where the pack is headed, a queued or running switch included */
+  if(goal!=='hr')return true;                                            /* OG, or on its way there: the flag is enough */
+  const base=TP.base&&TP.base.length?TP.base:TP.mods.map(m=>m.name).filter(n=>n!=='ents');   /* the rest, as last live */
+  return setPack('hr',{only:TP.cast?base.concat('ents'):base,quiet:true});}
 async function tpEnable(opt){
   if(!renderer||!scene){tpNote('Hyperreal needs a running game',true);return false;}
-  const mods=TP.mods.filter(m=>!opt.only||opt.only.includes(m.name));
+  /* the Hyperreal cast (module 'ents': the mobs, the AI players, Dan in third person, the fist) is a setting, off by default
+     (TP.cast, tc in vox_settings); an explicit `only` decides for itself */
+  const mods=TP.mods.filter(m=>(!opt.only||opt.only.includes(m.name))&&(opt.only||TP.cast||m.name!=='ents'));
   if(!mods.length){tpNote('Hyperreal unavailable: '+(opt.only?'no module '+opt.only.join('/'):'not in this build'),opt.quiet);return false;}
   for(const m of mods)if(m.required&&!opt.only&&m.supported&&!m.supported()){tpNote('Hyperreal unavailable: '+(m.why?m.why():m.name),opt.quiet);return false;}
   const use=mods.filter(m=>!m.supported||m.supported());
@@ -93,7 +102,7 @@ async function tpEnable(opt){
   for(const m of use)if(m.prepare)await m.prepare(TP.qr,opt.progress||null);
   TP.ogR=tpSnapR();TP.ogF=tpSnapF();const xr=XR.on;if(xr){XR.on=false;xrayApply();}
   TP.live=[];
-  try{for(const m of use){TP.live.push(m);m._tpErr=0;m.enable(TP.qr);}TP.hr=true;TP.id='hr';}
+  try{for(const m of use){TP.live.push(m);m._tpErr=0;m.enable(TP.qr);}TP.hr=true;TP.id='hr';TP.base=use.map(m=>m.name).filter(n=>n!=='ents');}
   finally{if(xr){XR.on=true;xrayApply();}}
   tpHand();
   try{TP.warm(scene);}catch(e){console.warn('[TP] warm',e);}
@@ -135,7 +144,8 @@ function tpPerf(n){return new Promise(res=>{const t=[];let last=performance.now(
   const step=()=>{const now=performance.now();t.push(now-last);last=now;if(++k<(n||300))requestAnimationFrame(step);else{t.sort((a,b)=>a-b);
     const I=renderer.info;res({avg:t.reduce((a,b)=>a+b,0)/t.length,p95:t[Math.floor(t.length*.95)],calls:I.render.calls,tris:I.render.triangles,
       programs:I.programs?I.programs.length:0,geos:I.memory.geometries,texs:I.memory.textures,tier:TP.hr?tpQ().n:'OG'});}};requestAnimationFrame(step);});}
-Object.assign(TPEX,{setPack,setQuality,HRQ,tpCaps,tpAutoQ,tpHashFrame,tpPerf,tpRenderOnce,__tpx:TPEX,
+Object.assign(TPEX,{setPack,setQuality,tpSetCast,HRQ,tpCaps,tpAutoQ,tpHashFrame,tpPerf,tpRenderOnce,__tpx:TPEX,
   tpRegister,tpOn,tpEmit,tpTierFields,tpQ,hrRep,hrTag,shadowsOn,                    /* test seams */
-  getTP:()=>({id:TP.id,q:TP.q,qr:TP.qr,hr:TP.hr,busy:TP.busy,want:TP.want?TP.want[0]:null,shadow:TP.shadow,
+  tpModsRaw:()=>TP.mods,   /* test seam: the registered module objects */
+  getTP:()=>({id:TP.id,q:TP.q,qr:TP.qr,cast:TP.cast,hr:TP.hr,busy:TP.busy,want:TP.want?TP.want[0]:null,shadow:TP.shadow,
     mods:TP.mods.map(m=>m.name),live:TP.live.map(m=>m.name),errs:TPERR.slice()})});
