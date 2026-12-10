@@ -69,7 +69,7 @@ Each item is one PR from the latest `main`.
 3. **Void Mode Phase 4, ships in the game** (go and answers 2026-12-10, `docs/VOID_MODE.md`; `src/ships/`, suite
    `tests/world/w_ships.js`, `docs/SHIP_PHYSICS.md` §14): the physics as source (#139), ships in the world (#140), saved
    with it (#141), the Ship Wand selects one (item 366, #142), the Helm steers it (block 217, #143), the Floor Magnet
-   lets a player stand aboard (block 218, #144; the move runs in ship space, then the world's in world space, #149; `P`
+   lets a player stand aboard (block 218, #144; the move runs in ship space, then the world's in world space, #149; underfoot, `shipFootGet`, #151; `P`
    stays in world terms). Browser rig: `tools/qa/ships/aboard_qa.mjs` (#146). Next, each
    needing the owner's yes: mobs and items against ships, block editing aboard (the magnet field is cached per ship),
    ship-down gravity, recipes for the wand, Helm and magnet. Open rows: `p4-*` on the decisions page.
