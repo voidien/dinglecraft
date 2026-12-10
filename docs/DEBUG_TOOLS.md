@@ -40,7 +40,7 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
 - `tools/spike/ship.mjs`: the Void Mode physics spike, headless: ship drops, rams, flight and a 32-ship fleet on the custom body
   (`tools/spike/rigid.mjs`) and on Rapier (installed only under `out/spike/`), and the chunk loader's speed ceiling
   (`docs/VOID_MODE_SPIKE.md`).
-- `tools/spike/stairs.mjs`: random cube drops onto toy staircases, the custom body against Rapier from the same starts (how many come to rest)
+- `tools/spike/stairs.mjs`: random cube drops onto toy staircases, the custom body against Rapier from the same starts (how many come to rest; `--frames N` for longer drops)
 
 ## Browser QA (`tools/qa/`)
 

@@ -3,7 +3,9 @@
    installed, on the Rapier engine, from the same starts. 8 drops a cell (4, 8 and 16-cubes), 10 s each: how many are at rest
    at the end (speed under 0.1) and how far they went downhill. Fair tumbling down steep stairs shows on both engines; a gap
    between them is the custom body's to close. No game boot.
-     node tools/spike/stairs.mjs [--json] [--no-warm] [--no-split] [--no-edges]
+     node tools/spike/stairs.mjs [--json] [--frames N] [--no-warm] [--no-split] [--no-edges]
+   --frames: how long each drop runs, in 60 fps frames (600, 10 s, by default; 1200 shows which drops are slow to settle and
+   which keep going).
    Rapier: see the header of ship.mjs. Results: docs/VOID_MODE_SPIKE.md. Writes only out/spike/stairs.json. */
 import fs from 'fs';
 import path from 'path';
@@ -14,7 +16,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(HERE,
 const RAPIER_PATH = path.join(OUT, 'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs');
 const has = f => process.argv.includes(f);
 const OPTS = { sleep: 0, warm: !has('--no-warm'), split: !has('--no-split'), edges: !has('--no-edges') };
-const RUNS = [3, 4, 6, 0], SIZES = [4, 8, 16], DROPS = 8, FRAMES = 600, G = -20;
+const arg = f => { const i = process.argv.indexOf(f); return i > 0 ? process.argv[i + 1] : undefined; };
+const RUNS = [3, 4, 6, 0], SIZES = [4, 8, 16], DROPS = 8, FRAMES = Math.max(1, +(arg('--frames') ?? 600) | 0), G = -20;
 const cube = n => { const o = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) o.push([i, j, k]); return o; };
 const top = run => x => 10 + (run ? Math.floor(x / run) : 0);
 /* the same starts for both engines: a seeded generator, restarted per engine */
