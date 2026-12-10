@@ -173,7 +173,11 @@ Grep for names with `tools/grep-safe.sh`.
   16-cube ran off its edge and fell to y -278. The copy also needs every block edit inside it.
 - **Rapier's first step costs 17-67 ms** (warm-up), whatever the ship.
 - **The player aboard moves in ship coordinates** (`moveBody` with the ship as the block source), never in world
-  coordinates while the ship turns.
+  coordinates while the ship turns. The world gets its own pass, in world space (#149): reading it through the ship's
+  cells sank the player into the ground beside a turned ship.
+- **A ship's grid starts at layer 1**: `shipLift` puts the lowest lifted layer at grid y 1, so a one-layer deck's top is
+  at ship y 2. A player put at y 1.01 is inside the deck: every move collides, yet they count as aboard and ride every
+  move and turn, so a test can pass while checking a player stuck in the planks (#148). Put them at deck top + 0.01.
 - The spike's chunk-loader ceiling (about 112 blocks/s at 30 fps) is node timings without the GPU upload: a browser's is
   lower. `c_boot` boots once per process, and the game's `setInterval` keeps node alive: a script ends with
   `process.exit`.

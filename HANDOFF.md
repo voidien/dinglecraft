@@ -36,7 +36,6 @@ The current state only: what is next and what waits on the owner. Rules live in 
 
 ## Tools added lately
 
-- `tests/repo/r_names.js`: fails on a repeated top-level function name (#33).
 - `tools/worktree.sh`: a worktree and a port pair per session (#34).
 - `tools/qa/chrome.sh`: finds Chrome on Linux and renders in software by default (`DC_GL=soft`; `DC_GL=gpu` for the GPU)
   (#31).
@@ -70,7 +69,8 @@ Each item is one PR from the latest `main`.
 3. **Void Mode Phase 4, ships in the game** (go and answers 2026-12-10, `docs/VOID_MODE.md`; `src/ships/`, suite
    `tests/world/w_ships.js`, `docs/SHIP_PHYSICS.md` §14): the physics as source (#139), ships in the world (#140), saved
    with it (#141), the Ship Wand selects one (item 366, #142), the Helm steers it (block 217, #143), the Floor Magnet
-   lets a player stand aboard (block 218, #144; the move runs in ship space, `P` stays in world terms). Next, each
+   lets a player stand aboard (block 218, #144; the move runs in ship space, then the world's in world space, #149; `P`
+   stays in world terms). Browser rig: `tools/qa/ships/aboard_qa.mjs` (#146). Next, each
    needing the owner's yes: mobs and items against ships, block editing aboard (the magnet field is cached per ship),
    ship-down gravity, recipes for the wand, Helm and magnet. Open rows: `p4-*` on the decisions page.
 4. The rest of Phase 3: 16-bit block ids (not now). Built: `tools/pr.sh` (#132), `tools/fault.mjs`
