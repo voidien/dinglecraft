@@ -5,8 +5,8 @@
    solid ones (what collides). Grid cells start at y 1, since the mesher reads y < 0 as bedrock; grid point p is the world
    point (x0, y0-1, z0) + p at the moment of the lift, and toWorld(body, p) after it. Each grid chunk is meshed with the
    game's own meshChunk, into one THREE.Group per ship that follows the body. shipTick steps the current dimension's ships at
-   a fixed 1/60 s (at most 4 steps a frame) under the dimension's gravity, registered with frameTickAdd only while a ship exists; ships in other dimensions wait, hidden. No Helm yet:
-   a ship falls. Saved with the world (save.ships, only while ships exist: shipSaveFields, shipLoad); resetWorld clears them. */
+   a fixed 1/60 s (at most 4 steps a frame) under the dimension's gravity, registered with frameTickAdd only while a ship exists; ships in other dimensions wait, hidden. A ship
+   with no Helm falls; one with a Helm hovers and steers (sh_helm.js). Saved with the world (save.ships, only while ships exist: shipSaveFields, shipLoad); resetWorld clears them. */
 const SHIP_MAX=4096, SHIP_SIDE=64, SHIP_DT=1/60;
 const SHIPS={list:[],worlds:{},acc:0,next:1,opts:{g:-24}};
 const SHIP_SOLID=(x,y,z)=>solidAt(x,y,z);
@@ -49,8 +49,8 @@ function shipLift(x0,y0,z0,x1,y1,z1){
 }
 /* a new ship from its grid and body, in dimension dim: drawn, placed and in that dimension's world */
 function shipAdd(dim,grid,b){
-  const s={id:SHIPS.next++,dim,grid,body:b,n:0,group:new THREE.Group()};
-  for(const c of grid.chunks.values())for(let i=0;i<c.bl.length;i++)if(c.bl[i]!==B.AIR)s.n++;
+  const s={id:SHIPS.next++,dim,grid,body:b,n:0,helms:0,group:new THREE.Group()};
+  for(const c of grid.chunks.values())for(let i=0;i<c.bl.length;i++)if(c.bl[i]!==B.AIR){s.n++;if(c.bl[i]===B.SHIP_HELM)s.helms++;}   /* helms: sh_helm.js */
   scene.add(s.group);
   SHIPS.list.push(s);shipWorld(s.dim).bodies.push(b);
   frameTickAdd('ships',shipTick,0);   /* registered while ships exist, so a world without one runs the frames it ran before */
@@ -98,10 +98,11 @@ function shipTick(dt){
   if(w&&w.bodies.length&&!w.bodies.some(b=>!b.asleep&&!chunks.has(ckey(Math.floor(b.x.x/CH),Math.floor(b.x.z/CH))))){   /* held while an awake ship is over a chunk not loaded yet (after a load) */
     SHIPS.opts.g=-GRAV*((DIMS[DIM]&&DIMS[DIM].grav)||1);
     SHIPS.acc+=Math.min(dt,0.25);let n=0;
-    while(SHIPS.acc>=SHIP_DT&&n<4){SHP_WORLD.worldStep(w,SHIP_SOLID,SHIP_DT,SHIPS.opts);SHIPS.acc-=SHIP_DT;n++;}
+    while(SHIPS.acc>=SHIP_DT&&n<4){shipHelmDrive(SHIP_DT);SHP_WORLD.worldStep(w,SHIP_SOLID,SHIP_DT,SHIPS.opts);SHIPS.acc-=SHIP_DT;n++;}
     if(n===4)SHIPS.acc=0;
   }
   for(const s of SHIPS.list){if(s.dim===DIM)shipRemesh(s);shipPlace(s);}
+  shipHelmSeat();   /* the pilot rides along (sh_helm.js) */
 }
 /* saving (stage 5): save.ships, written only while ships exist, so a world without one saves exactly as before and every
    older save (Dan's 6.9 worlds included) loads with none. Each ship: its dimension (d), the body's centre (x), turn (q,
@@ -144,5 +145,6 @@ function shipClearAll(){
   SHIPS.list.length=0;for(const k in SHIPS.worlds)delete SHIPS.worlds[k];SHIPS.acc=0;SHIPS.next=1;
   frameTickRemove('ships');
   shipSelClear();   /* the Ship Wand's box (sh_wand.js) */
+  shipHelmDrop();   /* nobody stays at a Helm that is gone */
 }
 VOX_EX.push({SHIPS,SHIP_MAX,SHIP_SIDE,SHIP_DT,shipGrid,shipLift,shipAdd,shipB64,shipUnB64,shipSaveFields,shipLoad,shipRemesh,shipEuler,shipPlace,shipTick,shipClearAll});

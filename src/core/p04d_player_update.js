@@ -269,6 +269,7 @@ function doUse(dt){
   }
   const e=eyePos(),l=lookDir();
   const hit=raycastB(e[0],e[1],e[2],l[0],l[1],l[2],REACH);
+  if(rEdge&&shipHelmUse(e,l,hit)){rEdge=false;return;}   /* take or let go of a ship's Helm (src/ships/sh_helm.js) */
   /* talk to an alien */
   if(rEdge&&!P.ride){
     const am=pickMob(e[0],e[1],e[2],l[0],l[1],l[2],3.4);

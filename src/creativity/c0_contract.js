@@ -13,7 +13,7 @@ const CREX={crStubs:''};CREX.__crx=CREX;           /* spread FIRST into window._
    _stub/c<d>_stub.js does CREX.crStubs+='<d>'; real package files never touch it (suites skip checks that need a stubbed package) */
 
 /* ---- ids (plan 2.1; the only place symbolic creativity ids are assigned). 212 stays undefined (lootFill's latent id),
-   248/249 stay purgatory's spares (p_static asserts it), 217-219 are this update's spares. ---- */
+   248/249 stay purgatory's spares (p_static asserts it), 218-219 are this update's spares (217 went to the Void Mode Helm). ---- */
 Object.assign(B,{CR_EASEL:213,CR_DECK:214,CR_JUKE:215,CR_PAINT:216});
 /* works are DYNAMIC item ids: work n (1..MAXN) is item CRC.ID0+n, its def is synthesised from the saved registry CRW (plan 4) */
 const CRC=Object.freeze({ID0:10000,MAXN:9999,MAX_WORKS:256,MAX_BYTES:600000,MAX_D:Object.freeze({art:7000,song:6000}),

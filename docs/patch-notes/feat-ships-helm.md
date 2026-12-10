@@ -1,0 +1,1 @@
+- THE HELM: put one on your ship and it stops falling out of the sky. Right-click the Helm to take it, then W and S to sail where you look, A and D to turn, Space to climb and Shift to sink. Right-click again to let go, but only near the ground: there is no deck to stand on yet, and the drop is long. Creative only, for now.

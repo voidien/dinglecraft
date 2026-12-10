@@ -90,6 +90,7 @@ ships/sh_joints.js
 ships/sh_world.js
 ships/sh_ships.js
 ships/sh_wand.js
+ships/sh_helm.js
 
 # PART 53: AI players
 ai_players/a1_core.js

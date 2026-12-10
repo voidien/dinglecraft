@@ -363,14 +363,15 @@ An id collision once silently broke a gun for two versions. **Grep before you al
   99, 117-119, 247 (never 212-219; 248 and 249 are spare); items 285-308, 310-338, 340-364 (309 and 339 spare). The
   atlas is 32×32 tiles (1024 slots); purgatory tiles are pinned at slots 222-284. Mob types `pg*` (`pmob:1`).
 - **The Creativity Update** (assigned only in `creativity/c0_contract.js`): blocks 213 Easel, 214 Record Player,
-  215 Jukebox, 216 Hung Painting; 217-219 spare; 212 stays undefined on purpose. No static item ids: every work is a
+  215 Jukebox, 216 Hung Painting; 218-219 spare (217 went to the Void Mode Helm); 212 stays undefined on purpose. No static item ids: every work is a
   dynamic id 10001-19999. Its atlas tiles register at boot, after purgatory's.
 - **The Malgorath Update** (assigned only in `malgorath/m0_contract.js`): no new block, no new tile; item 365
   Malgorath's Jaw; mob type `'demon'` kept, plus never-saved `mgeye`, `mgpart`, `mgmorsel`, `mghusk`, `mgbloat`.
 - **Next free** (measured on the v6.3 build: blocks and items share one id space, and block ids must stay below 256):
-  block ids 217, 218, 219, 248, 249 (212 stays undefined on purpose); item ids 309, 339, then 367 and up. Everything
+  block ids 218, 219, 248, 249 (212 stays undefined on purpose); item ids 309, 339, then 367 and up. Everything
   else from 1 to 366 is taken, including the 97-148 range the older notes called free.
-- **Void Mode ships** (`src/ships/`): item 366 Ship Wand (`IT.SHIP_WAND`, `sh_wand.js`).
+- **Void Mode ships** (`src/ships/`): item 366 Ship Wand (`IT.SHIP_WAND`, `sh_wand.js`); block 217 Helm (`B.SHIP_HELM`,
+  `sh_helm.js`), whose tiles `sh_helm_t`, `sh_helm_s`, `sh_helm_b` register at boot after the creativity ones (`shipTiles`).
 
 ## 8. Persistence
 
