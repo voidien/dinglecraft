@@ -3,7 +3,8 @@
 The spike answers two questions the owner left to measurement (`docs/VOID_MODE.md`): which physics route ships use
 (`d1209-vm-physics-route`: decide after the spike, custom JS if both work), and how fast a ship may fly before the chunk
 loader falls behind (`d1209-vm-ship-speed`: measure, then cap per dimension). It runs outside the game: nothing here is in
-`src/` or the build.
+`src/` or the build. The body as it stands after all eight steps below is written up in full in
+`docs/SHIP_PHYSICS.md`.
 
 ## The code
 
