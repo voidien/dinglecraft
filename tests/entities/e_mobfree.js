@@ -7,7 +7,8 @@
    nothing alive; the kegs' shared camo texture is never disposed; a snake's grown segments go too; a mob's ghost frees its
    own body; XP orbs share one geometry and material (one each per orb stayed alive before); what another system hangs
    on a mob stays; Purgatory bodies (shared rigs) are not listed; Hyperreal: the OG
-   body stashed under a live swap and the OG body a mob born in Hyperreal gets are freed too. */
+   body stashed under a live swap and the OG body a mob born in Hyperreal gets are freed too; the twin (an undocumented event)
+   frees its boxes when it goes, by time or on a new world. */
 'use strict';
 const P=require('../lib/paths.js');
 require(P.STUBS);require('../lib/stubs_C.js');
@@ -113,4 +114,14 @@ boot.run(async()=>{
     ok('back to OG',await V.setPack('og')===true&&!z.hrM);
     const zOG=resOf(z.mesh);z.hurtT=0;V.hurtMob(z,99999,0,0);step(2);
     ok('the OG body a mob born in Hyperreal got is freed at its death ('+zOG.size+' objects)',zOG.size>0&&[...zOG].every(o=>o===camo||DISPOSED.has(o)));}
+
+  /* ---- the twin (an undocumented event) frees its boxes when it goes, and a new world starts without it ---- */
+  {const own=g=>resOf(g);const H=V.getHRR();
+    const t1=tagged(()=>V.horrorTwinSpawn());const r1=own(t1);V.horrorTwinFree();
+    ok('a freed twin gives back its boxes ('+r1.size+' objects)',r1.size>0&&[...r1].every(o=>DISPOSED.has(o))&&H.twin===null);
+    const t2=tagged(()=>V.horrorTwinSpawn());const r2=own(t2);for(let i=0;i<200&&H.twin;i++)step(1);
+    ok('a twin that times out gives back its boxes',H.twin===null&&r2.size>0&&[...r2].every(o=>DISPOSED.has(o)));
+    const t3=tagged(()=>V.horrorTwinSpawn());const r3=own(t3);H.muteT=5;
+    V.startNewWorld('mobfree2','1337','s');Object.assign(V.GR,{mobSpawn:false,dayCycle:false,ghosts:false,snail:false,jsc:0});
+    ok('a new world starts with no twin, its boxes freed, the torches lit',H.twin===null&&H.muteT===0&&[...r3].every(o=>DISPOSED.has(o)));}
 });
