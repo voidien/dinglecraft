@@ -389,6 +389,10 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
         found === 6 && off === 0 && extra === 0 && d1 < 0.06 && d0 > 0.4 && dd === d1 && slept >= 0); }
     ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
 
+  /* docs/SHIP_PHYSICS.md gives this suite's count, this check included, in three places (r_shipdoc checks its other figures) */
+  { const said = [...require('fs').readFileSync(path.join(P.REPO, 'docs', 'SHIP_PHYSICS.md'), 'utf8').matchAll(/(\d+) checks(, quick tier| on toy worlds)/g)].map(m => +m[1]), n = pass + fail + 1;
+    ok('docs/SHIP_PHYSICS.md gives this suite\'s count, ' + n + ', in its status line, file table and 13.1 (' + said.join(', ') + ')', said.length === 3 && said.every(x => x === n)); }
+
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH ' + (e && e.stack || e)); console.log(pass + ' passed, ' + (fail + 1) + ' failed'); process.exit(1); });

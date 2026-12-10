@@ -4,7 +4,7 @@ This is the full write-up the owner asked for once the custom body was finished 
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
 testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #129.
 
-**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (59 checks, quick tier). Nothing
+**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (60 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
 
 **The owner's calls that shaped it** (all 2026-12-09 to 2026-12-10, recorded in `docs/VOID_MODE.md` and the project
@@ -48,7 +48,7 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
-| `tests/repo/r_spike.js` | 59 checks on toy worlds, no boot | 46 KB |
+| `tests/repo/r_spike.js` | 60 checks on toy worlds, no boot | 46 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 85 KB before any
 minification, against Rapier's 4.3 MB.
@@ -863,8 +863,10 @@ cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, t
 
 ### 13.1 The checks
 
-`node tests/repo/r_spike.js` (about 4 s; quick tier, so `tools/verify.sh` and CI run it): 59 checks on toy worlds,
-importing the modules directly, no game boot. In groups:
+`node tests/repo/r_spike.js` (about 6 s; quick tier, so `tools/verify.sh` and CI run it): 60 checks on toy worlds,
+importing the modules directly, no game boot. Its last check holds this write-up to its count of checks (the status line,
+section 1 and here), and `tests/repo/r_shipdoc.js` (quick tier) holds section 1's sizes and the four modules' total to
+the files, within 1 KB. In groups:
 
 - **Shapes and `pen`:** corner counts, centre of mass, the way out of a cell (nearest, entry face, held face, buried);
   300 random ships against a plain build keyed by strings (corners, normals, flat marks, in order) and `solid` in and
