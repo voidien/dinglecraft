@@ -191,7 +191,23 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       Math.abs(p.v.x + q2.v.x - 10) < 1e-9 && Math.abs(p.v.y + q2.v.y) < 1e-9 && Math.abs(p.v.z + q2.v.z) < 1e-9 && q2.v.x > 4);
     const f1 = R.body(c3, R.v3(0, 0, 0)), f2 = R.body(c3, R.v3(8, 0.2, 0.1)); f1.v = R.v3(120, 0, 0); const w4 = W.world([f1, f2]); let gap = 9;
     for (let f = 0; f < 30; f++) { W.worldStep(w4, none, 1 / 60, { g: 0, sleep: 0 }); gap = Math.min(gap, f2.x.x - f1.x.x); }
-    ok('world: a ship at 120 blocks a second rams another and does not pass into it (closest centres ' + gap.toFixed(2) + ' of 3)', gap > 2.5 && f2.x.x > f1.x.x); }
+    ok('world: a ship at 120 blocks a second rams another and does not pass into it (closest centres ' + gap.toFixed(2) + ' of 3)', gap > 2.5 && f2.x.x > f1.x.x);
+    /* shock propagation: a heavy ship on a light one (27 to 1) holds at the default 6 iterations, a three-high stack of
+       growing ships too, and a heavy ship striking a light one in open space still keeps the momentum */
+    const c2 = R.shape(cube(2)), c6 = R.shape(cube(6)), deep = [];
+    for (const drop of [2, 15]) { const L = R.body(c2, R.v3(0, 1, 0)), H = R.body(c6, R.v3(0.2, 5 + drop, 0.1)), w5 = W.world([L, H]); let d = 0;
+      for (let f = 0; f < 400; f++) { W.worldStep(w5, flat, 1 / 60); d = Math.max(d, 4 - (H.x.y - L.x.y)); } deep.push(d, 4 - (H.x.y - L.x.y)); }
+    ok('world: a 6-cube dropped 2 and 15 onto a 2-cube stays on it (deepest ' + deep[0].toFixed(3) + ' and ' + deep[2].toFixed(3) + ', at rest ' + deep[1].toFixed(3) + ' and ' + deep[3].toFixed(3) + ')',
+      deep[0] < 0.5 && deep[2] < 0.5 && Math.abs(deep[1]) < 0.02 && Math.abs(deep[3]) < 0.02);
+    const s0 = R.body(c2, R.v3(0, 1, 0)), s1b = R.body(R.shape(cube(4)), R.v3(0.1, 4.2, 0)), s2b = R.body(c6, R.v3(0.15, 9.2, 0.1)), w6 = W.world([s0, s1b, s2b]);
+    for (let f = 0; f < 600; f++) W.worldStep(w6, flat, 1 / 60);
+    const g1 = s1b.x.y - s0.x.y - 3, g2 = s2b.x.y - s1b.x.y - 5;
+    ok('world: a 2-cube under a 4-cube under a 6-cube stands (gaps ' + g1.toFixed(3) + ', ' + g2.toFixed(3) + ') and sleeps', Math.abs(g1) < 0.02 && Math.abs(g2) < 0.02 && s0.asleep && s1b.asleep && s2b.asleep);
+    const fl = R.body(c2, R.v3(0, 0, 0)), fh = R.body(c6, R.v3(0.2, 4.5, 0.1)); fh.v = R.v3(0, -5, 0); const w7 = W.world([fl, fh]);
+    for (let f = 0; f < 60; f++) W.worldStep(w7, none, 1 / 60, { g: 0, sleep: 0 });
+    const pm = fl.sh.mass * fl.v.y + fh.sh.mass * fh.v.y, p0m = fh.sh.mass * -5;
+    ok('world: a 6-cube striking a 2-cube from above in open space keeps the momentum (' + pm.toFixed(3) + ' of ' + p0m.toFixed(3) + ') and pushes it (' + fl.v.y.toFixed(2) + ')',
+      Math.abs(pm - p0m) < 1e-6 * Math.abs(p0m) && fl.v.y < -4); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

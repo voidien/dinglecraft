@@ -7,7 +7,10 @@ import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
    contacts (contacts, with the pair's memory), all solved together. The same solver as step: split impulse for the
    depth, then sequential impulses with friction on two tangents, warm started from the substep before (a terrain corner
    on the same face, a ship's corner on the same face of the same other ship). A pair contact pushes both ships, each by
-   its own mass and inertia. One ship alone in a world moves as step moves it, up to the order of the sums. */
+   its own mass and inertia, except under shock propagation: a ship resting on a lighter one that the ground holds up
+   (directly or through the ships under it) treats it as immovable in their contact, so a heavy ship on a light one does
+   not sink through it at a few iterations; in free flight both keep their momentum. One ship alone in a world moves as
+   step moves it, up to the order of the sums. */
 
 export const WC = 30;   /* stride of a world contact (see the layout in solve) */
 
@@ -64,7 +67,7 @@ const wakeUp = b => { b.asleep = false; b.still = 0; };
 export function worldStep(w, solid, dt, opts = {}) {
   const B = w.bodies, N = B.length;
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
-  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true;
+  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true;
   for (const b of B) prep(b);
   /* the pairs, and the sleepers an awake ship touches */
   const bp = pairs(B, dt, w.bp), act = [];
@@ -90,20 +93,20 @@ export function worldStep(w, solid, dt, opts = {}) {
   let pc = 0;
   for (let s = 0; s < n; s++) {
     const tick = ++w.tick;
-    let nc = 0;
+    let nc = 0, heavy = false;   /* heavy: some ship rests on a lighter one */
     const add = () => { if ((nc + 1) * WC > w.C.length) { const G = new Float64Array(w.C.length * 2); G.set(w.C); w.C = G; } return nc++ * WC; };
     /* layout: 0 ia, 1 ib (-1: the terrain), 2-4 ra, 5-7 rb, 8-10 n, 11 depth, 12 kn, 13-15 t1, 16-18 t2, 19 kt1, 20 kt2,
        21-23 the impulses (normal, t1, t2), 24 the normal speed before the solve, 25 the split impulse, 26 kind (0 terrain,
-       1 pair), 27 corner, 28 face code */
+       1 pair), 27 corner, 28 face code, 29 the lower ship's share of the contact's impulses (1; 0 under shock propagation) */
     const basis = (o) => {
       const nx = w.C[o + 8], ny = w.C[o + 9], nz = w.C[o + 10]; let tx, ty, tz;
       if (Math.abs(ny) < 0.9) { tx = -nz; ty = 0; tz = nx; } else { tx = 0; ty = nz; tz = -ny; }
       const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
       const C = w.C; C[o + 13] = tx; C[o + 14] = ty; C[o + 15] = tz; C[o + 16] = ny * tz - nz * ty; C[o + 17] = nz * tx - nx * tz; C[o + 18] = nx * ty - ny * tx;
     };
-    const kAlong = (o, d) => { const C = w.C, a = B[C[o]], ib = C[o + 1];
-      let k = km(a, C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2]);
-      if (ib >= 0) k += km(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2]);
+    const kAlong = (o, d) => { const C = w.C, a = B[C[o]], ib = C[o + 1], s = C[o + 29], up = C[o + 9] > 0;
+      let k = km(a, C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2]) * (up ? 1 : s);
+      if (ib >= 0) k += km(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2]) * (up ? s : 1);
       return k; };
     /* relative velocity of a's point over b's along d (pseudo: the split velocities) */
     const rel = (o, d, pseudo) => { const C = w.C, a = B[C[o]], ib = C[o + 1], dx = C[o + d], dy = C[o + d + 1], dz = C[o + d + 2];
@@ -116,9 +119,9 @@ export function worldStep(w, solid, dt, opts = {}) {
         if (pseudo) { const q = b.qv; vx = q[0]; vy = q[1]; vz = q[2]; wx = q[3]; wy = q[4]; wz = q[5]; } else { vx = b.v.x; vy = b.v.y; vz = b.v.z; wx = b.w.x; wy = b.w.y; wz = b.w.z; }
         u -= (vx + wy * sz - wz * sy) * dx + (vy + wz * sx - wx * sz) * dy + (vz + wx * sy - wy * sx) * dz; }
       return u; };
-    const imp = (o, d, j, pseudo) => { const C = w.C, f = pseudo ? pushQ : push, ib = C[o + 1];
-      f(B[C[o]], C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2], j);
-      if (ib >= 0) f(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2], -j); };
+    const imp = (o, d, j, pseudo) => { const C = w.C, f = pseudo ? pushQ : push, ib = C[o + 1], s = C[o + 29], up = C[o + 9] > 0;
+      f(B[C[o]], C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2], up ? j : j * s);
+      if (ib >= 0) f(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2], up ? -j * s : -j); };
     /* gravity, then each awake ship's terrain contacts */
     for (let bi = 0; bi < N; bi++) {
       const b = B[bi]; if (b.asleep) continue;
@@ -129,7 +132,7 @@ export function worldStep(w, solid, dt, opts = {}) {
       for (let k = 0; k < ng; k++) {
         const q = k * GS, ci = G[q], code = G[q + 8], o = add(), C = w.C;
         C[o] = bi; C[o + 1] = -1; C[o + 2] = G[q + 1]; C[o + 3] = G[q + 2]; C[o + 4] = G[q + 3];
-        C[o + 8] = G[q + 4]; C[o + 9] = G[q + 5]; C[o + 10] = G[q + 6]; C[o + 11] = G[q + 7]; C[o + 26] = 0; C[o + 27] = ci; C[o + 28] = code;
+        C[o + 8] = G[q + 4]; C[o + 9] = G[q + 5]; C[o + 10] = G[q + 6]; C[o + 11] = G[q + 7]; C[o + 26] = 0; C[o + 27] = ci; C[o + 28] = code; C[o + 29] = 1;
         if (warm && code && WS[4 * ci + 3] === code) { C[o + 21] = WS[4 * ci] * hs; C[o + 22] = WS[4 * ci + 1] * hs; C[o + 23] = WS[4 * ci + 2] * hs; }
         else { C[o + 21] = 0; C[o + 22] = 0; C[o + 23] = 0; }
         WS[4 * ci + 3] = -code;
@@ -147,6 +150,8 @@ export function worldStep(w, solid, dt, opts = {}) {
         C[o + 2] = O[q] - a.x.x; C[o + 3] = O[q + 1] - a.x.y; C[o + 4] = O[q + 2] - a.x.z;
         C[o + 5] = O[q] - b.x.x; C[o + 6] = O[q + 1] - b.x.y; C[o + 7] = O[q + 2] - b.x.z;
         C[o + 8] = O[q + 3]; C[o + 9] = O[q + 4]; C[o + 10] = O[q + 5]; C[o + 11] = O[q + 6]; C[o + 26] = 1; C[o + 27] = ci; C[o + 28] = face;
+        C[o + 29] = 1;
+        if (shock && Math.abs(O[q + 4]) > 0.7) { const lo = O[q + 4] > 0 ? b : a, hi = lo === a ? b : a; if (lo.sh.mass < hi.sh.mass) { C[o + 29] = 0; heavy = true; } }
         if (!sd.wj) { sd.wj = new Float64Array(sd.f.length * 3); sd.wc = new Uint8Array(sd.f.length); sd.wt = new Int32Array(sd.f.length); }
         if (warm && sd.wt[ci] === tick - 1 && sd.wc[ci] === face) { C[o + 21] = sd.wj[3 * ci] * hs; C[o + 22] = sd.wj[3 * ci + 1] * hs; C[o + 23] = sd.wj[3 * ci + 2] * hs; }
         else { C[o + 21] = 0; C[o + 22] = 0; C[o + 23] = 0; }
@@ -155,12 +160,25 @@ export function worldStep(w, solid, dt, opts = {}) {
       }
       pc += r.n;
     }
-    /* the masses along each direction, the speed before the solve, then the warm impulses */
+    /* shock propagation: only a ship held up by the ground, directly or through the ships under it, counts as heavier
+       to the ship on top; a stack in free flight keeps its momentum */
     const C = w.C;
+    if (heavy) {
+      for (const b of B) b.grounded = !!b.asleep;
+      for (let c = 0; c < nc; c++) { const o = c * WC; if (C[o + 26] === 0 && C[o + 9] > 0.7) B[C[o]].grounded = true; }
+      for (let round = 0, ch = true; ch && round < N; round++) { ch = false;
+        for (let c = 0; c < nc; c++) { const o = c * WC; if (C[o + 26] !== 1 || Math.abs(C[o + 9]) <= 0.7) continue;
+          const up = C[o + 9] > 0, lo = B[up ? C[o + 1] : C[o]], hi = B[up ? C[o] : C[o + 1]];
+          if (lo.grounded && !hi.grounded) { hi.grounded = true; ch = true; } } }
+      for (let c = 0; c < nc; c++) { const o = c * WC; if (C[o + 29] === 1) continue;
+        const up = C[o + 9] > 0, lo = B[up ? C[o + 1] : C[o]], hi = B[up ? C[o] : C[o + 1]];
+        if (!lo.grounded || hi.asleep) C[o + 29] = 1; }
+    }
+    /* the masses along each direction, the speed before the solve, then the warm impulses */
     for (let c = 0; c < nc; c++) {
       const o = c * WC; basis(o);
-      C[o + 12] = kAlong(o, 8); C[o + 19] = kAlong(o, 13); C[o + 20] = kAlong(o, 16);
       C[o + 24] = rel(o, 8, false);
+      C[o + 12] = kAlong(o, 8); C[o + 19] = kAlong(o, 13); C[o + 20] = kAlong(o, 16);
       if (C[o + 26] === 0) { const b = B[C[o]], ci = C[o + 27]; b.warm[4 * ci + 3] = -b.warm[4 * ci + 3]; }
       const jn = C[o + 21], j1 = C[o + 22], j2 = C[o + 23];
       if (jn || j1 || j2) { imp(o, 8, jn, false); imp(o, 13, j1, false); imp(o, 16, j2, false); }

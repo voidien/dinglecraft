@@ -251,11 +251,10 @@ come later). Measured on toy worlds (`r_spike`, 6 new checks, and scratch probes
 | A 3-cube ramming one at 120 blocks/s | closest centres 2.82 of 3: no tunnelling (substeps on the pair's speed) |
 | 32 3-cubes dropped into a 10-wide pit | a pile 16.7 high, none escaped or overlapping, all asleep at frame 635; 0.49 ms a frame mean, p99 2.7, max 4.5 (3 runs) |
 
-The limit, as with any iterative solver: a mass ratio of 27 (a 6-cube resting on a 2-cube) sinks. With 6 iterations
-the heavy cube creeps 1 block into the light one, and once a corner is deeper than the light cube's half-width its
-shortest way out is sideways and it falls through; 48 iterations hold it. A light ship on a heavy one is fine. Next:
-shock propagation (the lower ship weighted heavier in a vertical pair contact), then joints. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
-substeps on the relative speed.
+The limit, as with any iterative solver: a mass ratio of 27 (a 6-cube resting on a 2-cube) sank. With 6 iterations
+the heavy cube crept 1 block into the light one, and once a corner was deeper than the light cube's half-width its
+shortest way out was sideways and it fell through; 48 iterations held it. A light ship on a heavy one was fine. Shock
+propagation fixes it (part 3). Still missing: an edge of one ship pressing into a face of the other between corners.
 
 **Step 6, part 2: flush faces** (`cornersIn` in `broad.mjs`, `penInto`'s `allow`). Ships on one grid whose sides lie in one
 plane still fell through each other: a 5-beam dropped onto a 4-beam, both one block wide on the same z, sank a whole
@@ -278,3 +277,23 @@ reworded):
 | 32 3-cubes into a pit (3 runs) | 0.50 ms a frame, asleep at 635 | 0.44 ms, asleep at 481 |
 
 The call costs a fifth more, but the pile settles sooner and the frame is cheaper overall.
+
+**Step 6, part 3: shock propagation** (`worldStep`'s `shock`, on by default; slot 29 of a world contact). In a pair
+contact pointing up or down (|n.y| > 0.7) where the lower ship is lighter than the upper, and the ground holds the lower
+ship up (it touches the terrain from above, or is asleep, or rests on a ship that is so held, found by a pass over the
+vertical pair contacts each substep), the lower ship takes none of that contact's impulses: to the ship on top it is the
+ground. Sequential impulses cannot carry a heavy ship's weight through a light one in a few iterations; the ground can.
+Not when the stack flies free: there both ships take their share and the momentum is kept. Not when the masses are equal
+or the lighter ship is on top (nothing to fix there), and not when the upper ship sleeps (no mass on either side would be
+left). The cost: the lower ship's response to the upper one (friction drag included) is lost while it is held, which is
+right only because the ground would take it. The pass runs only in a substep with a heavier-on-lighter contact.
+Measured (`r_spike`, 3 new checks, and scratch probes; 6 iterations):
+
+| Case | Before | After |
+|---|---|---|
+| 6-cube dropped 2 onto a 2-cube (27 to 1) | sinks through (2.0 deep; held only at 48 iterations) | rests, sunk 0.000 (deepest 0.094 on landing) |
+| 6-cube dropped 15 onto a 2-cube | sinks through | rests (deepest 0.37 on landing) |
+| 2-cube under a 4-cube under a 6-cube | both upper ones fall through | stands (gaps 0.010, 0.000), all asleep |
+| Beams of 12 and 8 on beams of 4 and 2, off the grid by 0.3 | the upper beam falls and rolls over | rests |
+| 6-cube striking a 2-cube from above in open space | momentum kept | momentum kept (to 1e-6) |
+| 32 equal 3-cubes into a pit (3 runs) | 0.44 ms a frame | 0.45 ms (no change: nothing lighter underneath) |
