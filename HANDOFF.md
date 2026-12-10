@@ -56,23 +56,23 @@ The current state only: what is next and what waits on the owner. Rules live in 
 Each item is one PR from the latest `main`.
 
 1. **A flake in `tests/creativity/c0_smoke.js`**, section "big dingle": the canvas vanished after `megaNuke`. Seen once
-   on CI. Not reproduced in about 220 local runs (2026-12-09; node 22, seeded and
-   jittered among them: `docs/progress/c0-canvas-trace.md`). A miss prints
-   `[where: …]` (#78) and, since #91, `[canvas: …]`: the canvas's life after the nuke, frame by frame (its easel's
-   block entity, each canvas drop held by reference, and Dan's count). Normally the easel goes at f1, the sweep drops
-   the canvas at f13 and it lands on the crater floor (y 0) by f66. Read that from the next CI miss rather than guess.
-   Ruled out by reading: the nuke's drop sweep, despawn by age, merging, bots.
-   `--jitter` now seeds `Math.random` too (#104).
+   on CI, never in about 220 local runs (2026-12-09: `docs/progress/c0-canvas-trace.md`). A miss prints `[where: …]`
+   (#78) and `[canvas: …]` (#91): the canvas's life after the nuke, frame by frame. Normally the easel goes at f1, the
+   sweep drops the canvas at f13 and it lands on the crater floor (y 0) by f66. Read the next CI miss rather than
+   guess. Ruled out by reading: the nuke's drop sweep, despawn by age, merging, bots. `--jitter` seeds `Math.random`
+   too (#104).
 2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): the always-run summary
    check is built: the `ci done` job passes only when every job passed or was skipped on purpose by the docs-only
    switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
-   (Phase 0, `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives (2026-12-09). Done (#95-#114):
-   ship against ship, shock propagation, fixed and hinge joints, islands; 32 awake ships cost 0.2-1.4 ms a frame in
-   node. Written up in full: `docs/SHIP_PHYSICS.md`. Next, on the owner's go: Phase 4 (ships in the game), after a
-   browser speed measure.
+   (Phase 0, `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives (2026-12-09). Done (#95-#119):
+   ship against ship, shock, joints, islands, contacts solved from the ground up (#119: a 32-ship pile sleeps by
+   about frame 400). 32 awake ships cost 0.2-1.4 ms a frame in node and in headless Chrome (#117). Limits as
+   measured, in `docs/SHIP_PHYSICS.md`: edges crossing between corners go unseen (#116); 1:6 stairs settle slower
+   than Rapier, more at rest by 20 s (#118). Next, on the owner's go: Phase 4 (ships in the game; the cost inside the
+   game's frame is not measured).
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
@@ -97,7 +97,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- The ship physics stretch (2026-12-10) left four rows, kept unless undone: `sp-flush-faces-111`, `sp-shock-112`,
-  `sp-joints-113`, `sp-islands-114` (Undo builds the cheaper "middle way" sleep).
+- The ship physics stretch (2026-12-10) left five rows, kept unless undone: `sp-flush-faces-111`, `sp-shock-112`,
+  `sp-joints-113`, `sp-islands-114`, `sp-solve-order-119`.
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
