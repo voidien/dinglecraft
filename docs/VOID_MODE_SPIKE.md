@@ -374,3 +374,12 @@ for 0.40 ms a frame (was 926 and 0.80). Over six seeds the 3-cube piles sleep at
 unordered. After a 33rd cube lands on a sleeping pile, 4 of 5 seeds are back asleep by frame 219 and one takes 920;
 unordered, two of the five were still awake at 1,200. Top first is worse than either. The tables are in
 `docs/SHIP_PHYSICS.md` (step 9 in 11.2). One new `r_spike` check: two piles asleep by frame 500.
+
+**Step 10: friction in a cone** (`step` and `worldStep`'s `cone`, on by default). Each tangent was clamped on its
+own (box friction), so a slide along a diagonal stopped 30% sooner than along an axis and a slide at 22.5° turned to
+10°. The two tangents are now solved together, as one 2×2 system with the cross term, and kept within μ times the
+normal impulse as one vector, as Rapier does: a 3-cube stops in the same distance in every direction and keeps its heading. Piles
+settle as before or sooner (after a 33rd cube, every seed asleep again by frame 212, where one took 920), towers more
+slowly (four 2-cubes: 309 against 177), stairs the same (68 and 83 at rest at 10 and 20 s, against 70 and 84). About 8%
+more in the busiest frames. The tables are in `docs/SHIP_PHYSICS.md` (step 10 in 11.2). One new `r_spike` check: the
+slide at 0°, 22.5° and 45°.

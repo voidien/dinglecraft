@@ -7,8 +7,8 @@ import { jointsPrep, jointsSplit, jointsSolve } from './joints.mjs';
    and the fastest pair,
    then per substep: gravity, every awake ship's terrain contacts (terrainContacts, as step finds them) and every pair's
    contacts (contacts, with the pair's memory), all solved together. The same solver as step: split impulse for the
-   depth, then sequential impulses with friction on two tangents, warm started from the substep before (a terrain corner
-   on the same face, a ship's corner on the same face of the same other ship). A pair contact pushes both ships, each by
+   depth, then sequential impulses with friction in a cone (the two tangents solved together), warm started from the
+   substep before (a terrain corner on the same face, a ship's corner on the same face of the same other ship). A pair contact pushes both ships, each by
    its own mass and inertia, except under shock propagation: a ship resting on a lighter one that the ground holds up
    (directly or through the ships under it) treats it as immovable in their contact, so a heavy ship on a light one does
    not sink through it at a few iterations; in free flight both keep their momentum. Joints (joints.mjs) are solved in
@@ -16,7 +16,7 @@ import { jointsPrep, jointsSplit, jointsSolve } from './joints.mjs';
    one frame once every one is still, and wake together. One ship alone in a world moves as step moves it, up to the
    order of the sums. */
 
-export const WC = 30;   /* stride of a world contact (see the layout in solve) */
+export const WC = 31;   /* stride of a world contact (see the layout in solve) */
 
 export function world(bodies, joints = []) {
   return { bodies, joints, bp: broad(), mems: new Map(), out: new Float64Array(64 * NS), C: new Float64Array(256 * WC), side: [],
@@ -44,6 +44,13 @@ function frame(b) {
   }
 }
 /* the effective inverse mass along a at r: 1/m + a . ((W (r x a)) x r); a sleeper is held where it is (none) */
+/* the same across: an impulse along a, the point's speed along d (a and d at right angles, so no 1/m term) */
+function kx(b, rx, ry, rz, ax, ay, az, dx, dy, dz) {
+  if (b.asleep) return 0;
+  const W = b.Wm, cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
+  const ix = W[0] * cx + W[1] * cy + W[2] * cz, iy = W[3] * cx + W[4] * cy + W[5] * cz, iz = W[6] * cx + W[7] * cy + W[8] * cz;
+  return dx * (iy * rz - iz * ry) + dy * (iz * rx - ix * rz) + dz * (ix * ry - iy * rx);
+}
 function km(b, rx, ry, rz, ax, ay, az) {
   if (b.asleep) return 0;
   const W = b.Wm, cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
@@ -73,12 +80,12 @@ const wakeUp = b => { const s = b.isle; if (s) for (const o of s) { o.asleep = f
    from the ground climbs a stack within one pass. A tie keeps the order the contacts were found in. */
 let OY = new Float64Array(0);
 const byHeight = (p, q) => OY[p] - OY[q] || p - q;
-/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split, plus shock and
-   order. */
+/* one frame of dt seconds for every ship in w. opts as step: g, e, mu, iters, warm, sleep, edges, split, cone, plus shock
+   and order. */
 export function worldStep(w, solid, dt, opts = {}) {
   const B = w.bodies, N = B.length;
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
-  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true;
+  const warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, shock = opts.shock ?? true, order = opts.order ?? true, cone = opts.cone ?? true;
   for (let i = 0; i < N; i++) { const b = B[i]; prep(b); b.ix = i; }
   /* a ship woken from outside (wake) wakes its island; joined ships wake together, and two joined ships do not collide
      unless the joint says so */
@@ -120,7 +127,8 @@ export function worldStep(w, solid, dt, opts = {}) {
     const add = () => { if ((nc + 1) * WC > w.C.length) { const G = new Float64Array(w.C.length * 2); G.set(w.C); w.C = G; } return nc++ * WC; };
     /* layout: 0 ia, 1 ib (-1: the terrain), 2-4 ra, 5-7 rb, 8-10 n, 11 depth, 12 kn, 13-15 t1, 16-18 t2, 19 kt1, 20 kt2,
        21-23 the impulses (normal, t1, t2), 24 the normal speed before the solve, 25 the split impulse, 26 kind (0 terrain,
-       1 pair), 27 corner, 28 face code, 29 the lower ship's share of the contact's impulses (1; 0 under shock propagation) */
+       1 pair), 27 corner, 28 face code, 29 the lower ship's share of the contact's impulses (1; 0 under shock propagation),
+       30 kt12 (an impulse along t1, the speed along t2) */
     const basis = (o) => {
       const nx = w.C[o + 8], ny = w.C[o + 9], nz = w.C[o + 10]; let tx, ty, tz;
       if (Math.abs(ny) < 0.9) { tx = -nz; ty = 0; tz = nx; } else { tx = 0; ty = nz; tz = -ny; }
@@ -130,6 +138,10 @@ export function worldStep(w, solid, dt, opts = {}) {
     const kAlong = (o, d) => { const C = w.C, a = B[C[o]], ib = C[o + 1], s = C[o + 29], up = C[o + 9] > 0;
       let k = km(a, C[o + 2], C[o + 3], C[o + 4], C[o + d], C[o + d + 1], C[o + d + 2]) * (up ? 1 : s);
       if (ib >= 0) k += km(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + d], C[o + d + 1], C[o + d + 2]) * (up ? s : 1);
+      return k; };
+    const kAcross = (o) => { const C = w.C, a = B[C[o]], ib = C[o + 1], s = C[o + 29], up = C[o + 9] > 0;
+      let k = kx(a, C[o + 2], C[o + 3], C[o + 4], C[o + 13], C[o + 14], C[o + 15], C[o + 16], C[o + 17], C[o + 18]) * (up ? 1 : s);
+      if (ib >= 0) k += kx(B[ib], C[o + 5], C[o + 6], C[o + 7], C[o + 13], C[o + 14], C[o + 15], C[o + 16], C[o + 17], C[o + 18]) * (up ? s : 1);
       return k; };
     /* relative velocity of a's point over b's along d (pseudo: the split velocities) */
     const rel = (o, d, pseudo) => { const C = w.C, a = B[C[o]], ib = C[o + 1], dx = C[o + d], dy = C[o + d + 1], dz = C[o + d + 2];
@@ -202,7 +214,7 @@ export function worldStep(w, solid, dt, opts = {}) {
     for (let c = 0; c < nc; c++) {
       const o = c * WC; basis(o);
       C[o + 24] = rel(o, 8, false);
-      C[o + 12] = kAlong(o, 8); C[o + 19] = kAlong(o, 13); C[o + 20] = kAlong(o, 16);
+      C[o + 12] = kAlong(o, 8); C[o + 19] = kAlong(o, 13); C[o + 20] = kAlong(o, 16); if (cone) C[o + 30] = kAcross(o);
       if (C[o + 26] === 0) { const b = B[C[o]], ci = C[o + 27]; b.warm[4 * ci + 3] = -b.warm[4 * ci + 3]; }
       const jn = C[o + 21], j1 = C[o + 22], j2 = C[o + 23];
       if (jn || j1 || j2) { imp(o, 8, jn, false); imp(o, 13, j1, false); imp(o, 16, j2, false); }
@@ -232,7 +244,18 @@ export function worldStep(w, solid, dt, opts = {}) {
       const old = C[o + 21]; C[o + 21] = Math.max(0, old + j); j = C[o + 21] - old;
       if (j !== 0) imp(o, 8, j, false);
       const lim = mu * C[o + 21];
-      for (let t = 0; t < 2; t++) {
+      /* friction in a cone, as step: both tangents as one 2x2 system, then kept within lim as one vector */
+      if (cone) {
+        const t0 = C[o + 22], t1 = C[o + 23], v0 = rel(o, 13, false), v1 = rel(o, 16, false);
+        const k0 = C[o + 19], k1 = C[o + 20], k01 = C[o + 30], det = k0 * k1 - k01 * k01;
+        let a0, a1;
+        if (det > 1e-12 * k0 * k1) { a0 = t0 - (k1 * v0 - k01 * v1) / det; a1 = t1 - (k0 * v1 - k01 * v0) / det; }
+        else { a0 = t0 - v0 / k0; a1 = t1 - v1 / k1; }
+        const m = Math.hypot(a0, a1); if (m > lim) { const f = m > 0 ? lim / m : 0; a0 *= f; a1 *= f; }
+        C[o + 22] = a0; C[o + 23] = a1;
+        if (a0 !== t0) imp(o, 13, a0 - t0, false);
+        if (a1 !== t1) imp(o, 16, a1 - t1, false);
+      } else for (let t = 0; t < 2; t++) {
         const d = 13 + 3 * t;
         let jt = -rel(o, d, false) / C[o + 19 + t]; const ot = C[o + 22 + t];
         C[o + 22 + t] = Math.max(-lim, Math.min(lim, ot + jt)); jt = C[o + 22 + t] - ot;

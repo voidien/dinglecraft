@@ -275,7 +275,20 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
         let close = 0; for (let i = 0; i < 32; i++) for (let j = i + 1; j < 32; j++) if (Math.hypot(bs[i].x.x - bs[j].x.x, bs[i].x.y - bs[j].x.y, bs[i].x.z - bs[j].x.z) < 2.4) close++;
         got.push({ at, close, out: bs.filter(b => Math.abs(b.x.x) >= 6 || Math.abs(b.x.z) >= 6 || b.x.y <= 0).length }); }
       ok('solve order: 32 3-cubes dropped into a 10-wide pit all sleep by frame 500 (frames ' + got.map(g => g.at).join(', ') + '), none escaped or inside another',
-        got.every(g => g.at > 0 && g.close === 0 && g.out === 0)); } }
+        got.every(g => g.at > 0 && g.close === 0 && g.out === 0)); }
+    /* friction in a cone: each tangent kept within mu on its own (a box) stopped a slide along a diagonal 30% sooner
+       and turned a slide at 22.5° to 10° */
+    { const v2 = 6, want = v2 * v2 / (2 * 0.5 * 20), got = [];
+      for (const [ang, yaw] of [[0, 0], [Math.PI / 8, 0], [Math.PI / 4, 0], [Math.PI / 4, Math.PI / 4]]) for (const inWorld of [false, true]) {
+        const b = R.body(c3, R.v3(0, 1.5, 0), R.qaxis(R.v3(0, 1, 0), yaw)), w = W.world([b]);
+        const st = () => inWorld ? W.worldStep(w, flat, 1 / 60, { sleep: 0 }) : R.step(b, flat, 1 / 60, { sleep: 0 });
+        for (let f = 0; f < 60; f++) st();
+        const x0 = b.x.x, z0 = b.x.z; b.v = R.v3(v2 * Math.cos(ang), 0, v2 * Math.sin(ang));
+        for (let f = 0; f < 120; f++) st();
+        got.push({ d: Math.hypot(b.x.x - x0, b.x.z - z0), off: Math.abs(Math.atan2(b.x.z - z0, b.x.x - x0) - ang) * 180 / Math.PI }); }
+      const ds = got.map(g => g.d);
+      ok('friction cone: a 3-cube sliding at 6 blocks/s stops in the same distance along an axis, at 22.5° and 45° (' + ds.map(d => d.toFixed(2)).join(', ') + '; ' + want.toFixed(2) + ' in theory) and keeps its heading (' + Math.max(...got.map(g => g.off)).toFixed(1) + '° off at most)',
+        Math.max(...ds) / Math.min(...ds) < 1.03 && ds.every(d => Math.abs(d / want - 1) < 0.05) && got.every(g => g.off < 1.5)); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
