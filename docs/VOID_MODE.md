@@ -87,7 +87,7 @@ The draft plan's phases are numbered from 0: a physics spike (Phase 0), the bloc
   come to rest about as often as on Rapier (`tools/spike/stairs.mjs`, #99). Step 5, ship against ship: the broadphase
   (#100) and the narrowphase (#101) with a memory per pair (#107). Step 6: the world step, every ship in one solve
   (#109), flush faces (#111) and shock propagation (#112). Step 7: fixed and hinge joints (#113). Step 8: islands
-  (#114). The full write-up: `docs/SHIP_PHYSICS.md` (how it works, the maths, every measurement, the knobs, the limits,
+  (#114). Step 9: the solve order, from the ground up (#119). The full write-up: `docs/SHIP_PHYSICS.md` (how it works, the maths, every measurement, the knobs, the limits,
   Phase 4).
 - **Next:** the later phases on the owner's go. The ship body goes into the game with ships (Phase 4); its gaps (ship
   against ship, joints, islands) are closed, and `docs/SHIP_PHYSICS.md` section 14 says how it joins. The height (160 in space), the story and the names are picked (above).
