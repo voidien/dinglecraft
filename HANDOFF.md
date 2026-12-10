@@ -61,16 +61,15 @@ Each item is one PR from the latest `main`.
    sweep drops the canvas at f13 and it lands on the crater floor (y 0) by f66. Read the next CI miss rather than
    guess. Ruled out by reading: the nuke's drop sweep, despawn by age, merging, bots. `--jitter` seeds `Math.random`
    too (#104).
-2. **Main's branch protection** (`d1208-idea-branch-protection`, the owner said build it): the always-run summary
-   check is built: the `ci done` job passes only when every job passed or was skipped on purpose by the docs-only
-   switch (`tools/ci_changes.mjs --done`). Left for the owner (no settings change while away): require `ci done`
-   alone on `main`, then turn on GitHub's auto-merge.
+2. **Main's branch protection** is on (owner, 2026-12-10): a ruleset requires a PR and the `ci done` check
+   (`tools/ci_changes.mjs --done`), auto-merge is allowed, and `tools/land.sh` lands under it (#133-#136).
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
    landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0, `docs/VOID_MODE_SPIKE.md`)
-   chose custom JS. Done (#95-#133): ship against ship, shock, joints, islands, contacts solved from the ground up
+   chose custom JS. Done (#95-#136): ship against ship, shock, joints, islands, contacts solved from the ground up
    (#119), friction in a cone (#121), block edits waking sleepers (`wakeAt`, #122), blocks placed or broken aboard
    (`reshape`, #124; shapes built 8 times faster, #125), a broken ship splitting (#126), ridge across ridge between
-   ships (#128, on since #133). 32 awake ships cost 0.2-2.9 ms a frame (#117, #133). Limits, in
+   ships (#128, on since #133), the step hash pinned (#135), the doc's figures held to the code (#134). 32 awake ships
+   cost 0.3-3.1 ms a frame (`tools/spike/bench32.mjs`, #136). Limits, in
    `docs/SHIP_PHYSICS.md`: 1:6 stairs settle slower than Rapier (#118); joints lose energy with the step (#129). Next,
    on the owner's go: Phase 4 (ships in the game; their cost in its frame is unmeasured).
 4. The rest of Phase 3: 16-bit block ids (not now). Built: `tools/pr.sh` (#132), `tools/fault.mjs`
@@ -78,7 +77,8 @@ Each item is one PR from the latest `main`.
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
 5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
 
-Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go.
+Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go. It needs the owner's
+orchestrator design from their other project, which is not in this repo (asked 2026-12-10).
 
 ## Setting up another machine
 
@@ -97,6 +97,6 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- The ship physics stretch (2026-12-10) left eleven rows, `sp-flush-faces-111` to `sp-ridges-128`, kept unless undone.
+- The ship physics stretch's rows (`sp-*`, `tools-pr-sh-132`) were all kept and its three ideas built (2026-12-10).
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
