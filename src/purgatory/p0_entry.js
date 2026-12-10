@@ -15,7 +15,8 @@ function mpSetPlayT(t){MP.playT=Math.max(0,+t||0);return MP.playT;}
 function mpDoorHere(){return mpStampDoor({here:1});}
 
 /* ---- where the door goes: 60-90 m ahead (then +-90, 180 degrees), 9x7 footprint, height variance <= 2, dry, 48 m clear
-   of villages, parks, dungeons, vaults, roosts and Malgorath, never inside a claimed base; last resort 30 m behind ---- */
+   of villages, parks, dungeons, vaults, roosts and Malgorath, never inside a claimed base, never on a build (placed blocks in
+   the carve); last resort 30 m behind, or further off if that is on a build. The carve never clears a placed block. ---- */
 const MP_DOOR_AVOID=['village','park','wd','ls','roost'];
 function mpSnapF(dx,dz){return Math.abs(dx)>=Math.abs(dz)?[dx>=0?1:-1,0]:[0,dz>=0?1:-1];}
 function mpDoorSiteOK(cx,cz,f){const r=[f[1],-f[0]];let mn=999,mx=-999;
@@ -28,13 +29,29 @@ function mpDoorSiteOK(cx,cz,f){const r=[f[1],-f[0]];let mn=999,mx=-999;
     for(let ix=gx-1;ix<=gx+1;ix++)for(let iz=gz-1;iz<=gz+1;iz++){const c=d.cell(ix,iz);if(c&&Math.hypot(c.cx-cx,c.cz-cz)<48)return null;}}
   if(Math.hypot(DEMON_X-cx,DEMON_Z-cz)<75)return null;
   if(typeof agStructs==='function')for(const s of agStructs())if(Math.hypot(s.x-cx,s.z-cz)<24)return null;
+  if(mpDoorOnBuild(cx,mx+1,cz,f))return null;
   return {y:mx+1};}
+/* a block set after the world generated (a non-air edit, not fluid, not the door's own): a build, a farm, a bot's hut */
+function mpPlacedAt(x,y,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),ed=chunkEdits.get(ckey(cx,cz));if(!ed)return false;
+  const id=ed.get((x-cx*CH)+','+y+','+(z-cz*CH));
+  return id!==undefined&&id!==B.AIR&&id!==B.WATER&&id!==B.LAVA&&id!==B.PG_DOOR&&id!==B.PG_MBLACK;}
+/* the stamp's reach (the carve, 11 x 7 around the wall, from the floor up past the wall's top) holds a placed block */
+function mpDoorOnBuild(cx,y,cz,f){const r=[f[1],-f[0]];
+  for(let i=-5;i<=5;i++)for(let j=-3;j<=3;j++){const x=cx+r[0]*i+f[0]*j,z=cz+r[1]*i+f[1]*j;
+    for(let yy=Math.max(1,y-2);yy<=y+6;yy++)if(mpPlacedAt(x,yy,z))return true;}
+  return false;}
 function mpFindDoorSite(){const fw=[-Math.sin(P.yaw),-Math.cos(P.yaw)];
   for(const da of [0,Math.PI/2,-Math.PI/2,Math.PI]){const c=Math.cos(da),s=Math.sin(da),d=[fw[0]*c-fw[1]*s,fw[0]*s+fw[1]*c];
     for(let dist=60;dist<=90;dist+=2){const x=Math.floor(P.x+d[0]*dist),z=Math.floor(P.z+d[1]*dist);
       const f=mpSnapF(P.x-x,P.z-z),ok=mpDoorSiteOK(x,z,f);if(ok)return {x,y:ok.y,z,f};}}
+  /* last resort 30 m behind; if that is on a build, further behind or to a side, where loaded and clear */
   const x=Math.floor(P.x-fw[0]*30),z=Math.floor(P.z-fw[1]*30);forceChunksNear(x,z);
-  return {x,y:surfaceTop(x,z)+1,z,f:mpSnapF(P.x-x,P.z-z),last:1};}
+  const last={x,y:surfaceTop(x,z)+1,z,f:mpSnapF(P.x-x,P.z-z),last:1};
+  if(!mpDoorOnBuild(last.x,last.y,last.z,last.f))return last;
+  for(let dist=36;dist<=90;dist+=6)for(const d of [[-fw[0],-fw[1]],[fw[1],-fw[0]],[-fw[1],fw[0]]]){
+    const x2=Math.floor(P.x+d[0]*dist),z2=Math.floor(P.z+d[1]*dist);if(!chunkAt(x2,z2))continue;
+    const s={x:x2,y:surfaceTop(x2,z2)+1,z:z2,f:mpSnapF(P.x-x2,P.z-z2),last:1};if(!mpDoorOnBuild(s.x,s.y,s.z,s.f))return s;}
+  return last;}
 function mpDoorWall(fn){const d=MP.door;if(!d)return;const r=[d.f[1],-d.f[0]];
   for(let i=-3;i<=3;i++)for(let j=-6;j<7;j++)fn(d.x+r[0]*i,d.y+j,d.z+r[1]*i,i,j);}
 function mpStampDoor(o){o=o||{};if(!P||DIM!=='over')return MP.door;
@@ -51,7 +68,7 @@ function mpStampDoor(o){o=o||{};if(!P||DIM!=='over')return MP.door;
       for(let j=0;j<7;j++)setBlock(wx,y+j,wz,(i===0&&j<2)?B.PG_DOOR:B.PG_MBLACK);}
     for(let i=-5;i<=5;i++)for(const j of [1,2,3,-1,-2,-3]){const px=x+r[0]*i+f[0]*j,pz=z+r[1]*i+f[1]*j;
       for(let yy=y;yy<=y+3;yy++){const id=getBlock(px,yy,pz);const d=id&&DEFS[id];
-        if(d&&!d.interact&&d.hard>=0&&id!==B.PG_STRUNK)setBlock(px,yy,pz,B.AIR);}
+        if(d&&!d.interact&&d.hard>=0&&id!==B.PG_STRUNK&&!mpPlacedAt(px,yy,pz))setBlock(px,yy,pz,B.AIR);}
       const fl=getBlock(px,y-1,pz);if(!fl||!DEFS[fl]||DEFS[fl].solid===false)setBlock(px,y-1,pz,B.GRASS);
       for(let yy=y-2;yy>y-6&&yy>0;yy--){const id=getBlock(px,yy,pz);if(id&&DEFS[id]&&DEFS[id].solid!==false)break;setBlock(px,yy,pz,B.DIRT);}}
   }finally{ACTOR=pa;}
