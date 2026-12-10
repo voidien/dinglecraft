@@ -2,7 +2,7 @@
 
 This is the full write-up the owner asked for once the custom body was finished (`docs/VOID_MODE.md`, "After the spike":
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
-testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #129.
+testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #136.
 
 **Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (61 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
