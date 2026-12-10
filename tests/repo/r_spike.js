@@ -271,7 +271,7 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
         let sd = seed; const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
         const bs = Array.from({ length: 32 }, (_, k) => R.body(c3, R.v3(rn() * 6 - 3, 4 + k * 2.2, rn() * 6 - 3), R.qaxis(R.v3(rn(), rn(), rn()), rn() * 3)));
         const w = W.world(bs); let at = -1;
-        for (let f = 0; f < 500 && at < 0; f++) { W.worldStep(w, pit, 1 / 60); if (bs.every(b => b.asleep)) at = f; }
+        for (let f = 0; f < 500 && at < 0; f++) { W.worldStep(w, pit, 1 / 60, { ridges: false }); if (bs.every(b => b.asleep)) at = f; }   /* the order alone: ridges (on by default) settle a pile later, checked below */
         let close = 0; for (let i = 0; i < 32; i++) for (let j = i + 1; j < 32; j++) if (Math.hypot(bs[i].x.x - bs[j].x.x, bs[i].x.y - bs[j].x.y, bs[i].x.z - bs[j].x.z) < 2.4) close++;
         got.push({ at, close, out: bs.filter(b => Math.abs(b.x.x) >= 6 || Math.abs(b.x.z) >= 6 || b.x.y <= 0).length }); }
       ok('solve order: 32 3-cubes dropped into a 10-wide pit all sleep by frame 500 (frames ' + got.map(g => g.at).join(', ') + '), none escaped or inside another',
@@ -380,13 +380,13 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       { const [a, b] = cross(0.3, 2 * hd + 0.2); extra += rows(BP.contacts(a, b, undefined, null, true), 2).length; }   /* a's top ridge just under b's, deep inside */
       const deep = ridges => { const [a, b] = cross(0.3, -0.3); a.v = R.v3(0, -1, 0); b.v = R.v3(0, 1, 0); const wr = W.world([a, b]); let m = 0;
         for (let f = 0; f < 60; f++) { W.worldStep(wr, none, 1 / 60, { g: 0, sleep: 0, ridges }); for (const e of rows(BP.contacts(a, b, undefined, null, true), 2)) m = Math.max(m, e[3]); } return m; };
-      const d0 = deep(false), d1 = deep(true);
-      let slept = -1;   /* 32 3-cubes piled in a pit with ridges at 8 iterations sleep (by frame 343; 1,287 without the ridges' warm start) */
+      const d0 = deep(false), d1 = deep(true), dd = deep(undefined);   /* ridges are on by default (the owner, 2026-12-10) */
+      let slept = -1;   /* 32 3-cubes piled in a pit sleep with the defaults, ridges on at 6 iterations (by frame 1000; never without the ridges' warm start) */
       { let sd = 3; const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296, pit = (x, y, z) => y < 0 || x < -5 || x > 5 || z < -5 || z > 5, s3 = R.shape(cube(3));
         const bs = Array.from({ length: 32 }, (_, k) => R.body(s3, R.v3(rn() * 6 - 3, 4 + k * 2.2, rn() * 6 - 3), R.qaxis(R.v3(rn(), rn(), rn()), rn() * 3))), wp = W.world(bs);
-        for (let f = 0; f < 700 && slept < 0; f++) { W.worldStep(wp, pit, 1 / 60, { ridges: true, iters: 8 }); if (bs.every(b => b.asleep)) slept = f; } }
-      ok('ridges: two 4-cubes crossing edge on edge off the lattice give one contact, straight up and as deep as they overlap (' + found + ' of 6; corners alone ' + off + '), none where corners hold (' + extra + '), and meeting at 2 blocks/s they overlap ' + d1.toFixed(3) + ' with ridges against ' + d0.toFixed(3) + ' without; a 32-ship pile with ridges at 8 iterations sleeps at frame ' + slept,
-        found === 6 && off === 0 && extra === 0 && d1 < 0.06 && d0 > 0.4 && slept >= 0); }
+        for (let f = 0; f < 1000 && slept < 0; f++) { W.worldStep(wp, pit, 1 / 60); if (bs.every(b => b.asleep)) slept = f; } }
+      ok('ridges: two 4-cubes crossing edge on edge off the lattice give one contact, straight up and as deep as they overlap (' + found + ' of 6; corners alone ' + off + '), none where corners hold (' + extra + '), and meeting at 2 blocks/s they overlap ' + d1.toFixed(3) + ' with ridges (' + dd.toFixed(3) + ' by default) against ' + d0.toFixed(3) + ' without; a 32-ship pile with the defaults (ridges on, 6 iterations) sleeps by frame 1000 (' + slept + ')',
+        found === 6 && off === 0 && extra === 0 && d1 < 0.06 && d0 > 0.4 && dd === d1 && slept >= 0); }
     ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');

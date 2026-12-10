@@ -67,12 +67,12 @@ Each item is one PR from the latest `main`.
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
    landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0, `docs/VOID_MODE_SPIKE.md`)
-   chose custom JS. Done (#95-#129): ship against ship, shock, joints, islands, contacts solved from the ground up
+   chose custom JS. Done (#95-#133): ship against ship, shock, joints, islands, contacts solved from the ground up
    (#119), friction in a cone (#121), block edits waking sleepers (`wakeAt`, #122), blocks placed or broken aboard
    (`reshape`, #124; shapes built 8 times faster, #125), a broken ship splitting (#126), ridge across ridge between
-   ships (#128, off by default). 32 awake ships cost 0.2-1.4 ms a frame (#117). Limits, in `docs/SHIP_PHYSICS.md`: with
-   ridges off, edges crossing between corners go unseen; 1:6 stairs settle slower than Rapier (#118); joints lose energy
-   with the step (#129). Next, on the owner's go: Phase 4 (ships in the game; their cost in its frame is unmeasured).
+   ships (#128, on since #133). 32 awake ships cost 0.2-2.9 ms a frame (#117, #133). Limits, in
+   `docs/SHIP_PHYSICS.md`: 1:6 stairs settle slower than Rapier (#118); joints lose energy with the step (#129). Next,
+   on the owner's go: Phase 4 (ships in the game; their cost in its frame is unmeasured).
 4. The rest of Phase 3: 16-bit block ids (not now). Built: `tools/pr.sh` (#132), `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
