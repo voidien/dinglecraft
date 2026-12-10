@@ -256,3 +256,25 @@ the heavy cube creeps 1 block into the light one, and once a corner is deeper th
 shortest way out is sideways and it falls through; 48 iterations hold it. A light ship on a heavy one is fine. Next:
 shock propagation (the lower ship weighted heavier in a vertical pair contact), then joints. Still missing: an edge of one ship pressing into a face of the other between corners. Next: the solve, with
 substeps on the relative speed.
+
+**Step 6, part 2: flush faces** (`cornersIn` in `broad.mjs`, `penInto`'s `allow`). Ships on one grid whose sides lie in one
+plane still fell through each other: a 5-beam dropped onto a 4-beam, both one block wide on the same z, sank a whole
+block, as did 8 on 4 (half a block along) and 12 on 4. The corners on the shared side plane flicker in and out of the
+other ship as it drifts by 1e-2, and each one that comes back in has crossed only that plane, so it took the side face
+at depth 0 and nothing held the ship up. Rule: a face of the other ship may push a corner out only toward the corner's
+own body, that is, if one of the corner's own solid cells (`octOf`, per shape: which of the 8 cells around each corner
+are solid) lies on the side it pushes to. Two faces flush and facing the same way never touch, so a beam's corner on the
+other beam's side plane takes the top face. Two ships flush side by side still push apart, since each one's body lies
+behind its corner. Per pair per call, the faces each set of cells allows (24 dot products, then a table on the 256 sets).
+The terrain is unchanged (`step` bit-identical on the seeded 6-drop hash). Measured (`r_spike`, 2 new checks, one
+reworded):
+
+| Case | Before | After |
+|---|---|---|
+| Beam 0.05 into an aligned beam, no memory | 8 contacts, all sideways at depth 0 | 8, all up 0.05 |
+| Beams of 5, 8 (0.5 along), 12 dropped on a beam of 4 | sink 1 block | rest (gaps 0.002 to 0.010) |
+| 4-cube 0.1 into the side of an aligned 4-cube, 0.5 higher | 32 sideways | 32 sideways (unchanged) |
+| Two 8-cubes, 128 contacts, a `contacts` call with memory | 17.4 µs | 21 µs |
+| 32 3-cubes into a pit (3 runs) | 0.50 ms a frame, asleep at 635 | 0.44 ms, asleep at 481 |
+
+The call costs a fifth more, but the pile settles sooner and the frame is cheaper overall.

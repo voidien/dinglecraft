@@ -91,22 +91,22 @@ function faceDepth(f, px, py, pz, cx, cy, cz) {
    3. the nearest open face.
    Without 1 and 2, a corner on a cell's side boundary falling onto a step top took the riser (depth 0) as its way out,
    and pushed sideways while nothing held it up: ships slid and tumbled down stepped slopes. */
-export function penInto(solid, px, py, pz, o, prev, pc) {
+export function penInto(solid, px, py, pz, o, prev, pc, allow = 126) {
   const cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz);
   if (!solid(cx, cy, cz)) return 0;
   let f = 0;
-  if (pc && !solid(cx + FX[pc], cy + FY[pc], cz + FZ[pc])) f = pc;
+  if (pc && (allow >> pc & 1) && !solid(cx + FX[pc], cy + FY[pc], cz + FZ[pc])) f = pc;
   if (!f && prev) {
     let tmax = -1, best = 0, t;
     const ox = prev[0], oy = prev[1], oz = prev[2];
     if (ox < cx) { t = (cx - ox) / (px - ox); if (t > tmax) { tmax = t; best = 2; } } else if (ox > cx + 1) { t = (cx + 1 - ox) / (px - ox); if (t > tmax) { tmax = t; best = 1; } }
     if (oy < cy) { t = (cy - oy) / (py - oy); if (t > tmax) { tmax = t; best = 4; } } else if (oy > cy + 1) { t = (cy + 1 - oy) / (py - oy); if (t > tmax) { tmax = t; best = 3; } }
     if (oz < cz) { t = (cz - oz) / (pz - oz); if (t > tmax) { tmax = t; best = 6; } } else if (oz > cz + 1) { t = (cz + 1 - oz) / (pz - oz); if (t > tmax) { tmax = t; best = 5; } }
-    if (best && !solid(cx + FX[best], cy + FY[best], cz + FZ[best])) f = best;
+    if (best && (allow >> best & 1) && !solid(cx + FX[best], cy + FY[best], cz + FZ[best])) f = best;
   }
   if (!f) {
     let d = 2;
-    for (let c = 1; c <= 6; c++) { const q = faceDepth(c, px, py, pz, cx, cy, cz); if (q < d && !solid(cx + FX[c], cy + FY[c], cz + FZ[c])) { d = q; f = c; } }
+    for (let c = 1; c <= 6; c++) { const q = faceDepth(c, px, py, pz, cx, cy, cz); if (q < d && (allow >> c & 1) && !solid(cx + FX[c], cy + FY[c], cz + FZ[c])) { d = q; f = c; } }
     if (!f) { o[0] = 1; o[4] = 0; return 2; }
   }
   o[0] = faceDepth(f, px, py, pz, cx, cy, cz); o[1] = FX[f]; o[2] = FY[f]; o[3] = FZ[f]; o[4] = f; return 1;

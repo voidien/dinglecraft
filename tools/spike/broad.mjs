@@ -54,13 +54,38 @@ function gridOf(sh) {
 }
 const rot = q => { const { w, x, y, z } = q, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
   return [1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy), 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx), 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy)]; };
-const PO = new Float64Array(5), PV = new Float64Array(3);
+const PO = new Float64Array(5), PV = new Float64Array(3), OA = new Uint8Array(8), AL = new Int32Array(256);
+let ALg = 0;
+/* which of the 8 cells around each corner of a shape are solid (bit dx + 2 dy + 4 dz: the cell on the + side of the corner
+   along each axis where set) */
+export function octOf(sh) {
+  if (sh.oct) return sh.oct;
+  const G = gridOf(sh), P = sh.P, c = sh.com, oct = new Uint8Array(P.length / 3);
+  for (let i = 0; i < P.length; i += 3) {
+    const x = Math.round(P[i] + c.x), y = Math.round(P[i + 1] + c.y), z = Math.round(P[i + 2] + c.z); let m = 0;
+    for (let o = 0; o < 8; o++) if (G.solid(x - 1 + (o & 1), y - 1 + (o >> 1 & 1), z - 1 + (o >> 2 & 1))) m |= 1 << o;
+    oct[i / 3] = m;
+  }
+  return (sh.oct = oct);
+}
 /* the corners of a in b's voxels, written to out from n on (stride NS): world point, normal pushing a out of b, depth.
    sign -1 flips the normal (b's corners in a, reported as pushing b away from a). side: this direction's half of a pair's
    memory (pairMem), or null: each corner's last place in b's grid and its last face, so a corner's way out is the face it
    came in by, or the face it held, as on the terrain, not a depth-0 side face when the ships lie on the same grid. */
 function cornersIn(a, b, out, n, sign, side) {
-  const A = rot(a.q), B = rot(b.q), P = a.sh.P, G = gridOf(b.sh), cb = b.sh.com, rr = (b.sh.radius + 1e-9) ** 2;
+  const A = rot(a.q), B = rot(b.q), P = a.sh.P, G = gridOf(b.sh), cb = b.sh.com, rr = (b.sh.radius + 1e-9) ** 2, oct = octOf(a.sh);
+  /* a face of b can push a corner of a out only if a's own body lies on the side it pushes toward: a corner on a face of
+     b that is flush with a face of a, both facing the same way (two ships on one grid, side by side in one plane), is
+     not touching it there, and pushing it out sideways at depth 0 left nothing holding the ship up. OA: per cell around
+     the corner, the faces of b it allows (bit = face code) */
+  for (let o = 0; o < 8; o++) OA[o] = 0;
+  for (let k = 0; k < 3; k++) {   /* b's axis k in a's frame: face 2k+1 pushes along it, face 2k+2 against it */
+    const w0 = B[k], w1 = B[3 + k], w2 = B[6 + k];
+    const ux = A[0] * w0 + A[3] * w1 + A[6] * w2, uy = A[1] * w0 + A[4] * w1 + A[7] * w2, uz = A[2] * w0 + A[5] * w1 + A[8] * w2;
+    for (let o = 0; o < 8; o++) { const d = ((o & 1) - 0.5) * ux + ((o >> 1 & 1) - 0.5) * uy + ((o >> 2 & 1) - 0.5) * uz;
+      if (d > 1e-6) OA[o] |= 2 << 2 * k; else if (d < -1e-6) OA[o] |= 4 << 2 * k; }
+  }
+  const gen = (ALg = (ALg + 1) & 0x7fffff) << 8;   /* AL: per set of cells around a corner, the faces allowed, this call */
   if (side && (!side.p || side.p.length !== P.length)) { side.p = new Float64Array(P.length); side.np = new Float64Array(P.length); side.f = new Uint8Array(P.length / 3); side.nf = new Uint8Array(P.length / 3); side.ok = false; }
   for (let i = 0; i < P.length; i += 3) {
     const lx = P[i], ly = P[i + 1], lz = P[i + 2];
@@ -72,7 +97,9 @@ function cornersIn(a, b, out, n, sign, side) {
     if (gx < G.x0 || gx >= G.x1 || gy < G.y0 || gy >= G.y1 || gz < G.z0 || gz >= G.z1) continue;
     let prev = null, held = 0;
     if (side && side.ok) { PV[0] = side.p[i]; PV[1] = side.p[i + 1]; PV[2] = side.p[i + 2]; prev = PV; held = side.f[i / 3]; }
-    if (penInto(G.solid, gx, gy, gz, PO, prev, held) !== 1) continue;  /* open, or buried with no way out */
+    const mk = oct[i / 3]; let allow = AL[mk] - gen;
+    if (allow < 0 || allow > 255) { allow = 0; for (let m = mk, o = 0; m; m >>= 1, o++) if (m & 1) allow |= OA[o]; AL[mk] = gen + allow; }
+    if (penInto(G.solid, gx, gy, gz, PO, prev, held, allow) !== 1) continue;  /* open, or buried with no way out */
     if (side) side.nf[i / 3] = PO[4];
     const o = n * NS;
     if (o + NS > out.length) return -1;

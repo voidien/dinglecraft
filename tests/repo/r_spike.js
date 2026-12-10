@@ -140,7 +140,8 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
     ok('narrowphase: a 2-cube resting 0.1 into the top of a turned L, far from its post: ' + l.length + ' contacts, all pushing up 0.1',
       l.length >= 4 && l.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - 0.1) < 1e-9));
     /* ships on the same grid: a corner on the other ship's side boundary is at depth 0 to the side; the pair's memory
-       (the face it came in by, then the face it held) keeps it pushing the way it arrived */
+       (the face it came in by, then the face it held) keeps it pushing the way it arrived, and a face of the other ship
+       flush with the corner's own, facing the same way, is never its way out */
     const beam = R.shape([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]]);
     const dn = (rs, d) => rs.length > 0 && rs.every(c => Math.abs(c[4] - 1) < 1e-9 && Math.abs(c[6] - d) < 1e-9);
     const bareB = rows(BP.contacts(R.body(beam, R.v3(0, 0.95, 0)), R.body(beam, R.v3(0, 0, 0))));
@@ -153,8 +154,11 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       ok('narrowphase, pair memory: a ' + nm + ' lowered onto an aligned ' + nm + ' pushes straight up at every depth (' + seen.join(', ') + '), and down with the pair reversed',
         seen.every(x => !/NOT/.test(x)) && rv.length > 0 && rv.every(c => Math.abs(c[4] + 1) < 1e-9 && Math.abs(c[6] - 0.05) < 1e-9));
     }
-    ok('narrowphase, no memory: the aligned beam still finds only depth-0 side faces (' + bareB.length + '), the gap the memory closes',
-      bareB.length === 8 && bareB.every(c => Math.abs(c[4]) < 1e-9 && c[6] < 1e-9)); }
+    ok('narrowphase, no memory: a beam 0.05 into an aligned beam pushes straight up (' + bareB.length + ' contacts), none sideways from the flush faces',
+      bareB.length === 8 && dn(bareB, 0.05));
+    const fa = BP.contacts(R.body(c4, R.v3(3.9, 0.5, 0)), R.body(c4, R.v3(0, 0, 0))), fr = rows(fa);
+    ok('narrowphase: a 4-cube 0.1 into the side of an aligned 4-cube, half a block higher, pushes only sideways (' + fr.length + ' contacts)',
+      fr.length > 0 && fr.every(c => Math.abs(c[3] - 1) < 1e-9 && Math.abs(c[4]) < 1e-9 && Math.abs(c[6] - 0.1) < 1e-9)); }
 
   /* ship against ship, the world step: terrain and pair contacts in one solve */
   { const W = await import(pathToFileURL(path.join(P.TOOLS, 'spike', 'world.mjs')).href), c4 = R.shape(cube(4)), c3 = R.shape(cube(3));
@@ -172,6 +176,11 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
       Math.abs(s1.gap) < 0.02 && Math.abs(s1.lo - 2) < 0.02 && s1.rest > 0);
     const beam = R.shape([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]]), s2 = stack(beam, 1, [0, 0.5, 0], [0, 3.5, 0], 240);
     ok('world: a beam dropped onto a beam on the same grid rests on it (gap ' + s2.gap.toFixed(3) + ') and both sleep (frame ' + s2.rest + ')', Math.abs(s2.gap) < 0.02 && s2.rest > 0);
+    const beams = [[4, 5, 0], [4, 8, 0.5], [4, 12, 0]].map(([m, k, dx]) => { const lo = R.body(R.shape(Array.from({ length: m }, (_, i) => [i, 0, 0])), R.v3(0, 0.5, 0)),
+      hi = R.body(R.shape(Array.from({ length: k }, (_, i) => [i, 0, 0])), R.v3(dx, 3.5, 0)), w = W.world([lo, hi]);
+      for (let f = 0; f < 300; f++) W.worldStep(w, flat, 1 / 60); return hi.x.y - lo.x.y - 1; });
+    ok('world: beams of 5, 8 and 12 dropped onto a beam of 4, all on one grid (their sides flush), rest on it (gaps ' + beams.map(g => g.toFixed(3)).join(', ') + ')',
+      beams.every(g => Math.abs(g) < 0.02));
     const lo = R.body(c4, R.v3(0, 2, 0)), w0 = W.world([lo]); for (let f = 0; f < 200 && !lo.asleep; f++) W.worldStep(w0, flat, 1 / 60);
     const was = lo.asleep, hi = R.body(c4, R.v3(0.5, 9, 0.5)), w2 = W.world([lo, hi]); let woke = -1;
     for (let f = 0; f < 240; f++) { W.worldStep(w2, flat, 1 / 60); if (woke < 0 && w2.woken) woke = f; }
