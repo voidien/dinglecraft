@@ -189,7 +189,7 @@ function applySave(d){
   WDSEEN.clear();for(const v of (d.wdseen||[]))WDSEEN.add(v);
   LSSEEN.clear();for(const v of (d.lsseen||[]))LSSEEN.add(v);
   RSEEN.clear();for(const v of (d.rseen||[]))RSEEN.add(v);
-  Object.assign(GR,GR_DEF(),d.gr||{});
+  Object.assign(GR,grLoad(d.gr));
   if(typeof grApplyUI==='function')grApplyUI();
   if(d.demon){DEMON.ay=d.demon.ay||0;DEMON.cutSeen=!!d.demon.cs;DEMON.dead=!!d.demon.dead;}
   else{DEMON.ay=0;DEMON.cutSeen=false;DEMON.dead=false;}

@@ -1,0 +1,1 @@
+- JUMP SCARES ARE OPT-IN EVERYWHERE: worlds from before this update load with the jump-scare slider back at 0. Missed being startled by your own house? The slider is still in the Debug Menu, and once you raise it, it stays raised.

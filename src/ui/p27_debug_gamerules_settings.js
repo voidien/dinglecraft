@@ -2,8 +2,11 @@
 /* PART 27 — DEBUG MENU, GAMERULES & SETTINGS MEMORY  (2.3.1)            */
 /* ===================================================================== */
 function GR_DEF(){return {keepInv:false,god:false,mobGrief:true,mobSpawn:true,
-  dayCycle:true,fireTick:true,fallDmg:true,snail:true,jsc:0,instaKill:false,freezeMobs:false,ghosts:true,others:true,bots:false,botPvP:true,botGrief:true,botPurg:true,fbOK:true,store:true,powers:true,cheats:true};}
+  dayCycle:true,fireTick:true,fallDmg:true,snail:true,jsc:0,instaKill:false,freezeMobs:false,ghosts:true,others:true,jscV:1,bots:false,botPvP:true,botGrief:true,botPurg:true,fbOK:true,store:true,powers:true,cheats:true};}
 const GR=GR_DEF();
+/* a saved world's rules over the defaults. Jump scares are opt-in (the 2026-12 cleanup): a world saved before then has no
+   jscV and loads with the slider at 0, once; its next save carries jscV, so a slider raised after that stays raised */
+function grLoad(g){const o=Object.assign(GR_DEF(),g||{});if(!g||!('jscV' in g))o.jsc=0;return o;}
 let dbgmOpen=false;
 const GR_LABELS=[
   ['god',     'God Mode (survival)',       'No damage from anything. Walk through lava judging it.'],
@@ -45,7 +48,7 @@ function grToggle(k){
   renderDbgm();
   return GR[k];
 }
-VOX_EX.push({GR_DEF,GR_LABELS,grFromCreate});
+VOX_EX.push({GR_DEF,GR_LABELS,grFromCreate,grLoad});
 function openDbgm(){
   if(!GR.cheats)return;   /* the Cheats game rule */
   dbgmOpen=true;
