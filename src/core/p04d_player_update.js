@@ -98,12 +98,12 @@ function updatePlayer(dt){
   if(P.sneak)spd=1.31;
   if(powActive('speed'))spd*=1.6;
   if(P.inWater){spd=2.2;P.sprint=false;}
-  if(srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y)-1,Math.floor(P.z))===B.SOULSAND){spd*=0.45;P.sprint=false;}
+  if(shipFootGet(P.bsrc,1)===B.SOULSAND){spd*=0.45;P.sprint=false;}
   if(DIM==='puppet')spd=piSpeed(spd);
   if(P.inLava){spd=1.6;P.sprint=false;P.vy=Math.min(P.vy,1.2);}
   if(fly){spd=P.sprint?21:10.9;}
   /* slipperiness */
-  const under=srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y-0.5),Math.floor(P.z));
+  const under=shipFootGet(P.bsrc,0.5);   /* the block underfoot: aboard, the ship's own first (sh_magnet.js) */
   const ice=DEFS[under].slippery&&P.onGround;
   let rate=P.onGround?(ice?2.5:16):4.5;
   if(P.inWater)rate=6;
@@ -142,7 +142,7 @@ function updatePlayer(dt){
   if(!fly&&!P.inWater){
     if(!P.onGround&&P.vy<0)P.fallD+=-P.vy*dt;
     if(P.onGround&&!wasG){
-      const _tb=srcGet(P.bsrc,Math.floor(P.x),Math.floor(P.y)-1,Math.floor(P.z))===B.TRAMP;
+      const _tb=shipFootGet(P.bsrc,1)===B.TRAMP;
       if(_tb&&!P.sneak&&P.fallD>0.5){P.vy=Math.min(26,Math.max(10,P.fallD*1.35));P.onGround=false;playS('boing');}
       else if(GDG.tramp&&P.fallD>4){P.vy=Math.min(12,P.fallD*0.85);P.onGround=false;playS('pop');}
       let dmg=(powActive('feather')||!GR.fallDmg||GDG.tramp||_tb)?0:Math.floor(P.fallD-3.2);

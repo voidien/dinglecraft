@@ -17,7 +17,8 @@
      stopped by a block aboard, moves and turns with the ship, lets go of the Helm in the air, falls off the edge and out of
      the field; a ship with no magnet has none; clearing the ships ends it.
    - A save made aboard a turned ship loads with the player standing on the same place on the loaded ship's deck.
-   - On the world's ground inside a landed, turned magnet ship's field, the player stands on that ground, not sunk into it. */
+   - On the world's ground inside a landed, turned magnet ship's field, the player stands on that ground, not sunk into it.
+   - Underfoot aboard: the deck's own trampoline, soul sand and ice work as they do on the ground. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -348,6 +349,30 @@ step(20);
     const l = R.toShip(sh.body, R.v3(P.x, P.y, P.z));
     ok('sneaking to the edge of a hovering ship\'s deck, the player stops there, still on the deck (ship z ' + l.z.toFixed(3) + ', y ' + l.y.toFixed(3) + ')',
       !!V.SHIPS.aboard && V.SHIPS.aboard.ship === sh && P.onGround && Math.abs(l.y - 2) < 0.01 && l.z > 5 && l.z < 5.31); }
+  V.shipClearAll();
+}
+
+/* 10: underfoot aboard: a trampoline, soul sand and ice on a turned, hovering Helm ship's deck work as on the ground */
+step(20);
+{ const B = V.B, P0 = V.P, x0 = Math.floor(P0.x) - 12, z0 = Math.floor(P0.z) + 44;
+  let top = 0; for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) { let t = 75; while (t > 0 && !V.solidAt(x0 + i, t, z0 + k)) t--; top = Math.max(top, t); }
+  const y0 = top + 14;
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) V.setBlock(x0 + i, y0, z0 + k, B.STONE);
+  V.setBlock(x0 + 1, y0, z0 + 3, B.TRAMP); V.setBlock(x0 + 3, y0, z0 + 1, B.SOULSAND); V.setBlock(x0 + 3, y0, z0 + 3, B.ICE);
+  V.setBlock(x0 + 2, y0 + 1, z0 + 2, B.SHIP_HELM); V.setBlock(x0, y0 + 1, z0, B.SHIP_MAGNET);
+  const s = V.shipLift(x0, y0, z0, x0 + 4, y0 + 1, z0 + 4).ship; s.body.q = R.qaxis(R.v3(0, 1, 0), 0.5); R.wake(s.body); step(20);
+  const put = (x, y, z) => { const p = R.toWorld(s.body, R.v3(x, y, z)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; V.SHIPS.aboard = null; };
+  const lp = () => R.toShip(s.body, R.v3(V.P.x, V.P.y, V.P.z));
+  put(3.5, 2.01, 3.5); step(10);
+  ok('standing aboard on the deck\'s ice, the block underfoot is the ship\'s ice, not the world below', !!V.SHIPS.aboard && V.shipFootGet(undefined, 0.5) === B.ICE && V.shipFootGet(undefined, 1) === B.ICE);
+  /* soul sand slows the walk as on the ground */
+  const walk = (x, z) => { put(x, 2.01, z); V.P.yaw = V.shipHeading(s.body.q) + Math.PI / 2; step(10); const a = lp(); V.KEY.KeyW = true; step(12); V.KEY.KeyW = false; const c = lp(); step(10); return Math.hypot(c.x - a.x, c.z - a.z); };
+  const dStone = walk(1.5, 1.5), dSoul = walk(3.5, 1.5);
+  ok('walking on the deck\'s soul sand is slower than on its stone (' + dSoul.toFixed(3) + ' against ' + dStone.toFixed(3) + ')', dStone > 0.5 && dSoul < dStone * 0.75);
+  /* a trampoline bounces a fall onto it, unhurt */
+  const hp0 = V.P.hp; put(1.5, 9, 3.5); let up = 0, landed = false;
+  for (let f = 0; f < 120; f++) { step(1); if (V.SHIPS.aboard && V.P.vy > up) up = V.P.vy; if (up > 0) landed = true; }
+  ok('a fall onto the deck\'s trampoline bounces (up at ' + up.toFixed(2) + '), unhurt (hp ' + hp0 + ' to ' + V.P.hp + ')', landed && up >= 9 && V.P.hp >= hp0);
   V.shipClearAll();
 }
 

@@ -1032,7 +1032,8 @@ block 218, `src/ships/sh_magnet.js`): a ship holding one has a field, its blocks
 1 below. In it the player's move (`updatePlayer`, one call) is the game's `moveBody` twice: in ship space against the
 ship's own blocks, then that move in world space against the world's blocks (#149; sampling the world at the ship's
 cell centres had sunk a player up to half a block into the ground beside a turned ship). Sneaking holds them on
-whichever of the two they stand on. After the ships step,
+whichever of the two they stand on. The block underfoot (soul sand, ice, a trampoline) is the ship's own where the deck
+has one (`shipFootGet`). After the ships step,
 `shipAboardSeat` puts the player back at their place in ship space and turns their yaw with the ship's heading. Their
 velocity in the field is relative to the ship (its velocity is taken off on the way in and given back on the way out).
 Gravity stays the world's (ship-down only for an upright ship, which a Helm keeps): on a ship that came to rest tilted

@@ -73,6 +73,14 @@ function shipMoveAboard(dt){
   SHIPS.aboard={ship:s,lp:R.toShip(b,R.v3(w.x,w.y,w.z)),x:w.x,y:w.y,z:w.z,hy};
   return true;
 }
+/* the block d below the player's feet (updatePlayer: soul sand, ice, a trampoline): aboard and not moved since, the ship's
+   own block there first, so a deck's blocks work underfoot as the ground's do; else the world's (src: srcGet's) */
+function shipFootGet(src,d){
+  const A=SHIPS.aboard;
+  if(A&&P&&A.ship.dim===DIM&&SHIPS.list.includes(A.ship)&&P.x===A.x&&P.y===A.y&&P.z===A.z){
+    const l=A.lp,id=A.ship.grid.get(Math.floor(l.x),Math.floor(l.y-d),Math.floor(l.z));if(id!==B.AIR)return id;}
+  return srcGet(src,Math.floor(P.x),Math.floor(P.y-d),Math.floor(P.z));
+}
 /* after the ships move: the player aboard keeps their place in ship space and turns with the ship. Anything else that
    moved the player since their own move (a teleport, a dimension change, a ride) ends it */
 function shipAboardSeat(){
@@ -84,4 +92,4 @@ function shipAboardSeat(){
   P.x=A.x=p.x;P.y=A.y=p.y;P.z=A.z=p.z;
   updateCamera();
 }
-VOX_EX.push({SHIP_MAG,shipMagField,shipInField,shipAboardSrc,shipAboardFind,shipMoveAboard,shipAboardSeat,shipAboardLeave});
+VOX_EX.push({SHIP_MAG,shipMagField,shipInField,shipAboardSrc,shipAboardFind,shipMoveAboard,shipAboardSeat,shipAboardLeave,shipFootGet});
