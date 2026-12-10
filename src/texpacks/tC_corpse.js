@@ -5,14 +5,16 @@
    the model keeps its Group and plays s.dead 0->1 over deathDur (<= 3 s), holds 0.8 s, sinks 0.4 in 0.5 s and poofs.
    Explosions, despawn, the void and critter jars call removeEnt directly, so they leave no corpse.
    The dead entity keeps a shared dummy Object3D as its mesh: updateMob may still write e.mesh after a lava death. */
-function hrCorpse(e,poof){const H=e.hrM;if(!H||!e.mesh||!HRE.on)return false;
+/* a tier's corpse cap; 0 means no corpses at all (the body goes at once, as in OG), and only a missing field means 8 */
+function hrCorpseCap(t){const n=t&&t.corpses;return typeof n==='number'&&n>=0?n:8;}
+function hrCorpse(e,poof){const H=e.hrM;if(!H||!e.mesh||!HRE.on||hrCorpseCap(tpQ())<=0)return false;
   const G=e.mesh;e.mesh=HRE.dummy;e.hrM=null;
   for(const m of e.mats||[])m.emissive&&m.emissive.setRGB(0,0,0);   /* nobody resets the red flash any more */
   if(e.M){if(e.M.tag)e.M.tag.visible=false;e.M=null;}       /* bots: agAnimate stops at !e.M */
   removeEnt(e);
   const s=H.s;s.speed=s.attack=s.fuse=s.cd=0;s.fired=s.woodHit=s.blockHit=s.build=s.plant=s.grief=false;s.accel.set(0,0,0);
   G.visible=true;H.G=G;if(H.lod!==0&&H.lod!==1)hrSetLod(H,1);
-  const C=HRE.corpses,cap=tpQ().corpses||8;while(C.length>=cap)hrCorpseEnd(C.shift());
+  const C=HRE.corpses,cap=hrCorpseCap(tpQ());while(C.length>=cap)hrCorpseEnd(C.shift());
   C.push({H,G,poof,x:e.x,y:e.y,z:e.z,vy:0,age:0,dur:Math.min(3,H.hr.deathDur||2.5)});return true;}
 /* hook C10: end of updateEntities (unpaused) */
 function hrTickCorpses(dt){try{hrTickCorpses1(dt);}catch(err){hrEntFail('corpses',err);}}
