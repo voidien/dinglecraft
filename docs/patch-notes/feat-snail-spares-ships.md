@@ -1,0 +1,1 @@
+- THE SNAIL RESPECTS SHIPWRIGHTS: the Eternal Snail still ends you on contact, but he no longer chews through a Helm or a Floor Magnet. Wall him in with ship parts and watch him think about it. Forever.

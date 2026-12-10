@@ -30,6 +30,10 @@ function tickSnail(dt){
     }
   }
 }
+/* what the Snail may break: not air, bedrock or anything unbreakable, and never a ship part, the Helm or the Floor Magnet
+   (the owner, 2026-12: he keeps his touch but spares ships; a lifted ship is its own grid, out of his reach anyway) */
+function snailBreakable(id){return id!==B.AIR&&id!==B.BEDROCK&&!!DEFS[id]&&DEFS[id].hard>=0&&id!==B.SHIP_HELM&&id!==B.SHIP_MAGNET;}
+VOX_EX.push({snailBreakable});
 function updateSnail(e,dt){
   if(!P)return;
   e.bob+=dt;
@@ -65,7 +69,7 @@ function updateSnail(e,dt){
         e.blkT=0;
         const by=solidAt(fx,fy,fz)?fy:fy+1;
         const bid=getBlock(fx,by,fz);
-        if(bid!==B.AIR&&bid!==B.BEDROCK&&DEFS[bid].hard>=0){
+        if(snailBreakable(bid)){
           setBlock(fx,by,fz,B.AIR);
           burstParticles(fx+0.5,by+0.5,fz+0.5,bid,8,0.6);
           playS('dig');
@@ -93,7 +97,7 @@ function updateSnail(e,dt){
         /* something between him and you. briefly. */
         e.pillT=1.4;
         const cid=getBlock(hbx,hby,hbz);
-        if(cid!==B.AIR&&cid!==B.BEDROCK&&DEFS[cid].hard>=0){
+        if(snailBreakable(cid)){
           setBlock(hbx,hby,hbz,B.AIR);
           burstParticles(hbx+0.5,hby+0.5,hbz+0.5,cid,8,0.6);
           playS('dig');
@@ -124,7 +128,7 @@ function updateSnail(e,dt){
         if(seen[kk])continue;
         seen[kk]=1;
         const bid=getBlock(bx,by,bz);
-        if(bid!==B.AIR&&bid!==B.BEDROCK&&DEFS[bid].hard>=0){
+        if(snailBreakable(bid)){
           setBlock(bx,by,bz,B.AIR);
           burstParticles(bx+0.5,by+0.5,bz+0.5,bid,6,0.6);
           dug=true;
