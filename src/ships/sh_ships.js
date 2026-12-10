@@ -21,7 +21,9 @@ function shipGrid(){
     if(lx===0||lx===CH-1||lz===0||lz===CH-1)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=chunk(cx+dx,cz+dz);if(n)n.dirty=true;}};
   return {get,set,chunk,chunks:m};
 }
-function shipLiftable(id){return id!==B.AIR&&id!==B.WATER&&id!==B.LAVA&&id!==B.BEDROCK;}
+/* what a lift leaves behind: air, fluids, and every unbreakable block (hard < 0: bedrock, the portals, the Stage Door and
+   its Masking Black, Puppet Purgatory's protected set), so a box never carries off what a player could not mine */
+function shipLiftable(id){return id!==B.AIR&&id!==B.WATER&&id!==B.LAVA&&id!==B.BEDROCK&&!(DEFS[id]&&DEFS[id].hard<0);}
 /* lift the box's blocks into a new ship. Returns {ok:true,ship} or {ok:false,why} with why one of 'side' (an axis over
    SHIP_SIDE, or outside 0..WH-1), 'unloaded', 'empty' (no solid block), 'count' (over SHIP_MAX), 'container' (a chest,
    furnace or other block with contents: moving those is a later stage). The world keeps nothing it lifted: each block is set

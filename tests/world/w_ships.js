@@ -7,7 +7,8 @@
    - Ships in the world (sh_ships.js): shipLift turns a 3x3x3 stone cube in the air into a ship (the cells become air, the
      grid is drawn by the game's mesher, the ships' frame tick starts), which falls under the game's gravity, lands and
      sleeps, its group following the body; shipEuler turns as the quaternion does; an empty box, a side over 64, more than
-     4,096 blocks and a block with contents are refused with the world untouched; a new world clears the ships.
+     4,096 blocks and a block with contents are refused with the world untouched; unbreakable blocks (the Stage Door,
+     Masking Black) stay in the world while the rest of the box is lifted; a new world clears the ships.
    - The Ship Wand (sh_wand.js): corner, opposite corner, a right-click inside lifts (through doUse too); outside starts a
      new box; sneak clears; a side over 64 and a chest are refused, saying why; no recipe makes it.
    - The Helm (sh_helm.js): block 217 and its boot tiles; a ship with one hovers; right-click takes it; W, Space, Shift and A
@@ -94,6 +95,12 @@ ok('...and the modules\' own helpers stay inside them (no top-level v3, qmul, wo
   const ch = V.shipLift(ax, y0, az, ax + 1, y0, az);
   ok('a box holding a block with contents (a chest\'s entry) is refused, and both blocks stay', ch.why === 'container' && V.getBlock(ax, y0, az) === B.STONE && V.getBlock(ax + 1, y0, az) === B.STONE && V.SHIPS.list.length === 1);
   V.blockEnts.delete(ax + ',' + y0 + ',' + az);
+  /* unbreakable blocks (hard < 0: bedrock, the portals, the Stage Door and its Masking Black) stay behind, like bedrock */
+  const ux = ax + 4, n0 = V.SHIPS.list.length;
+  V.setBlock(ux, y0, az, B.STONE); V.setBlock(ux + 1, y0, az, B.PG_MBLACK); V.setBlock(ux + 2, y0, az, B.PG_DOOR);
+  const ub = V.shipLift(ux, y0, az, ux + 2, y0, az);
+  ok('unbreakable blocks (Masking Black, the Stage Door) stay in the world; the stone beside them is lifted', ub.ok && V.SHIPS.list.length === n0 + 1 &&
+    V.getBlock(ux + 1, y0, az) === B.PG_MBLACK && V.getBlock(ux + 2, y0, az) === B.PG_DOOR && V.getBlock(ux, y0, az) === B.AIR);
 
   V.startNewWorld('ships2', '1337', 's'); step(20);
   ok('a new world clears the ships (list empty, group out of the scene, the frame tick gone)', V.SHIPS.list.length === 0 && !g.parent.children.includes(g) && !V.FRAME_TICKS.some((k) => k.name === 'ships'));
