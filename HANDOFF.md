@@ -30,8 +30,8 @@ The current state only: what is next and what waits on the owner. Rules live in 
   `e_mobfree` leave the cached drop icons (`ICONTEX`, one per item id, kept by design) out of their counts: which item
   first drops depends on loot rolls that shift with the real clock, which made `e_mobfree` flaky (#36).
 - **Upstream performance PRs** (owner, 2026-12-09): a fix merged here is ported clean to `upstream/perf-<slug>` from
-  `upstream/main`, with nothing of the fork in it (CLAUDE.md section 1). The XP orb, mob body, Purgatory visit,
-  chunk mesher and empty edit map fixes are dandingle/dinglecraft#4 to #8. Upstream PRs go without a version bump and say so (owner,
+  `upstream/main`, with nothing of the fork in it (CLAUDE.md section 1). Ported so far: dandingle/dinglecraft#4 to
+  #8. Upstream PRs go without a version bump and say so (owner,
   2026-12-09): Dan's `CONTRIBUTING.md` asks for one, but his version, title and label are his to choose.
 
 ## Tools added lately
@@ -61,24 +61,22 @@ Each item is one PR from the latest `main`.
    sweep drops the canvas at f13 and it lands on the crater floor (y 0) by f66. Read the next CI miss rather than
    guess. Ruled out by reading: the nuke's drop sweep, despawn by age, merging, bots. `--jitter` seeds `Math.random`
    too (#104).
-2. **Main's branch protection** is on (owner, 2026-12-10): a ruleset requires a PR and the `ci done` check
-   (`tools/ci_changes.mjs --done`), auto-merge is allowed, and `tools/land.sh` lands under it (#133-#136).
-3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
+2. **Void Mode** (`docs/VOID_MODE.md`): the owner answered its questions (height 160 blocks, story, names). Step 1
    landed: the dimension table (#62) and the block source (#65). The physics spike (Phase 0, `docs/VOID_MODE_SPIKE.md`)
-   chose custom JS. Done (#95-#136): ship against ship, shock, joints, islands, contacts solved from the ground up
-   (#119), friction in a cone (#121), block edits waking sleepers (`wakeAt`, #122), blocks placed or broken aboard
-   (`reshape`, #124; shapes built 8 times faster, #125), a broken ship splitting (#126), ridge across ridge between
-   ships (#128, on since #133), the step hash pinned (#135), the doc's figures held to the code (#134). 32 awake ships
+   chose custom JS. Done (#95-#136): ship against ship, shock, joints, islands, contacts, friction, waking sleepers,
+   reshaping and splitting ships, ridge across ridge (#128), the step hash pinned (#135). 32 awake ships
    cost 0.3-3.1 ms a frame (`tools/spike/bench32.mjs`, #136). Limits, in
-   `docs/SHIP_PHYSICS.md`: 1:6 stairs settle slower than Rapier (#118); joints lose energy with the step (#129). Phase 4
-   (ships in the game; go and answers 2026-12-10, `docs/VOID_MODE.md`): the physics is in `src/ships/` (#139).
+   `docs/SHIP_PHYSICS.md`: 1:6 stairs settle slower than Rapier (#118); joints lose energy with the step (#129).
+3. **Void Mode Phase 4, ships in the game** (go and answers 2026-12-10, `docs/VOID_MODE.md`; `src/ships/`, suite
+   `tests/world/w_ships.js`, `docs/SHIP_PHYSICS.md` §14): the physics as source (#139), ships in the world (#140), saved
+   with it (#141), the Ship Wand selects one (item 366, #142), the Helm steers it (block 217, #143), the Floor Magnet
+   lets a player stand aboard (block 218, #144; the move runs in ship space, `P` stays in world terms). Next, each
+   needing the owner's yes: mobs and items against ships, block editing aboard (the magnet field is cached per ship),
+   ship-down gravity, recipes for the wand, Helm and magnet. Open rows: `p4-*` on the decisions page.
 4. The rest of Phase 3: 16-bit block ids (not now). Built: `tools/pr.sh` (#132), `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
 5. **The GPU bench in a window** is built (#67): the owner runs `node tools/bench/bench.mjs --launch --headed`.
-
-Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built on a go. It needs the owner's
-orchestrator design from their other project, which is not in this repo (asked 2026-12-10).
 
 ## Setting up another machine
 
@@ -97,6 +95,7 @@ orchestrator design from their other project, which is not in this repo (asked 2
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
+- Branch protection (2026-12-10): a ruleset requires a PR and `ci done`; `tools/land.sh` lands under it (#133).
 - The ship physics stretch's rows (`sp-*`, `tools-pr-sh-132`) were all kept and its three ideas built (2026-12-10).
 - Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
