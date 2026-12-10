@@ -73,6 +73,13 @@ function shipMoveAboard(dt){
   SHIPS.aboard={ship:s,lp:R.toShip(b,R.v3(w.x,w.y,w.z)),x:w.x,y:w.y,z:w.z,hy};
   return true;
 }
+/* a load (applySave, last): a player saved standing in a ship's field is aboard it from the first frame, so the ship carries
+   them at once and its velocity is not taken off theirs (the save keeps none: they were still against the deck) */
+function shipAboardResume(){
+  SHIPS.aboard=null;if(!SHIPS.list.length||!P||P.dead||P.ride)return;
+  const hit=shipAboardFind();if(!hit)return;
+  SHIPS.aboard={ship:hit.s,lp:hit.lp,x:P.x,y:P.y,z:P.z,hy:shipHeading(hit.s.body.q)};
+}
 /* the block d below the player's feet (updatePlayer: soul sand, ice, a trampoline): aboard and not moved since, the ship's
    own block there first, so a deck's blocks work underfoot as the ground's do; else the world's (src: srcGet's) */
 function shipFootGet(src,d){
@@ -92,4 +99,4 @@ function shipAboardSeat(){
   P.x=A.x=p.x;P.y=A.y=p.y;P.z=A.z=p.z;
   updateCamera();
 }
-VOX_EX.push({SHIP_MAG,shipMagField,shipInField,shipAboardSrc,shipAboardFind,shipMoveAboard,shipAboardSeat,shipAboardLeave,shipFootGet});
+VOX_EX.push({SHIP_MAG,shipMagField,shipInField,shipAboardSrc,shipAboardFind,shipMoveAboard,shipAboardSeat,shipAboardLeave,shipFootGet,shipAboardResume});

@@ -18,7 +18,8 @@
      the field; a ship with no magnet has none; clearing the ships ends it.
    - A save made aboard a turned ship loads with the player standing on the same place on the loaded ship's deck.
    - On the world's ground inside a landed, turned magnet ship's field, the player stands on that ground, not sunk into it.
-   - Underfoot aboard: the deck's own trampoline, soul sand and ice work as they do on the ground. */
+   - Underfoot aboard: the deck's own trampoline, soul sand and ice work as they do on the ground.
+   - A save made aboard a moving ship loads with the player aboard at once, not sliding on the deck. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -373,6 +374,25 @@ step(20);
   const hp0 = V.P.hp; put(1.5, 9, 3.5); let up = 0, landed = false;
   for (let f = 0; f < 120; f++) { step(1); if (V.SHIPS.aboard && V.P.vy > up) up = V.P.vy; if (up > 0) landed = true; }
   ok('a fall onto the deck\'s trampoline bounces (up at ' + up.toFixed(2) + '), unhurt (hp ' + hp0 + ' to ' + V.P.hp + ')', landed && up >= 9 && V.P.hp >= hp0);
+  V.shipClearAll();
+}
+
+/* 11: a save made aboard a moving ship: after the load the ship carries the player at once, and they do not slide on its deck */
+step(20);
+{ const B = V.B, rt = (o) => JSON.parse(JSON.stringify(o)), P0 = V.P, x0 = Math.floor(P0.x) - 12, z0 = Math.floor(P0.z) + 58;
+  let top = 0; for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) { let t = 75; while (t > 0 && !V.solidAt(x0 + i, t, z0 + k)) t--; top = Math.max(top, t); }
+  const y0 = top + 12;
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) V.setBlock(x0 + i, y0, z0 + k, B.PLANK_O);
+  V.setBlock(x0 + 2, y0 + 1, z0 + 2, B.SHIP_HELM); V.setBlock(x0, y0 + 1, z0, B.SHIP_MAGNET);
+  const s = V.shipLift(x0, y0, z0, x0 + 4, y0 + 1, z0 + 4).ship; s.body.q = R.qaxis(R.v3(0, 1, 0), 0.4); R.wake(s.body); step(20);
+  { const p = R.toWorld(s.body, R.v3(3.5, 2.01, 3.5)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; V.SHIPS.aboard = null; }
+  step(20); s.body.v = R.v3(8, 0, 0); R.wake(s.body); step(1);
+  const lp = (S) => R.toShip(S.body, R.v3(V.P.x, V.P.y, V.P.z)), l0 = lp(s), v0 = s.body.v.x;
+  V.applySave(rt(V.snapshot('s11')));
+  const S = V.SHIPS.list[0], vl = S.body.v.x; step(20);
+  const l1 = lp(S), d = Math.hypot(l1.x - l0.x, l1.z - l0.z);
+  ok('saved aboard a ship moving at ' + v0.toFixed(1) + ' (loaded at ' + vl.toFixed(1) + '), the player is aboard from the load and stays put on its deck (' + d.toFixed(3) + ' away, ship y ' + l1.y.toFixed(3) + ')',
+    v0 > 4 && Math.abs(vl - v0) < 1e-6 && !!V.SHIPS.aboard && V.SHIPS.aboard.ship === S && d < 0.02 && Math.abs(l1.y - 2) < 0.01);
   V.shipClearAll();
 }
 

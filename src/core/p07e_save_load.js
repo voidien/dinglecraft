@@ -249,6 +249,7 @@ function applySave(d){
     }
   }
   agRestore(d);
+  shipAboardResume();   /* a player saved aboard a ship is aboard it again (sh_magnet.js) */
 }
 async function saveToStorage(name,quiet){
   if(!playing)return false;
