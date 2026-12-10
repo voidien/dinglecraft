@@ -69,10 +69,10 @@ Each item is one PR from the latest `main`.
    alone on `main`, then turn on GitHub's auto-merge.
 3. **Void Mode** (`docs/VOID_MODE.md`): the owner answered the twelve questions and picked the height (160 blocks), the
    story and the names. Step 1 landed: the dimension table (#62) and the block source (#65). The physics spike
-   (Phase 0) is done: `docs/VOID_MODE_SPIKE.md`. The owner chose custom JS, grown first (2026-12-09):
-   performance, ship against ship, fixed and hinge joints, islands; 32 awake ships at 60 fps. Landed: typed arrays,
-   warm starting, sleep, edge contacts, split impulse (`tools/spike/stairs.mjs`), broad- and narrowphase, the world
-   step: ship against ship (#95-#109). Next: shock propagation (heavy on light sinks), joints. Then a full write-up.
+   (Phase 0, `docs/VOID_MODE_SPIKE.md`) chose custom JS, grown to what Rapier gives (2026-12-09). Done (#95-#114):
+   ship against ship, shock propagation, fixed and hinge joints, islands; 32 awake ships cost 0.2-1.4 ms a frame in
+   node. Written up in full: `docs/SHIP_PHYSICS.md`. Next, on the owner's go: Phase 4 (ships in the game), after a
+   browser speed measure.
 4. The rest of Phase 3: `tools/pr.sh` (`tools/land.sh` exists); 16-bit block ids (not now). Built: `tools/fault.mjs`
    (#81), the reviewer agent (#82) and the `new-block` skill (#87, a plain cube block; its recon is in it).
    For the orchestrator: an `npm run patchnotes` script for the fold (`package.json` is theirs, #77).
@@ -97,7 +97,7 @@ Then **Phase 4**: the orchestrator, proposed in `docs/FORK_PLAN.md` first, built
 Every open question and idea is on the Running Decisions page; answered rows leave it, the answers go into the repo.
 A row left untouched keeps its default.
 
-- Nothing open. The 21:59 UTC answers (`docs/progress/owner-answers-1209-late.md`): ships at 60 blocks/s everywhere
-  for now; #89 and #90 kept; yes to `d1209-idea-dc-seed` (built: `DC_SEED`, #104) and to `d1209-idea-seed-c0` (seed
-  `c0_smoke` once its flake is fixed).
+- The ship physics stretch (2026-12-10) left four rows, kept unless undone: `sp-flush-faces-111`, `sp-shock-112`,
+  `sp-joints-113`, `sp-islands-114` (Undo builds the cheaper "middle way" sleep).
+- Earlier answers: `docs/progress/owner-answers-1209-late.md` (seed `c0_smoke` once its flake is fixed).
 - Later: `d1209-debug-lookup` (when the debug list passes about 30 KB).
