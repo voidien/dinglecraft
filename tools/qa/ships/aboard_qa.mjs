@@ -56,8 +56,8 @@ if(!mk.ship){C.close();process.exit(1);}
 const put=(g,yawOff,pitch)=>C.ev(`const V=__vox,R=V.SHP_RIGID,b=__aq.s.body,p=R.toWorld(b,R.v3(${g.join(',')})),P=V.P;P.x=p.x;P.y=p.y;P.z=p.z;P.vx=P.vy=P.vz=0;
   P.yaw=V.shipHeading(b.q)+(${yawOff});P.pitch=${pitch};V.SHIPS.aboard=null;__aq.stp(30);return __aq.st();`);
 const near=(a,b,e)=>a.every((v,i)=>Math.abs(v-b[i])<e);
-const s1=await put([3.5,1.01,5.5],0,-0.35);await shot('og_deck_helm');
-check('put on the deck, the player stands on it, aboard (ship y 1)',s1.aboard&&s1.on&&near(s1.l,[3.5,1,5.5],1e-3),s1);
+const s1=await put([3.5,2.01,5.5],0,-0.35);await shot('og_deck_helm');
+check('put on the deck, the player stands on it, aboard (ship y 2: the grid starts at layer 1)',s1.aboard&&s1.on&&near(s1.l,[3.5,2,5.5],1e-3),s1);
 const s2=await C.ev(`const R=__vox.SHP_RIGID,b=__aq.s.body;b.x=R.v3(b.x.x,b.x.y+8,b.x.z);R.wake(b);__aq.stp(1);return __aq.st();`);await shot('og_lifted_8');
 check('the ship moved 8 up: the player went with it, keeping their place aboard',s2.aboard&&Math.abs(s2.y-s1.y-8)<0.05&&near(s2.l,s1.l,0.02),{dy:+(s2.y-s1.y).toFixed(3),l:s2.l});
 const s3=await C.ev(`const R=__vox.SHP_RIGID,b=__aq.s.body;b.q=R.qaxis(R.v3(0,1,0),0.8);R.wake(b);__aq.stp(1);return __aq.st();`);await shot('og_turned');
@@ -65,9 +65,9 @@ check('the ship turned: the player turned with it and kept their place aboard',s
 const s4=await C.ev(`__aq.stp(120);return __aq.st();`);
 check('120 frames later they are still aboard, standing at the same place',s4.aboard&&s4.on&&near(s4.l,s3.l,0.02),s4);
 const views=async pack=>{
-  const a=await put([3.5,1.01,5.5],Math.PI/2,-0.75),pa=await C.ev('return __aq.pic()');await shot(pack+'_magnet_beside');
-  const b=await put([6.5,4.01,0.5],Math.atan2(3,-5),-0.6),pb=await C.ev('return __aq.pic()');await shot(pack+'_deck_from_pillar');
-  check(pack+': beside a magnet and on a pillar top, aboard, and both pictures render',a.aboard&&a.on&&b.aboard&&b.on&&near(b.l,[6.5,4,0.5],1e-3)&&pa.sd>5&&pb.sd>5&&pa.mean>10&&pb.mean>10,{pa,pb,lb:b.l});};
+  const a=await put([3.5,2.01,5.5],Math.PI/2,-0.75),pa=await C.ev('return __aq.pic()');await shot(pack+'_magnet_beside');
+  const b=await put([6.5,5.01,0.5],Math.atan2(3,-5),-0.6),pb=await C.ev('return __aq.pic()');await shot(pack+'_deck_from_pillar');
+  check(pack+': beside a magnet and on a pillar top, aboard, and both pictures render',a.aboard&&a.on&&b.aboard&&b.on&&near(b.l,[6.5,5,0.5],1e-3)&&pa.sd>5&&pb.sd>5&&pa.mean>10&&pb.mean>10,{pa,pb,lb:b.l});};
 await views('og');
 if(DO_HR){
   const hr=await C.ev(`await __vox.setQuality(1);const ok=await __vox.setPack('hr');__aq.stp(30);return {ok,tp:__vox.getTP()};`);
