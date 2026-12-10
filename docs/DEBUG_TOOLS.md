@@ -75,6 +75,11 @@ a run. Browser tools are muted and need your own Chrome and server (`docs/QA.md`
 - Hyperreal: `p7_boss_hr.js` (contact sheets), `p7_perf.js` (draw calls and CPU), `p7_pg_parity.js` (OG to Hyperreal and
   back). `p2_sheet.py`: contact sheets from a rig's `index.json`.
 
+### Ships (`tools/qa/ships/`)
+
+- `aboard_qa.mjs`: standing aboard a ship (the Helm, the Floor Magnet): a magnet ship lifted, moved and turned with the
+  player on its deck, frame-by-frame checks that they stay aboard, and views in OG and Hyperreal.
+
 ### Texture packs (`tools/qa/texpacks/`)
 
 - `og_parity.js`: OG parity round trips in the page. `photo_rig.js`: the showcase contact sheet. `tB_browser.js`: the
