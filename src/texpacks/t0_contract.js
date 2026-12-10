@@ -73,19 +73,22 @@ function tpHand(){if(typeof handG!=='undefined'&&handG&&(handKind===-1||handKind
 async function setPack(id,opt){opt=opt||{};id=id==='hr'?'hr':'og';
   if(TP.busy){if(TP.want)TP.want[2](false);return new Promise(res=>{TP.want=[id,opt,res];});}
   if(id===TP.id&&(id==='hr')===TP.hr&&!opt.only)return true;     /* no-op: loadSettings runs repeatedly */
-  TP.busy=true;
+  TP.busy=true;TP.going=id;
   try{if(id==='hr'){if(TP.hr)tpDisable();await tpEnable(opt);}else tpDisable();}
   catch(err){console.warn('[TP]',err);try{tpDisable();}catch(e){console.warn('[TP]',e);}
     if(id==='hr')tpNote('Hyperreal could not start: staying on OG',opt.quiet);}
-  TP.busy=false;
+  TP.busy=false;TP.going=null;
   if(typeof syncSetUI==='function')syncSetUI();
   if(TP.want){const w=TP.want;TP.want=null;w[2](await setPack(w[0],w[1]));}
   else if(TP.hr&&(TP.q<0?tpAutoQ():TP.q)!==TP.qr)await setQuality(TP.q);   /* a tier change that arrived while busy */
   return TP.id===id;}
 /* the Hyperreal cast setting (off by default): live, it re-runs Hyperreal with or without the cast */
 TP.cast=false;
-async function tpSetCast(on){TP.cast=!!on;if(!TP.hr&&!(TP.busy&&TP.want&&TP.want[0]==='hr'))return true;
-  return setPack('hr',{only:TP.mods.map(m=>m.name).filter(n=>TP.cast||n!=='ents'),quiet:true});}
+async function tpSetCast(on){TP.cast=!!on;
+  const goal=TP.want?TP.want[0]:(TP.busy&&TP.going)?TP.going:TP.id;      /* where the pack is headed, a queued or running switch included */
+  if(goal!=='hr')return true;                                            /* OG, or on its way there: the flag is enough */
+  const base=TP.base&&TP.base.length?TP.base:TP.mods.map(m=>m.name).filter(n=>n!=='ents');   /* the rest, as last live */
+  return setPack('hr',{only:TP.cast?base.concat('ents'):base,quiet:true});}
 async function tpEnable(opt){
   if(!renderer||!scene){tpNote('Hyperreal needs a running game',true);return false;}
   /* the Hyperreal cast (module 'ents': the mobs, the AI players, Dan in third person, the fist) is a setting, off by default
@@ -99,7 +102,7 @@ async function tpEnable(opt){
   for(const m of use)if(m.prepare)await m.prepare(TP.qr,opt.progress||null);
   TP.ogR=tpSnapR();TP.ogF=tpSnapF();const xr=XR.on;if(xr){XR.on=false;xrayApply();}
   TP.live=[];
-  try{for(const m of use){TP.live.push(m);m._tpErr=0;m.enable(TP.qr);}TP.hr=true;TP.id='hr';}
+  try{for(const m of use){TP.live.push(m);m._tpErr=0;m.enable(TP.qr);}TP.hr=true;TP.id='hr';TP.base=use.map(m=>m.name).filter(n=>n!=='ents');}
   finally{if(xr){XR.on=true;xrayApply();}}
   tpHand();
   try{TP.warm(scene);}catch(e){console.warn('[TP] warm',e);}

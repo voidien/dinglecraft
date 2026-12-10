@@ -1,1 +1,1 @@
-- HYPERREAL, NOW WITH OPTIONAL CAST: Hyperreal gives you the shiny blocks and the dramatic light, and leaves the mobs, the AI players, third-person you and your famous fist in honest pixels. Want the full cursed PBR experience back? Settings, Hyperreal Cast: On.
+- HYPERREAL, NOW WITH OPTIONAL CAST: Hyperreal gives you the shiny blocks and the dramatic light, and leaves the mobs, the AI players, the Puppet Purgatory cast, Malgorath, third-person you and your famous fist in honest pixels. Want the full cursed PBR experience back? Settings, Hyperreal Cast: On.

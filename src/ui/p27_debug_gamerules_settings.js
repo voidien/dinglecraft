@@ -161,8 +161,9 @@ async function loadSettings(){
       if(s.sh!==undefined)setShaders(!!s.sh);
       if(s.plk!==undefined)setLock(!!s.plk);
       if(s.tq!==undefined)TP.q=s.tq|0;
-      if(!!s.tc!==TP.cast&&typeof tpSetCast==='function')tpSetCast(!!s.tc);   /* the Hyperreal cast: off unless saved on */
-      if(s.tp&&s.tp!==TP.id)setPack(s.tp,{quiet:true});
+      const tc=!!s.tc;                                     /* the Hyperreal cast: off unless saved on; set before the pack */
+      if(s.tp&&s.tp!==TP.id){TP.cast=tc;setPack(s.tp,{quiet:true});}
+      else if(tc!==TP.cast&&typeof tpSetCast==='function')tpSetCast(tc);
       if(s.fov)FOVB=clamp(s.fov|0,50,110);
       if(s.ms)MSENS=clamp(+s.ms,0.1,3);
       if(s.pn&&pnValid(pnClean(s.pn))){PNAME=pnClean(s.pn);PNAME_SET=true;}

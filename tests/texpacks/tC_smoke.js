@@ -248,7 +248,24 @@ boot.run(async()=>{
       ok('settings with tc 0 load with the cast off',T().cast===false);
       delete sv.tc;await V.tpSetCast(true);await global.storage.set('vox_settings',JSON.stringify(sv));await V.loadSettings();
       ok('settings saved before the switch (no tc) load with it off',T().cast===false);
-    }finally{for(const m of req)m.required=true;MODS.splice(MODS.findIndex(m=>m.name==='tcrest'),1);await V.tpSetCast(false);}
+      /* the busy window: a module whose prepare waits on a gate holds a switch half-way */
+      let gate=null;const hold=()=>{let r;gate={p:new Promise(x=>r=x)};gate.r=r;};
+      const spin=async n=>{for(let i=0;i<n;i++)await new Promise(r=>setImmediate(r));};
+      const rel=async()=>{const g=gate;gate=null;g.r();await spin(60);};
+      V.tpRegister({name:'tcslow',order:6,async prepare(){if(gate)await gate.p;},enable(){},disable(){}});
+      await V.tpSetCast(false);await V.setPack('hr');
+      hold();const pOn=V.tpSetCast(true);await spin(5);
+      const midA=T();const pOff=V.tpSetCast(false);await rel();await pOn;await pOff;await spin(10);
+      ok('a second click while the first reload is loading wins: the cast ends off ('+live()+')',midA.busy&&T().cast===false&&live()==='tcrest,tcslow'&&V.getHRE().on===false);
+      hold();const pq=V.setQuality(T().qr===1?2:1);await spin(5);
+      const pOG=V.setPack('og');const pC=V.tpSetCast(true);await rel();const rOG=await pOG;await pC;await pq;await spin(10);
+      ok('a click while a switch to OG waits in the queue keeps that switch (OG, the flag set)',rOG===true&&T().id==='og'&&T().cast===true);
+      await V.tpSetCast(false);
+      {const s2=JSON.parse((await global.storage.get('vox_settings')).value);s2.tp='hr';s2.tc=1;await global.storage.set('vox_settings',JSON.stringify(s2));
+        await V.loadSettings();for(let i=0;i<200&&T().busy;i++)await spin(5);
+        ok('settings with tp hr and tc 1 boot into Hyperreal with the cast',T().id==='hr'&&T().cast===true&&live().includes('ents')&&V.getHRE().on===true);
+        s2.tp='og';s2.tc=0;await global.storage.set('vox_settings',JSON.stringify(s2));await V.setPack('og');}
+    }finally{for(const m of req)m.required=true;for(const n of ['tcrest','tcslow']){const i=MODS.findIndex(m=>m.name===n);if(i>=0)MODS.splice(i,1);}await V.tpSetCast(false);}
     ok('OG again',V.getTP().id==='og'&&hrMeshesInScene()===0);}
 
   /* ---- a cast bug never stops the game loop: OG bodies come back, Hyperreal stays live ---- */

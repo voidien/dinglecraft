@@ -29,7 +29,7 @@ await new Promise(r=>ws.onopen=r);
 const send=(method,params)=>new Promise(r=>{const i=++id;pend.set(i,r);ws.send(JSON.stringify({id:i,method,params:params||{}}));});
 await send('Runtime.enable');await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
-const MUTE=`try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}s.snd=0;${o.hr?'':"s.tp='og';"}localStorage.setItem(k,JSON.stringify(s));}catch(e){}`;
+const MUTE=`try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}s.snd=0;${o.hr?'':"s.tp='og';"}if(s.tc===undefined)s.tc=1;localStorage.setItem(k,JSON.stringify(s));}catch(e){}`;
 const SEED=o.seed!=null?`(function(){let a=${o.seed|0};Math.random=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};})();`:'';
 await send('Page.addScriptToEvaluateOnNewDocument',{source:SEED+MUTE+(o.manual?'window.requestAnimationFrame=function(){return 0;};':'')});
 if(url&&url!=='-'){await send('Page.navigate',{url});

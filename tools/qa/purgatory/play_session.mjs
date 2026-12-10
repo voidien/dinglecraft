@@ -21,7 +21,7 @@ const send=(method,params)=>new Promise(r=>{const i=++id;pend.set(i,r);ws.send(J
 await send('Runtime.enable');await send('Page.enable');
 await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});   /* SimpleHTTP sends no Cache-Control: never test a stale build or pilot */
 await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
-await send('Page.addScriptToEvaluateOnNewDocument',{source:"try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}s.snd=0;s.tp='og';localStorage.setItem(k,JSON.stringify(s));}catch(e){}"+
+await send('Page.addScriptToEvaluateOnNewDocument',{source:"try{const k='vx_vox_settings';let s={};try{s=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}s.snd=0;s.tp='og';if(s.tc===undefined)s.tc=1;localStorage.setItem(k,JSON.stringify(s));}catch(e){}"+
   "window.__DINGLE_BRAIN={url:'http://127.0.0.1:9',token:null};window.requestAnimationFrame=function(){return 0;};"+
   /* a seeded Math.random from the first line of the page: the session is reproducible */
   "(function(){let s="+(+opt('seed','1337')>>>0)+";Math.random=function(){s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};})();"});
