@@ -4,7 +4,7 @@ function grFromCreate(){
   const on=id=>{const e=$(id);return !!(e&&e.checked);};
   if(!$('tr_keepInv'))return;
   GR.keepInv=on('tr_keepInv');GR.mobGrief=on('tr_mobGrief');GR.mobSpawn=!on('tr_peaceful');GR.fireTick=on('tr_fireTick');
-  GR.snail=on('tr_snail');GR.ghosts=on('tr_ghosts');GR.others=on('tr_others');GR.fbOK=on('tr_fbOK');GR.store=on('tr_store');GR.powers=on('tr_powers');GR.cheats=on('tr_cheats');
+  GR.snail=on('tr_snail');GR.ghosts=on('tr_ghosts');GR.others=on('tr_others');GR.stageDoor=on('tr_stageDoor');GR.fbOK=on('tr_fbOK');GR.store=on('tr_store');GR.powers=on('tr_powers');GR.cheats=on('tr_cheats');
   if(!GR.snail&&typeof SNL!=='undefined'&&SNL){removeEnt(SNL);SNL=null;}
   grApplyUI();
 }

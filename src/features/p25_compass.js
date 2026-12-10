@@ -71,6 +71,7 @@ function renderCmp(){
   if(!list)return;
   let h='';
   for(const def of CMP_DEFS){
+    if(def.hide&&def.hide())continue;
     const r=cmpFind(def.k);
     const where=r&&r.ok?(Math.round(r.d)+'m '+cmpDir(r.x-P.x,r.z-P.z)):'none within ~2km';
     const sel=P.cmpT===def.k;

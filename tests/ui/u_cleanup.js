@@ -6,7 +6,10 @@
    3 Jump scares: the slider stays as an opt-in; a world saved before the cleanup (no jscV in its rules) loads with it at 0, once,
      through applySave and through the Load World rules editor (tgrOpen, tgrSave), and a slider raised after that stays raised.
    4 The Snail keeps his touch but spares ship parts: walled in by Helms or Floor Magnets he cannot dig through, while the
-     same wall of stone goes (the control). */
+     same wall of stone goes (the control).
+   5 The Stage Door: a game rule, on in GR_DEF for old worlds, unticked on Create New World. Off, the 10-minute clock
+     stamps no door, tuning the compass stamps none and the compass does not offer one; a door already standing stays and
+     is still listed, and a world saved inside Puppet Purgatory loads inside, so the run finishes. */
 'use strict';
 const boot=require('../lib/c_boot.js'),{ok,skip}=boot;
 const fs=require('fs'),path=require('path');
@@ -101,6 +104,31 @@ boot.run(async()=>{
       ok('a wall of Helms stays whole, and he stays behind it ('+hm.left+' of 9)',hm.left===9&&hm.sx>4);
       ok('a wall of Floor Magnets stays whole ('+mg.left+' of 9)',mg.left===9&&mg.sx>4);}
     GR.snail=false;GR.god=false;for(const e of V.entities)if(e.t==='esnail')V.removeEnt(e);}
+
+  /* ===== 5. the Stage Door ===== */
+  {const C=V.pgCore?V.pgCore():null,MP=()=>V.getMP();
+    ok('GR_DEF has the Stage Door on, so old worlds keep it',V.GR_DEF().stageDoor===true);
+    ok('Create New World has a The Stage Door box, unticked',/<input id="tr_stageDoor" type="checkbox">/.test(HH));
+    {const b=el('tr_stageDoor');if(b){GR.stageDoor=true;b.checked=false;V.grFromCreate();ok('Create New World with the box unticked turns it off',GR.stageDoor===false);}}
+    if(!C||!V.mpSetPlayT)skip('the Stage Door rule','Puppet Purgatory is not in this boot');
+    else{
+      V.startNewWorld('cleanup5','1337','s');Object.assign(GR,{mobSpawn:false,snail:false,jsc:0,ghosts:false,others:false,stageDoor:false});step(60);
+      const row=()=>C.CMP_DEFS.find(d=>d.k==='pdoor');
+      ok('a new world has no door yet',MP().door===null);
+      V.mpSetPlayT(600);step(3);
+      ok('off: ten minutes of play stamp no door',MP().door===null);
+      V.cmpSelect('pdoor');step(1);
+      ok('off: tuning the compass to the Stage Door stamps none',MP().door===null);
+      ok('off with no door: the compass does not offer it',!!row()&&row().hide()===true);
+      V.openCmp();C.renderCmp();const html=(el('cmplist')||{}).innerHTML||'';C.closeCmp();
+      ok('the compass list leaves it out',html.length>0&&!/Stage Door/.test(html)&&/Alien Village/.test(html));
+      GR.stageDoor=true;step(3);
+      ok('on: the waiting clock stamps the door (the control)',!!MP().door);
+      const d0=MP().door;GR.stageDoor=false;step(30);
+      ok('off with a door standing: it stays, and the compass still lists it',MP().door===d0&&V.getBlock(d0.x,d0.y,d0.z)===V.B.PG_DOOR&&row().hide()===false);
+      const din=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_purg_inside.json'),'utf8'));din.gr=Object.assign({},din.gr,{stageDoor:false});
+      V.applySave(din);Object.assign(GR,{mobSpawn:false,snail:false});step(30);
+      ok('a world saved inside Puppet Purgatory with the rule off loads inside: the run finishes',V.getDim()==='puppet'&&GR.stageDoor===false);}}
 
   {const d=JSON.parse(fs.readFileSync(path.join(FIX,'saves','v69_over.json'),'utf8'));GR.others=false;V.applySave(d);GR.mobSpawn=false;GR.snail=false;step(30);
     ok('a world saved by the shipped 6.9 loads with The Others on',GR.others===true);}

@@ -2,7 +2,7 @@
 /* PART 27 — DEBUG MENU, GAMERULES & SETTINGS MEMORY  (2.3.1)            */
 /* ===================================================================== */
 function GR_DEF(){return {keepInv:false,god:false,mobGrief:true,mobSpawn:true,
-  dayCycle:true,fireTick:true,fallDmg:true,snail:true,jsc:0,instaKill:false,freezeMobs:false,ghosts:true,others:true,jscV:1,bots:false,botPvP:true,botGrief:true,botPurg:true,fbOK:true,store:true,powers:true,cheats:true};}
+  dayCycle:true,fireTick:true,fallDmg:true,snail:true,jsc:0,instaKill:false,freezeMobs:false,ghosts:true,others:true,stageDoor:true,jscV:1,bots:false,botPvP:true,botGrief:true,botPurg:true,fbOK:true,store:true,powers:true,cheats:true};}
 const GR=GR_DEF();
 /* a saved world's rules over the defaults. Jump scares are opt-in (the 2026-12 cleanup): a world saved before then has no
    jscV and loads with the slider at 0, once; its next save carries jscV, so a slider raised after that stays raised */
@@ -20,6 +20,7 @@ const GR_LABELS=[
   ['instaKill','Instant Kill',              'Any hit you land kills a mob outright \u2014 guns, blades, tools, all of it.'],
   ['freezeMobs','Freeze All Mobs',          'Every mob stops where it stands \u2014 no moving, no attacking \u2014 until you turn this off.'],
   ['ghosts',  'Guilt Ghosts',              'Slain mobs sometimes return to guilt-trip you. Off keeps them away for good.'],
+  ['stageDoor','The Stage Door',           'After 10 minutes of play a door to Puppet Purgatory turns up. Off: no new door; one already standing still opens, and a run inside finishes.'],
   ['others',  'The Others',                'Torches that go out at night, someone underground who looks like you, notes nobody wrote. Off ends them now.'],
   ['bots',    'AI Players',                'BunkerBrad, xx_lilcreepah_xx and honeybee_mc live in this world. Off makes them log out.'],
   ['botPvP',  'AI Player PvP',             'The AI players can fight you and each other.'],
