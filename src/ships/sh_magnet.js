@@ -3,8 +3,9 @@
    gravity plate block, the Floor Magnet, whose field switches the player into ship coordinates. Block 218 (B.SHIP_MAGNET).
    A ship with at least one Floor Magnet aboard has a field: its blocks' box, SHIP_MAG.pad blocks wider on each side and
    SHIP_MAG.above blocks taller (one block below). While the player stands in it, their move (updatePlayer, one line) is
-   made in ship space with the game's own moveBody against the ship's grid, the world showing through every cell the grid
-   leaves empty, and after the ships move (shipTick) the player keeps their place in ship space and turns with the ship.
+   made in two passes of the game's own moveBody: in ship space against the ship's grid, then that move in world space
+   against the world's blocks (so the ground beside a turned ship is the world's own). After the ships move (shipTick)
+   the player keeps their place in ship space and turns with the ship.
    Their velocity in the field is their own, the ship's taken off on the way in and given back on the way out. A pilot can
    let go of the Helm anywhere over a ship with a Floor Magnet. No recipe yet: creative only. Its two tiles register at
    boot after the Helm's (shipTiles), seeded by name. */
@@ -31,13 +32,11 @@ function shipMagField(s){
 }
 function shipYawStep(a,b){let d=b-a;d-=Math.round(d/(Math.PI*2))*Math.PI*2;return d;}
 function shipInField(f,p){return p.x>=f.lo[0]&&p.x<=f.hi[0]&&p.y>=f.lo[1]&&p.y<=f.hi[1]&&p.z>=f.lo[2]&&p.z<=f.hi[2];}
-/* the source the player moves against aboard, in ship space: the ship's own block in a cell, else the world's block there */
+/* the source of the move's first pass aboard, in ship space: the ship's own blocks only (the world has its own pass) */
 function shipAboardSrc(s){
   if(s.asrc)return s.asrc;
-  const R=SHP_RIGID,g=s.grid;
-  return s.asrc={get:(x,y,z)=>{const id=g.get(x,y,z);if(id!==B.AIR)return id;
-    const p=R.toWorld(s.body,R.v3(x+0.5,y+0.5,z+0.5));return getBlock(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z));},
-    set:()=>{},chunk:()=>null};
+  const g=s.grid;
+  return s.asrc={get:(x,y,z)=>g.get(x,y,z),set:()=>{},chunk:()=>null};
 }
 /* the ship whose field holds the player (the one they are aboard first), with their place in its grid: aboard and not moved
    by anything else since, their place is the one kept (so a ship set somewhere between frames still carries them) */
@@ -59,12 +58,19 @@ function shipMoveAboard(dt){
   const hy=shipHeading(b.q),A=SHIPS.aboard;
   if(!A||A.ship!==s){shipAboardLeave();P.vx-=b.v.x;P.vy-=b.v.y;P.vz-=b.v.z;}
   else P.yaw+=shipYawStep(A.hy,hy);   /* a turn the seat has not seen yet (the ship set between frames) */
-  const qi={w:b.q.w,x:-b.q.x,y:-b.q.y,z:-b.q.z},v=R.qrot(qi,R.v3(P.vx,P.vy,P.vz));
+  const qi={w:b.q.w,x:-b.q.x,y:-b.q.y,z:-b.q.z},v=R.qrot(qi,R.v3(P.vx,P.vy,P.vz)),p0=R.toWorld(b,hit.lp);
+  /* pass 1, ship space: the ship's own blocks. Sneaking holds the player on whichever they stand on: the ship (here) or
+     the world (pass 2) */
   const e={x:hit.lp.x,y:hit.lp.y,z:hit.lp.z,hw:P.hw,h:P.h,vx:v.x,vy:v.y,vz:v.z,onGround:P.onGround,bsrc:shipAboardSrc(s)};
-  moveBody(e,v.x*dt,v.y*dt,v.z*dt,P.sneak);
-  const w=R.qrot(b.q,R.v3(e.vx,e.vy,e.vz)),p=R.toWorld(b,R.v3(e.x,e.y,e.z));
-  P.x=p.x;P.y=p.y;P.z=p.z;P.vx=w.x;P.vy=w.y;P.vz=w.z;P.onGround=e.onGround;
-  SHIPS.aboard={ship:s,lp:R.v3(e.x,e.y,e.z),x:p.x,y:p.y,z:p.z,hy};
+  const w={x:p0.x,y:p0.y,z:p0.z,hw:P.hw,h:P.h,vx:0,vy:0,vz:0,onGround:P.onGround};
+  const onShip=supported(e),onWorld=supported(w);
+  moveBody(e,v.x*dt,v.y*dt,v.z*dt,P.sneak&&!onWorld);
+  /* pass 2, world space: that move against the world's blocks */
+  const d=R.qrot(b.q,R.v3(e.x-hit.lp.x,e.y-hit.lp.y,e.z-hit.lp.z)),wv=R.qrot(b.q,R.v3(e.vx,e.vy,e.vz));
+  w.vx=wv.x;w.vy=wv.y;w.vz=wv.z;
+  moveBody(w,d.x,d.y,d.z,P.sneak&&!onShip);
+  P.x=w.x;P.y=w.y;P.z=w.z;P.vx=w.vx;P.vy=w.vy;P.vz=w.vz;P.onGround=e.onGround||w.onGround;
+  SHIPS.aboard={ship:s,lp:R.toShip(b,R.v3(w.x,w.y,w.z)),x:w.x,y:w.y,z:w.z,hy};
   return true;
 }
 /* after the ships move: the player aboard keeps their place in ship space and turns with the ship. Anything else that

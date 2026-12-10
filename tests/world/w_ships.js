@@ -16,7 +16,8 @@
    - The Floor Magnet (sh_magnet.js): block 218 and its boot tiles; its ship's field; the player stands on the deck, is
      stopped by a block aboard, moves and turns with the ship, lets go of the Helm in the air, falls off the edge and out of
      the field; a ship with no magnet has none; clearing the ships ends it.
-   - A save made aboard a turned ship loads with the player standing on the same place on the loaded ship's deck. */
+   - A save made aboard a turned ship loads with the player standing on the same place on the loaded ship's deck.
+   - On the world's ground inside a landed, turned magnet ship's field, the player stands on that ground, not sunk into it. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -312,6 +313,41 @@ step(20);
   V.applySave(rt(V.snapshot('s8'))); step(60);
   const h1 = here(), d = Math.hypot(h1.l.x - h0.l.x, h1.l.y - h0.l.y, h1.l.z - h0.l.z);  ok('after the save loads, the player stands on the loaded ship at the same place (' + d.toFixed(4) + ' away), the same height, unhurt',
     V.SHIPS.list.length === 1 && h1.S !== s && !!h1.a && h1.a.ship === h1.S && V.P.onGround && d < 0.02 && Math.abs(h1.y - h0.y) < 0.02 && V.P.hp >= hp0);
+  V.shipClearAll();
+}
+
+/* 9: the ground beside a ship: standing on the world's ground inside a landed, turned magnet ship's field, the player stands on
+   that ground (the world's blocks collide in world space, not through the ship's grid) */
+step(20);
+{ const B = V.B, P0 = V.P, x0 = Math.floor(P0.x) - 12, z0 = Math.floor(P0.z) + 30;
+  let top = 0; for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) { let t = 75; while (t > 0 && !V.solidAt(x0 + i, t, z0 + k)) t--; top = Math.max(top, t); }
+  const y0 = top + 4;
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) V.setBlock(x0 + i, y0, z0 + k, B.STONE);
+  V.setBlock(x0, y0 + 1, z0, B.SHIP_MAGNET);
+  const s = V.shipLift(x0, y0, z0, x0 + 4, y0 + 1, z0 + 4).ship;
+  s.body.q = R.qaxis(R.v3(0, 1, 0), 0.5); R.wake(s.body);
+  let fr = 0; for (; fr < 600 && !(s.body.asleep && fr > 30); fr++) step(1);
+  const res = [];
+  for (const g of [[-1.0, 2.5], [2.5, -1.2], [2.5, 6.3], [6.2, 2.5], [-1.3, -1.3]]) {
+    const p = R.toWorld(s.body, R.v3(g[0], 3.5, g[1])), P = V.P;
+    let t = 75; while (t > 0 && !V.solidAt(Math.floor(p.x), t, Math.floor(p.z))) t--;
+    P.x = p.x; P.z = p.z; P.y = t + 3; P.vx = P.vy = P.vz = 0; V.SHIPS.aboard = null; step(60);
+    let g0 = 0; for (const dx of [-P.hw, P.hw]) for (const dz of [-P.hw, P.hw]) { let u = Math.floor(P.y + 0.5); while (u > 0 && !V.solidAt(Math.floor(P.x + dx), u, Math.floor(P.z + dz))) u--; g0 = Math.max(g0, u + 1); }
+    res.push({ g: g.join(','), a: !!V.SHIPS.aboard, on: P.onGround, d: +(P.y - g0).toFixed(3) });
+  }
+  const inF = res.filter((r) => r.a);
+  ok('beside a landed, turned magnet ship (' + fr + ' frames to land), on the ground in its field the player stands on that ground, not in it: ' + JSON.stringify(res),
+    s.body.asleep && inF.length >= 3 && res.every((r) => r.on && r.d > -0.002 && r.d < 0.01));
+  /* sneaking to the edge of a hovering Helm ship's deck, nothing below: the ship's pass holds them on it */
+  const xh = x0 + 12;
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) V.setBlock(xh + i, y0 + 8, z0 + k, B.STONE);
+  V.setBlock(xh + 2, y0 + 9, z0 + 2, B.SHIP_HELM); V.setBlock(xh, y0 + 9, z0, B.SHIP_MAGNET);
+  const sh = V.shipLift(xh, y0 + 8, z0, xh + 4, y0 + 9, z0 + 4).ship; sh.body.q = R.qaxis(R.v3(0, 1, 0), 0.5); R.wake(sh.body); step(20);
+  { const p = R.toWorld(sh.body, R.v3(2.5, 2.01, 3.8)), P = V.P, K = V.KEY; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; P.yaw = V.shipHeading(sh.body.q) + Math.PI; V.SHIPS.aboard = null; step(20);
+    K.ShiftLeft = true; step(3); K.KeyW = true; step(60); K.KeyW = false; K.ShiftLeft = false; step(3);
+    const l = R.toShip(sh.body, R.v3(P.x, P.y, P.z));
+    ok('sneaking to the edge of a hovering ship\'s deck, the player stops there, still on the deck (ship z ' + l.z.toFixed(3) + ', y ' + l.y.toFixed(3) + ')',
+      !!V.SHIPS.aboard && V.SHIPS.aboard.ship === sh && P.onGround && Math.abs(l.y - 2) < 0.01 && l.z > 5 && l.z < 5.31); }
   V.shipClearAll();
 }
 

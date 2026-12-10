@@ -1029,12 +1029,14 @@ when an explosion reaches it, and when its own blocks change. Waking one wakes i
 the ship's block source keeps their feet on the deck through turns, pitch and bobbing (the Floor Magnet's field,
 `d1209-vm-gravity-aboard`). Stepping on and off a ship converts with `toShip` and `toWorld`. Done (the Floor Magnet,
 block 218, `src/ships/sh_magnet.js`): a ship holding one has a field, its blocks' box 2 wider each side, 3 taller and
-1 below. In it the player's move (`updatePlayer`, one call) is the game's `moveBody` in ship space, against a source
-that gives the ship's block in a cell and the world's block at the cell's centre elsewhere; after the ships step,
+1 below. In it the player's move (`updatePlayer`, one call) is the game's `moveBody` twice: in ship space against the
+ship's own blocks, then that move in world space against the world's blocks (#149; sampling the world at the ship's
+cell centres had sunk a player up to half a block into the ground beside a turned ship). Sneaking holds them on
+whichever of the two they stand on. After the ships step,
 `shipAboardSeat` puts the player back at their place in ship space and turns their yaw with the ship's heading. Their
 velocity in the field is relative to the ship (its velocity is taken off on the way in and given back on the way out).
-Gravity stays the world's (ship-down only for an upright ship, which a Helm keeps), and the world itself does not
-collide inside the field beyond those sampled cells.
+Gravity stays the world's (ship-down only for an upright ship, which a Helm keeps): on a ship that came to rest tilted
+(one without a Helm), the deck is a slope.
 
 **Speed.** 60 blocks/s everywhere for now: 1 block a frame, 4 substeps for a ship flying straight, well inside the 8
 blocks a frame the substeps guard and the chunk loader's 116 blocks/s at 30 fps (node). A cap per dimension follows a
