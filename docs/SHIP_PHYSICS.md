@@ -4,7 +4,7 @@ This is the full write-up the owner asked for once the custom body was finished 
 how it works and why, the solver's maths, each step's measurements before and after, the limits, the tuning knobs,
 testing and debugging, and how it joins the game in Phase 4). It describes the code on `main` after #114.
 
-**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (53 checks, quick tier). Nothing
+**Status.** A headless bench under `tools/spike/`, tested by `tests/repo/r_spike.js` (54 checks, quick tier). Nothing
 here is in `src/` or the build yet: ships, and this body with them, come into the game in Phase 4 (section 14).
 
 **The owner's calls that shaped it** (all 2026-12-09 to 2026-12-10, recorded in `docs/VOID_MODE.md` and the project
@@ -48,7 +48,7 @@ blocks a second, masses in voxels (each voxel weighs 1), gravity is -20 blocks/s
 | `tools/spike/joints.mjs` | `fixed`, `hinge` (limits, velocity motor); `jointsPrep`, `jointsSplit`, `jointsSolve`, called by the world step | 14 KB |
 | `tools/spike/ship.mjs` | the game-booted bench: drops, rams, free flight, the player aboard, a 32-skiff fleet, chunk cost; on the custom body and, if installed, Rapier | 16 KB |
 | `tools/spike/stairs.mjs` | random cube drops onto toy staircases, custom against Rapier from the same starts | 5 KB |
-| `tests/repo/r_spike.js` | 53 checks on toy worlds, no boot | 30 KB |
+| `tests/repo/r_spike.js` | 54 checks on toy worlds, no boot | 32 KB |
 
 The sizes are of the commented source; the four modules the game would carry come to about 66 KB before any
 minification, against Rapier's 4.3 MB.
@@ -223,15 +223,23 @@ where vn0 is the normal speed before the solve. e is 0 by default.
 ### 5.3 Friction
 
 Two fixed tangents per contact: t1 = n × up (or n × east when n is nearly vertical), normalised, and t2 = n × t1. Each
-has its own effective mass and accumulated impulse, solved like the normal row with target 0 and clamped to
-`|J_t| ≤ μ J_n` with the normal impulse of this iteration. That is box friction (a square, not a cone: up to √2 μ
-diagonally), the usual simplification. μ is 0.5.
+has its own accumulated impulse. Friction is a cone (#121, `opts.cone`, on by default): the two are solved together, as
+one 2×2 system with the effective masses along t1 and t2 and the cross term k12 (an impulse along t1 moves the point
+along t2 through the ship's turn), for the change that brings the tangent speed to 0; then the pair is kept within
+`|(J_t1, J_t2)| ≤ μ J_n` as one vector, with the normal impulse of this iteration. That is how Rapier does it. μ is 0.5.
+
+Before #121 each tangent was solved and clamped on its own (box friction, `cone: false`): a square, up to √2 μ along a
+diagonal. A 3-cube pushed at 6 blocks/s on flat ground stopped in 1.75 blocks along an axis but 1.26 along a diagonal,
+and a slide at 22.5° came out at 10°, turned towards the nearer tangent. In the cone it stops in 1.75 to 1.79 in every
+direction (1.80 in theory, v²/2μg) and keeps its heading to within 1.2°. Solving the two tangents from the same speed
+without the cross term (Jacobi) or one after the other and then clamping the pair both left a slow creep: a ship in a
+pile sliding at 0.06 blocks/s for a thousand frames, a pile awake past frame 1,600. The 2×2 solve holds a contact still.
 
 ### 5.4 Iterations
 
-`iters` (6 by default) passes over every row: joints first, then contacts, each contact's normal row then its two
-friction rows. More iterations bring the answer closer to the exact one; 6 is enough for everything in section 11
-except tall piles of equal ships (section 12) and mass ratios, which shock propagation handles (section 7).
+`iters` (6 by default) passes over every row: joints first, then contacts, each contact's normal row then its friction
+(the two tangents together). More iterations bring the answer closer to the exact one; 6 is enough for everything in
+section 11 except tall piles of equal ships (section 12) and mass ratios, which shock propagation handles (section 7).
 
 **The order** (#119, `opts.order`, on by default in `worldStep`). Sequential impulses are Gauss-Seidel: each row sees the
 impulses of the rows before it in the same pass. `worldStep` sorts the contacts before the solve: terrain contacts
@@ -294,20 +302,21 @@ wall's middle and be pushed out of the far side (`docs/LANDMINES.md`). The owner
 ### 5.8 One substep in `worldStep`, in full
 
 1. Gravity on every awake ship; its rotation matrix and world inverse inertia (`frame`); its pseudo-velocity zeroed.
-2. Its terrain contacts, written to the world contact array (stride `WC` = 30), with their warm impulses.
+2. Its terrain contacts, written to the world contact array (stride `WC` = 31), with their warm impulses.
 3. Each active pair's contacts (`contacts` with the pair's memory), with their warm impulses, and the shock flag.
 4. The shock pass, if any contact had a heavy ship on a lighter one.
-5. For every contact: the tangents, the normal speed before the solve, the three effective masses, the warm impulses
-   applied.
+5. For every contact: the tangents, the normal speed before the solve, the effective masses (along n, t1 and t2, and
+   the cross term of the friction cone), the warm impulses applied.
 6. `jointsPrep`: the joints' anchors, errors and mass matrices, and their warm impulses.
 7. The solve order (5.4): the contacts sorted from the ground up.
 8. The split impulse: `iters` passes over the joints, then `iters` passes over the contacts, in that order.
 9. `iters` passes of the velocity rows (joints, then contacts in that order).
 10. The impulses kept for the next substep; every awake ship moved.
 
-The world contact layout (`WC` = 30 numbers): 0 ship a, 1 ship b (-1 the terrain), 2-4 r_a, 5-7 r_b, 8-10 n, 11 depth,
+The world contact layout (`WC` = 31 numbers): 0 ship a, 1 ship b (-1 the terrain), 2-4 r_a, 5-7 r_b, 8-10 n, 11 depth,
 12 k along n, 13-15 t1, 16-18 t2, 19-20 k along t1 and t2, 21-23 the accumulated impulses, 24 the normal speed before
-the solve, 25 the split impulse, 26 kind (0 terrain, 1 pair), 27 corner, 28 face, 29 the lower ship's share (section 7).
+the solve, 25 the split impulse, 26 kind (0 terrain, 1 pair), 27 corner, 28 face, 29 the lower ship's share (section 7),
+30 the cross term k12 (5.3).
 
 **No allocation in the hot loop.** Everything a corner or a substep touches is a scalar or a typed array kept on the body
 or the world (step 1, #95). The first version allocated vectors per corner; the fleet of 32 skiffs went from 2.8-2.95 ms
@@ -566,7 +575,8 @@ a frame. The choice is a row on the Running Decisions page (`sp-islands-114`; Un
 sleeps at frame 414 for 0.40 ms a frame (p99 3.0), cheaper than before islands; over six seeds the 3-cube piles sleep
 at 289 to 414 (mean 352), against 242 to 1012 (mean 553) unordered. Dropping a 33rd 3-cube on a sleeping pile wakes it
 all; over five seeds the pile is back asleep at 120 to 219, and 920 for one (seed 3), where unordered two of the five
-were still awake at frame 1200.
+were still awake at frame 1200. With friction in a cone (#121, 5.3) the pile sleeps at 380 for 0.42 ms, and after the
+33rd cube all five seeds are asleep again by frame 212 (step 10 in 11.2).
 
 ## 10. The tuning knobs
 
@@ -576,7 +586,8 @@ The options of `step` and `worldStep` (`opts`):
 |---|---|---|---|
 | `g` | -20 | gravity, blocks/s², along y | per dimension (the game's own gravity); 0 in open space |
 | `e` | 0 | restitution: the share of the approach speed sent back | ships should bounce (they should not, for now) |
-| `mu` | 0.5 | friction coefficient (box friction on two tangents) | ships slide too far or stick on slopes |
+| `mu` | 0.5 | friction coefficient | ships slide too far or stick on slopes |
+| `cone` | true | friction in a cone (5.3); false: each tangent on its own (a box) | only to compare |
 | `iters` | 6 | solver passes a substep (split and velocity each) | tall stacks slump or settle slowly (12 settles them sooner); cost grows linearly |
 | `warm` | true | warm starting | only to compare (`--no-warm`) |
 | `sleep` | 30 (`SLEEP_FRAMES`) | still frames before sleeping; 0 never sleeps | benches that must keep ships awake |
@@ -611,10 +622,10 @@ The 32-ship target, in toy worlds (`worldStep`, scratch bench):
 
 | Scenario | Mean ms a frame | p99 |
 |---|---|---|
-| Pile: 32 3-cubes dropped into a 10-wide pit, frames 60-400 (30-32 awake, up to 357 pair contacts) | 1.23-1.32 (1.37 before #119) | 3.4-3.6 (max 4.0-5.9) |
+| Pile: 32 3-cubes dropped into a 10-wide pit, frames 60-400 (up to 32 awake, up to 357 pair contacts) | 1.33-1.34 (1.24 before #121, 1.37 before #119) | 3.9-4.0 (3.3 before #121) |
 | Flight: 32 4-cubes at 30 blocks/s with spin, no contacts | 0.35 | 0.64 |
 | Collisions: 16 head-on pairs of 4-cubes closing at 20 blocks/s (up to 512 contacts) | 0.21 | 0.31 |
-| The pit pile's full run, to all asleep at frame 414 (926 before #119) | 0.40 (0.80) | 3.0 (3.4) |
+| The pit pile's full run, to all asleep at frame 380 (414 before #121, 926 before #119) | 0.42 (0.40, 0.80) | 3.2 (3.0, 3.4) |
 | 32 resting skiffs | 0.001 | |
 
 A frame at 60 fps is 16.7 ms: 32 ships piled and awake use under a tenth of it on average and about a quarter in the
@@ -741,6 +752,28 @@ drop.
 of four 2-cubes (177 / 152), heavy on light and light on heavy, the joints' chains, the island checks. Sorting each
 pair's contacts together by ship index, the order alone without the height, sat between (3-cubes 274 to 535).
 
+**Step 10, friction in a cone** (#121, 5.3). Box friction (before) against the cone (after), the same benches:
+
+| Case | Box (before) | Cone (after) |
+|---|---|---|
+| A 3-cube pushed at 6 blocks/s on flat ground: stopped in, along an axis / 22.5° / 45° | 1.75 / 1.53 / 1.26 | 1.75 / 1.76 / 1.77 |
+| The same: heading kept, pushed at 22.5° | 9.9° | 22.3° |
+| 3-cube piles, seeds 3, 5, 11, 17, 23, 42: all asleep at frame | 414, 380, 289, 344, 336, 349 | 380, 331, 291, 307, 414, 320 |
+| 2-cube piles, the same seeds | 325, 292, 484, 301, 318, 396 | 297, 327, 359, 323, 444, 327 |
+| 40 seeds of each (another seeding): mean / median / slowest, 2-cubes | 357 / 337 / 614 | 345 / 337 / 505 |
+| The same, 3-cubes | 422 / 370 / 1306 | 422 / 340 / 2170 |
+| A 33rd 3-cube dropped on the sleeping pile, seeds 3, 5, 11, 17, 42 | 920, 120, 126, 219, 140 | 212, 210, 169, 192, 194 |
+| Towers of 3, 4 and 5 2-cubes, six offsets each: frames to sleep, summed (never asleep within 900) | 532 / 1196 / 1458 (2 never) | 598 / 1331 / 1929 (2 never) |
+| The tower of four 2-cubes, 6 / 12 iterations | 177 / 152 | 309 / 99 |
+| Stairs, 96 drops: at rest at 10 s / 20 s (Rapier 75 / 78) | 70 / 84 | 68 / 83 |
+| Game-booted drops (skiff, 10-cube, 16-cube): at rest at frame | 179, 391, 512 | 173, 421, 528 |
+| The fleet of 32 skiffs: all at rest at frame, ms a frame | 300, 0.50 | 325, 0.53 |
+
+Unchanged: heavy on light (gap -0.000, asleep at 95), light on heavy, flight and collisions (no resting contacts), the
+deepest a game-booted drop sinks (no deeper). The cone costs about 8% in the busiest frames (the pile's frames 60 to
+400, 11.1): one cross term per contact and a 2×2 solve. Two cheaper cones were tried and dropped (5.3): without the
+cross term, 1 pile of 20 crept on to frame 1,643; one tangent after the other, then the pair clamped, the same at 1,719.
+
 ## 12. Limits and known gaps
 
 - **Two edges crossing between their corners, and the terrain's edges.** Every contact is a corner inside a cell. Between
@@ -764,12 +797,13 @@ pair's contacts together by ship index, the order alone without the height, sat 
   boundary after sliding along the grid, and it can take a depth-0 side face: 1 of 32 contacts in the probe. The
   flush-face rule covers most of it; no failure is known from the rest.
 - **Tall piles settle slowly at 6 iterations** while awake as one island (section 9). The solve order (#119) halved it,
-  but a pile struck from above can still take 900 frames to sleep again (one seed of five). More iterations settle
-  stacks sooner (the tower of four 2-cubes sleeps at frame 152 with 12, against 177 with 6) at about twice the solver
-  cost; the middle way is on the decisions page.
+  and the friction cone (#121) took the slowest re-settle from 920 frames to 212, but a pile can still take 500 frames
+  to sleep, and a narrow tower longer: friction in a cone is up to √2 weaker than the box it replaced along a diagonal,
+  so a tower's wobble dies more slowly (the tower of four 2-cubes sleeps at frame 309 with 6 iterations, 177 with box
+  friction, and at 99 with 12). More iterations settle stacks sooner at about twice the solver cost; the middle way is
+  on the decisions page.
 - **Energy loss in joints.** The pendulum's period is 5% short and it loses about 1% of its height in 8 s: the split
   impulse and few iterations take a little energy each substep. Fine for doors, turrets and rotors; a clock would drift.
-- **Box friction**, not a cone: up to √2 too much friction diagonally.
 - **No restitution in use**, and none tested beyond the option.
 - **Speed.** 8 blocks a frame at most (32 substeps of 0.25). Above that, more substeps or a swept test.
 - **Mass ratios in free flight.** Shock propagation needs the ground. A heavy ship pressed onto a light one in open space
@@ -783,7 +817,7 @@ pair's contacts together by ship index, the order alone without the height, sat 
 
 ### 13.1 The checks
 
-`node tests/repo/r_spike.js` (about 2 s; quick tier, so `tools/verify.sh` and CI run it): 53 checks on toy worlds,
+`node tests/repo/r_spike.js` (about 3 s; quick tier, so `tools/verify.sh` and CI run it): 54 checks on toy worlds,
 importing the modules directly, no game boot. In groups:
 
 - **Shapes and `pen`:** corner counts, centre of mass, the way out of a cell (nearest, entry face, held face, buried).
@@ -798,6 +832,8 @@ importing the modules directly, no game boot. In groups:
   pair, the chain of 8, the overlapping fixed pair.
 - **Islands:** two cubes asleep in one frame, the stack falling whole, the strike waking and pairing all three.
 - **The solve order:** two 32-ship piles asleep by frame 500 (fails unordered, and top first).
+- **Friction:** a 3-cube slid at 0°, 22.5° and 45°, by `step` and by `worldStep`, stops in the same distance and keeps
+  its heading (fails with box friction in either).
 
 **Every check was seen to fail** with the rule it guards broken, using `tools/fault.mjs`, which puts one fault in a file,
 runs the command and puts the file back byte for byte:

@@ -75,8 +75,9 @@ export function body(sh, pos, q) { return { sh, x: { ...pos }, q: q || qid(), v:
 export const worldPoint = (b, l) => add(b.x, qrot(b.q, l));
 
 /* contacts live in one Float64Array per body, CS numbers each: r(0-2) n(3-5) d(6) k(7) t1(8-10) t2(11-13) kt1(14) kt2(15)
-   jn(16) jt1(17) jt2(18) vn0(19) jp(20, the split position impulse). The hot loop works on scalars and these arrays only: no objects a corner or a substep. */
-export const CS = 21;
+   jn(16) jt1(17) jt2(18) vn0(19) jp(20, the split position impulse) kt12(21, how an impulse along t1 moves the point
+   along t2). The hot loop works on scalars and these arrays only: no objects a corner or a substep. */
+export const CS = 22;
 /* the faces of a cell, as codes 1-6: +x -x +y -y +z -z */
 const FX = [0, 1, -1, 0, 0, 0, 0], FY = [0, 0, 0, 1, -1, 0, 0], FZ = [0, 0, 0, 0, 0, 1, -1];
 /* how deep a point in cell (cx,cy,cz) sits below face f */
@@ -167,13 +168,14 @@ export function terrainContacts(b, solid, S, edges, G) {
 const S = new Float64Array(18);
 
 /* one step of dt seconds. opts: g (gravity, blocks/s/s, negative down), e (restitution), mu (friction), iters, warm (warm
-   starting), sleep (frames still before sleeping, 0 never), edges (edge contacts), split (split-impulse position correction) */
+   starting), sleep (frames still before sleeping, 0 never), edges (edge contacts), split (split-impulse position
+   correction), cone (friction in a cone, the default; false: a box, each tangent on its own) */
 export function step(b, solid, dt, opts = {}) {
   const g = opts.g ?? -20, e = opts.e ?? 0, mu = opts.mu ?? 0.5, iters = opts.iters ?? 6, slop = 0.01, beta = 0.25;
   const sh = b.sh, P = sh.P, np = P.length / 3, im = 1 / sh.mass, Ii = sh.Iinv;
   if (b.asleep) { b.contacts = 0; b.substeps = 0; return b; }
   if (!b.cbuf || b.cbuf.length < np * CS) { b.cbuf = new Float64Array(np * CS); b.warm = new Float64Array(np * 4); b.cid = new Int32Array(np); b.pp = new Float64Array(np * 3); b.gbuf = new Float64Array(np * GS); b.ppOk = false; }
-  const GB = b.gbuf, C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true;
+  const GB = b.gbuf, C = b.cbuf, WS = b.warm, CI = b.cid, PP = b.pp, warm = opts.warm ?? true, edges = opts.edges ?? true, split = opts.split ?? true, cone = opts.cone ?? true;
   let px = b.x.x, py = b.x.y, pz = b.x.z, vx = b.v.x, vy = b.v.y, vz = b.v.z, wx = b.w.x, wy = b.w.y, wz = b.w.z;
   let qw = b.q.w, qx = b.q.x, qy = b.q.y, qz = b.q.z;
   const speed = Math.hypot(vx, vy, vz) + Math.hypot(wx, wy, wz) * sh.radius;
@@ -198,6 +200,10 @@ export function step(b, solid, dt, opts = {}) {
     const km = (rx, ry, rz, ax, ay, az) => { const cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
       const ix = W0 * cx + W1 * cy + W2 * cz, iy = W3 * cx + W4 * cy + W5 * cz, iz = W6 * cx + W7 * cy + W8 * cz;
       return im + ax * (iy * rz - iz * ry) + ay * (iz * rx - ix * rz) + az * (ix * ry - iy * rx); };
+    /* the same across: an impulse along a, the point's speed along d (a and d at right angles, so no 1/m term) */
+    const kx = (rx, ry, rz, ax, ay, az, dx, dy, dz) => { const cx = ry * az - rz * ay, cy = rz * ax - rx * az, cz = rx * ay - ry * ax;
+      const ix = W0 * cx + W1 * cy + W2 * cz, iy = W3 * cx + W4 * cy + W5 * cz, iz = W6 * cx + W7 * cy + W8 * cz;
+      return dx * (iy * rz - iz * ry) + dy * (iz * rx - ix * rz) + dz * (ix * ry - iy * rx); };
     S[0] = px; S[1] = py; S[2] = pz; S[3] = vx; S[4] = vy; S[5] = vz; S[6] = wx; S[7] = wy; S[8] = wz;
     S[9] = r0; S[10] = r1; S[11] = r2; S[12] = r3; S[13] = r4; S[14] = r5; S[15] = r6; S[16] = r7; S[17] = r8;
     const ng = terrainContacts(b, solid, S, edges, GB);
@@ -212,7 +218,7 @@ export function step(b, solid, dt, opts = {}) {
       C[o] = rx; C[o + 1] = ry; C[o + 2] = rz; C[o + 3] = nx; C[o + 4] = ny; C[o + 5] = nz; C[o + 6] = GB[q + 7];
       C[o + 7] = km(rx, ry, rz, nx, ny, nz);
       C[o + 8] = tx; C[o + 9] = ty; C[o + 10] = tz; C[o + 11] = sx; C[o + 12] = sy; C[o + 13] = sz;
-      C[o + 14] = km(rx, ry, rz, tx, ty, tz); C[o + 15] = km(rx, ry, rz, sx, sy, sz);
+      C[o + 14] = km(rx, ry, rz, tx, ty, tz); C[o + 15] = km(rx, ry, rz, sx, sy, sz); C[o + 21] = kx(rx, ry, rz, tx, ty, tz, sx, sy, sz);
       C[o + 19] = (vx + wy * rz - wz * ry) * nx + (vy + wz * rx - wx * rz) * ny + (vz + wx * ry - wy * rx) * nz;
       /* warm start: the same corner against the same face as the substep before keeps its impulses */
       CI[nc - 1] = i;
@@ -261,9 +267,23 @@ export function step(b, solid, dt, opts = {}) {
       let j = (target - vn) / C[o + 7];
       const old = C[o + 16]; C[o + 16] = Math.max(0, old + j); j = C[o + 16] - old;
       if (j !== 0) apply(nx, ny, nz, j);
-      /* friction: two fixed tangents, each impulse kept within mu times the normal impulse */
+      /* friction on two fixed tangents. In a cone (cone): both impulses solved together, as one 2x2 system, then
+         kept within mu times the normal impulse as one vector, so a slide meets the same friction in every direction. As
+         a box, each tangent on its own within mu times the normal impulse: up to 1.41 times too much friction along a
+         diagonal, and a slide turned towards the nearer tangent. */
       const lim = mu * C[o + 16];
-      for (let a = 0; a < 2; a++) {
+      if (cone) {
+        ux = vx + wy * rz - wz * ry; uy = vy + wz * rx - wx * rz; uz = vz + wx * ry - wy * rx;
+        const v0 = ux * C[o + 8] + uy * C[o + 9] + uz * C[o + 10], v1 = ux * C[o + 11] + uy * C[o + 12] + uz * C[o + 13];
+        const t0 = C[o + 17], t1 = C[o + 18], k0 = C[o + 14], k1 = C[o + 15], k01 = C[o + 21], det = k0 * k1 - k01 * k01;
+        let a0, a1;
+        if (det > 1e-12 * k0 * k1) { a0 = t0 - (k1 * v0 - k01 * v1) / det; a1 = t1 - (k0 * v1 - k01 * v0) / det; }
+        else { a0 = t0 - v0 / k0; a1 = t1 - v1 / k1; }
+        const m = Math.hypot(a0, a1); if (m > lim) { const f = m > 0 ? lim / m : 0; a0 *= f; a1 *= f; }
+        C[o + 17] = a0; C[o + 18] = a1;
+        if (a0 !== t0) apply(C[o + 8], C[o + 9], C[o + 10], a0 - t0);
+        if (a1 !== t1) apply(C[o + 11], C[o + 12], C[o + 13], a1 - t1);
+      } else for (let a = 0; a < 2; a++) {
         const t = o + 8 + 3 * a, dx = C[t], dy = C[t + 1], dz = C[t + 2];
         ux = vx + wy * rz - wz * ry; uy = vy + wz * rx - wx * rz; uz = vz + wx * ry - wy * rx;
         const vt = ux * dx + uy * dy + uz * dz;
