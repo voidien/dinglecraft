@@ -688,12 +688,17 @@ drop.
 
 ## 12. Limits and known gaps
 
-- **No edge-against-face contacts between ships.** Contacts are corners only, plus the terrain's edge contacts. An edge
-  of one ship pressing into the middle of another ship's face, between its corners, goes unseen until a corner reaches
-  it, so two ships meeting edge to face can sink into each other until a corner of one reaches the other's voxels. The
-  same gap on the terrain is why the 8 and 16-cubes rest on 1:6 stairs less often than on Rapier (11 of 16 against
-  15): a big face rides the step edges like a bumpy road. The fix is an edge test (each ship's surface edges against the
-  other's faces), the next thing worth building in the body.
+- **Two edges crossing between their corners, and the terrain's edges.** Every contact is a corner inside a cell. Between
+  ships both ships' corners are tested, and a ship's edges carry a corner every block, so an edge of one ship pressing
+  into a face of the other is found by its own corners: a 4-cube turned 45° edge-down onto an aligned 4-cube gives 4 to 8
+  contacts at every depth from 0.05, wherever it lies. Two edges crossing between their corners are not found: the same
+  cube edge-down across the ridge of a cube turned the other way, the crossing 0.3 or 0.5 off the lattice, gives no
+  contact at 0.05, 0.2 or 0.4 deep, and the first at about 0.4 to 0.6 (a probe after #115). Ships balanced edge on edge
+  slide apart, so the cost is a brief overlap of up to half a block. The terrain has no corners of its own, so there a
+  step's edge pressing into a ship's face between its corners goes unseen except where the edge contacts of section 4
+  apply (a corner inside one flat face). The likely cause of the gap on 1:6 stairs, where the 8 and 16-cubes come to rest
+  less often than on Rapier (11 of 16 against 15): a big face rides the step edges like a bumpy road. The fix for both is
+  an edge test (surface edges against edges), the next thing worth building in the body.
 - **`penInto`'s boundary case.** Cells are `floor`ed, and the entry-face test uses strict comparisons (`ox < cx`,
   `ox > cx + 1`), so a corner whose place a substep before lay exactly on a face plane finds no crossing on that axis and
   falls back to the nearest open face. Against another ship this happens when a corner first meets it exactly on a cell
