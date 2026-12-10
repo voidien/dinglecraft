@@ -330,6 +330,20 @@ export function wakeAt(bodies, x, y, z) {
   return n;
 }
 
+/* a block placed or broken aboard: the ship's cells as they now are. The shape is rebuilt and the ship stays where it
+   is: the position moves with the centre of mass, and the velocity becomes the new centre's, v + ω × Δ, with ω kept (the
+   blocks that stay keep their speeds; a placed block is taken to move with the ship). The per-corner buffers start
+   again, their corners being new, and the ship wakes. Returns Δ in ship space, or null when no cell is left (the caller
+   drops the ship). In a world, call world.mjs's reshapeShip, which also moves the joint anchors and wakes the island.
+   A ship broken in two is not split here: it moves on as one body. */
+export function reshape(b, cells) {
+  if (!cells.length) return null;
+  const sh = shape(cells), d = sub(sh.com, b.sh.com), dw = qrot(b.q, d), vw = cross(b.w, dw);
+  b.x.x += dw.x; b.x.y += dw.y; b.x.z += dw.z; b.v.x += vw.x; b.v.y += vw.y; b.v.z += vw.z;
+  b.sh = sh; b.cbuf = null; b.gbuf = null; wake(b);
+  return d;
+}
+
 /* the ship as a block source for things aboard (the player in ship coordinates: the Floor Magnet's field). get answers the
    ship's grid only, so the game's own moveBody collides against the deck however the ship moves or turns. */
 export function shipSource(sh, solidId, airId) {
