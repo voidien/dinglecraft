@@ -339,12 +339,35 @@ export function wakeAt(bodies, x, y, z) {
   return n;
 }
 
+/* the cells in pieces that touch face to face, the largest first (ties in the order their first cell comes); each piece
+   keeps the cells' order */
+const N6P = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+export function pieces(cells) {
+  if (!cells.length) return [];
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const [i, j, k] of cells) { x0 = Math.min(x0, i); y0 = Math.min(y0, j); z0 = Math.min(z0, k); x1 = Math.max(x1, i); y1 = Math.max(y1, j); z1 = Math.max(z1, k); }
+  const X = x1 - x0 + 1, Y = y1 - y0 + 1, id = new Int32Array(X * Y * (z1 - z0 + 1)).fill(-1);
+  const at = (i, j, k) => (i - x0) + X * ((j - y0) + Y * (k - z0));
+  cells.forEach(([i, j, k], n) => { id[at(i, j, k)] = n; });
+  const lab = new Int32Array(cells.length).fill(-1); let np = 0;
+  for (let s = 0; s < cells.length; s++) {
+    if (lab[s] >= 0) continue; lab[s] = np; const st = [s];
+    while (st.length) { const [i, j, k] = cells[st.pop()];
+      for (const [a, b, c] of N6P) { const x = i + a, y = j + b, z = k + c;
+        if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) continue;
+        const m = id[at(x, y, z)]; if (m >= 0 && lab[m] < 0) { lab[m] = np; st.push(m); } } }
+    np++;
+  }
+  const out = Array.from({ length: np }, () => []); cells.forEach((c, n) => out[lab[n]].push(c));
+  return out.sort((p, q) => q.length - p.length);
+}
+
 /* a block placed or broken aboard: the ship's cells as they now are. The shape is rebuilt and the ship stays where it
    is: the position moves with the centre of mass, and the velocity becomes the new centre's, v + ω × Δ, with ω kept (the
    blocks that stay keep their speeds; a placed block is taken to move with the ship). The per-corner buffers start
    again, their corners being new, and the ship wakes. Returns Δ in ship space, or null when no cell is left (the caller
    drops the ship). In a world, call world.mjs's reshapeShip, which also moves the joint anchors and wakes the island.
-   A ship broken in two is not split here: it moves on as one body. */
+   A ship broken in two moves on as one body here; world.mjs's reshapeShip splits it (pieces). */
 export function reshape(b, cells) {
   if (!cells.length) return null;
   const sh = shape(cells), d = sub(sh.com, b.sh.com), dw = qrot(b.q, d), vw = cross(b.w, dw);

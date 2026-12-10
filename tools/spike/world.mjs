@@ -1,4 +1,4 @@
-import { terrainContacts, GS, SLEEP_V, SLEEP_FRAMES, reshape } from './rigid.mjs';
+import { terrainContacts, GS, SLEEP_V, SLEEP_FRAMES, reshape, pieces, shape, body, qrot, v3 } from './rigid.mjs';
 import { broad, pairs, contacts, pairMem, NS } from './broad.mjs';
 import { jointsPrep, jointsSplit, jointsSolve } from './joints.mjs';
 
@@ -24,12 +24,25 @@ export function world(bodies, joints = []) {
 }
 
 /* reshape (rigid.mjs) for a ship in a world: its joints keep their anchors where they were on the ship, its pairs forget
-   their warm impulses (the corners they were kept for are gone), and its island wakes. Returns reshape's Δ, or null. */
+   their warm impulses (the corners they were kept for are gone), and its island wakes. A ship whose cells no longer
+   touch breaks up: the largest piece stays b and every other piece becomes a new body at the end of w.bodies, turned as
+   b is, with ω and its blocks' own velocities, so momentum and angular momentum are kept. A joint whose anchor was on a
+   piece that left goes with that piece. Returns reshape's Δ for b, or null. */
 export function reshapeShip(w, b, cells) {
-  const d = reshape(b, cells); if (!d) return null;
-  for (const j of w.joints) {
-    if (j.a === b) { j.la[0] -= d.x; j.la[1] -= d.y; j.la[2] -= d.z; }
-    if (j.b === b) { j.lb[0] -= d.x; j.lb[1] -= d.y; j.lb[2] -= d.z; }
+  const parts = pieces(cells); if (!parts.length) return null;
+  const oc = b.sh.com, moved = [];   /* each joint end on b: its anchor in ship space */
+  for (const j of w.joints) for (const s of [0, 1]) if ((s ? j.b : j.a) === b) { const l = s ? j.lb : j.la; moved.push([j, s, l[0] + oc.x, l[1] + oc.y, l[2] + oc.z]); }
+  const d = reshape(b, parts[0]), news = [];
+  for (let p = 1; p < parts.length; p++) {
+    const sh = shape(parts[p]), c = sh.com, r = qrot(b.q, v3(c.x - b.sh.com.x, c.y - b.sh.com.y, c.z - b.sh.com.z));
+    const nb = body(sh, v3(b.x.x + r.x, b.x.y + r.y, b.x.z + r.z), { ...b.q });
+    nb.v = v3(b.v.x + b.w.y * r.z - b.w.z * r.y, b.v.y + b.w.z * r.x - b.w.x * r.z, b.v.z + b.w.x * r.y - b.w.y * r.x); nb.w = v3(b.w.x, b.w.y, b.w.z);
+    news.push(nb); w.bodies.push(nb);
+  }
+  for (const [j, s, x, y, z] of moved) {   /* the piece whose nearest cell centre is closest to the anchor */
+    let best = b, bd = Infinity;
+    parts.forEach((cs, p) => { for (const [i, jj, k] of cs) { const e = (i + 0.5 - x) ** 2 + (jj + 0.5 - y) ** 2 + (k + 0.5 - z) ** 2; if (e < bd) { bd = e; best = p ? news[p - 1] : b; } } });
+    const l = s ? j.lb : j.la, c = best.sh.com; l[0] = x - c.x; l[1] = y - c.y; l[2] = z - c.z; if (s) j.b = best; else j.a = best;
   }
   const i = w.bodies.indexOf(b);
   for (const k of w.mems.keys()) if (Math.floor(k / 65536) === i || k % 65536 === i) w.mems.delete(k);

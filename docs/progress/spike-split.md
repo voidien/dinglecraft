@@ -1,14 +1,20 @@
-## What changed (2026-12-09, spike-split)
+## What changed (2026-12-10, spike-split)
 
-- Step 4 of growing the custom ship body (`tools/spike/rigid.mjs`): edge contacts and split-impulse position
-  correction, both default on (`opts.edges`, `opts.split`; the bench takes `--no-edges` and `--no-split`).
-- Edge contacts: a corner inside one flat ship face, pressed by a step's edge, pushes along the face's normal instead of
-  the riser's (`EDGE_DOT` 0.7, `EDGE_MAX` 0.5, `rayDepth`). A 16-cube on 1:4 stairs: 1 riser contact of 15 (was 8
-  of 42), friction at its limit on 8 (was 31).
-- Split impulse: the push out of a corner's depth is solved as a pseudo-velocity used for one substep's move, not kept
-  as speed. A 4-cube set down along 1:4 stairs stops after 15 blocks (it slid 45 and still rolled). On the bench the
-  hillside 16-cube rests at frame 512 after 19 blocks (never, 41 before) and the skiff at frame 179 (241); walls, the
-  fleet and the player aboard are unchanged.
-- Tests: `tests/repo/r_spike.js`, 21 checks (2 new), each seen to fail with its feature off (`tools/fault.mjs`).
-- Still open: big cubes dropped from height still tumble down 1:3 to 1:6 stairs past 10 s in about half the runs; the
-  next probe tracks energy over time. Numbers: `docs/VOID_MODE_SPIKE.md`, step 4.
+- `tools/spike/rigid.mjs`: `pieces(cells)`, a ship's cells in the pieces that touch face to face, the largest first
+  (ties in the order of each piece's first cell), each piece in the cells' order. A flood fill over a dense grid of the
+  cells' box.
+- `tools/spike/world.mjs`: `reshapeShip` splits a ship whose cells no longer touch. The largest piece stays the ship
+  (through `reshape`, so its index and pairs are kept); every other piece becomes a new body at the end of `w.bodies`,
+  turned as the ship is, with its blocks' own velocities (v + ω × r) and the same ω, so momentum and angular momentum
+  are kept. A joint end on the ship goes to the piece holding the cell centre nearest its anchor.
+- `tests/repo/r_spike.js`: a new check. A spinning dumbbell losing its bar becomes two ships of 8 blocks whose blocks
+  move 1.8e-15 and change speed 3.5e-15, 8.3 apart after 1 s; a dumbbell held at one end by a fixed joint loses its bar,
+  the free half falls 10.1 and the held half stays, the joint on the held piece; and `pieces`' order. Seen to fail with
+  no split, the new piece given the ship's velocity, no ω, the joint left on the ship, and the +z neighbour broken in
+  `pieces` (`tools/fault.mjs`). 58 checks, about 2.7 s. The world bench's hash matches `main`.
+- `docs/SHIP_PHYSICS.md`: section 1's table, the limits, 13.1 and section 14; `docs/VOID_MODE.md`'s Progress line.
+
+## Decisions pending (for the owner)
+
+- `sp-split-126`: a ship broken in two splits; its pieces keep their blocks' speeds and spin, the largest stays the ship,
+  and a joint goes with the piece it anchors to. Undo keeps a broken ship as one body (as before #126).

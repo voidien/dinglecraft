@@ -348,7 +348,25 @@ function ok(n, c) { if (c) pass++; else { fail++; console.log('FAIL ' + n); } re
             sh.flat[i] === (m > 0 && (a !== 0) + (b !== 0) + (c !== 0) === 1 ? 1 : 0); }
         if (!same) bad++;
         for (let i = sh.lo.x - 3; i < sh.hi.x + 3; i++) for (let j = sh.lo.y - 3; j < sh.hi.y + 3; j++) for (let k = sh.lo.z - 3; k < sh.hi.z + 3; k++) if (sh.solid(i, j, k) !== r.has.has(r.K(i, j, k))) wrong++; }
-      ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
+      /* split: a ship whose cells no longer touch breaks into ships, each block keeping its place and speed */
+    { const bell = [...cube(2), [2, 0, 0], ...cube(2).map(([i, j, k]) => [i + 3, j, k])], bar = bell.filter(c => c.join() !== '2,0,0');
+      const b = R.body(R.shape(bell), R.v3(0, 10, 0), R.qaxis(R.v3(1, 2, 3), 0.7)); b.v = R.v3(3, 1, -2); b.w = R.v3(1.5, -0.7, 2);
+      const w = W.world([b]); for (let f = 0; f < 30; f++) W.worldStep(w, none, 1 / 60, { g: 0, sleep: 0 });
+      const state = () => new Map(w.bodies.flatMap(c => c.sh.cells.map(([i, j, k]) => { const q = R.toWorld(c, R.v3(i + 0.5, j + 0.5, k + 0.5)), rx = q.x - c.x.x, ry = q.y - c.x.y, rz = q.z - c.x.z;
+        return [i + ',' + j + ',' + k, [q.x, q.y, q.z, c.v.x + c.w.y * rz - c.w.z * ry, c.v.y + c.w.z * rx - c.w.x * rz, c.v.z + c.w.x * ry - c.w.y * rx]]; })));
+      const s0 = state(); W.reshapeShip(w, b, bar); const s1 = state(); let dp = 0, dv = 0;
+      for (const [s, a] of s1) { const o = s0.get(s); dp = Math.max(dp, Math.hypot(a[0] - o[0], a[1] - o[1], a[2] - o[2])); dv = Math.max(dv, Math.hypot(a[3] - o[3], a[4] - o[4], a[5] - o[5])); }
+      const n = w.bodies.length, sizes = w.bodies.map(c => c.sh.cells.length).join(' and ');
+      for (let f = 0; f < 60; f++) W.worldStep(w, none, 1 / 60, { g: 0, sleep: 0 });
+      const gap = n === 2 ? Math.hypot(w.bodies[1].x.x - b.x.x, w.bodies[1].x.y - b.x.y, w.bodies[1].x.z - b.x.z) : 0;
+      const h = R.body(R.shape(bell), R.v3(0, 20, 0)), far = R.toWorld(h, R.v3(4.5, 1, 1)), jt = JN.fixed(h, null, far), wh = W.world([h], [jt]);
+      for (let f = 0; f < 60; f++) W.worldStep(wh, none, 1 / 60);
+      const y0 = h.x.y; W.reshapeShip(wh, h, bar); const held = wh.bodies[1], hy0 = held ? held.x.y : 0;
+      for (let f = 0; f < 60; f++) W.worldStep(wh, none, 1 / 60);
+      const pc = R.pieces([[0, 0, 0], [5, 5, 5], [1, 0, 0], [5, 5, 6], [9, 9, 9], [2, 0, 0]]).map(p => p.map(c => c.join('.')).join(' ')).join(' / ');
+      ok('split: a spinning dumbbell whose bar breaks becomes ' + n + ' ships (' + sizes + ' blocks), every block where it was (' + dp.toExponential(1) + ') and as fast (' + dv.toExponential(1) + '), flying apart (' + gap.toFixed(2) + ' after 1 s); held at one end by a world joint, the other half falls (' + (y0 - h.x.y).toFixed(1) + ') and the held half stays (' + (held ? Math.abs(held.x.y - hy0) : -1).toFixed(3) + '), the joint going with it; pieces: ' + pc,
+        n === 2 && sizes === '8 and 8' && dp < 1e-9 && dv < 1e-9 && gap > 6 && y0 - h.x.y > 5 && held && jt.a === held && Math.abs(held.x.y - hy0) < 0.01 && pc === '0.0.0 1.0.0 2.0.0 / 5.5.5 5.5.6 / 9.9.9'); }
+    ok('shape: 300 random ships have the corners, normals and flat marks of a plain build, in its order (' + bad + ' differ), and solid() answers every cell in and around the box (' + wrong + ' wrong)', n === 300 && bad === 0 && wrong === 0); } }
 
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
