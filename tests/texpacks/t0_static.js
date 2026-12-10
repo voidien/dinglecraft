@@ -57,6 +57,9 @@ boot.run(async()=>{
   ok('hrRep inserts replacement text literally ($& is not a pattern)',V.hrRep('vec3 x;','x','$&$1','T3')==='vec3 $&$1;');
   const m={};ok('hrTag marks userData.hr and returns the object',V.hrTag(m)===m&&m.userData.hr===1&&V.hrTag(null)===null);
   ok('shadowsOn() is false in OG with Shaders off',V.shadowsOn()===false);
+  {/* the world mesher and ships call shadowsOn(): it must live in the core, so PART 54 can be switched off or removed safely */
+    const core=fs.readFileSync(path.join(boot.SRC.feat,'p31_shaders.js'),'utf8'),t0=fs.readFileSync(path.join(GDIR,'t0_contract.js'),'utf8');
+    ok('shadowsOn() is defined in the core (features/p31_shaders.js), not in PART 54',/^function shadowsOn\(\)/m.test(core)&&!/function shadowsOn\(/.test(t0));}
   const c=V.tpCaps();
   ok('tpCaps() is safe without WebGL2 (headless)',c&&c.webgl2===false&&c.floatRT===false&&c.maxLayers===0);
   ok('Auto resolves to Low without float render targets',V.tpAutoQ()===0);

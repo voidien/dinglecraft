@@ -1,0 +1,3 @@
+## What changed (2026-12-10, build-shadows-on-core)
+
+`shadowsOn()` moved from PART 54 (`src/texpacks/t0_contract.js`) into the core, beside `SHD` in `src/features/p31_shaders.js`. The world mesher (`p03d_mesher.js`) and ships (`sh_ships.js`) call it, so it must not live in the texture-pack update: this is the second prep change of the content cleanup's Phase 2 (`docs/CONTENT_AUDIT.md` §4, §7). `TP` was already declared in the core prologue. The body is unchanged and function declarations hoist, so nothing a player sees changes. `TPEX` still exports it. New check in `t0_static`: shadowsOn() is defined in the core, not in PART 54 (seen to fail with the function moved back).
