@@ -9,7 +9,10 @@
      sleeps, its group following the body; shipEuler turns as the quaternion does; an empty box, a side over 64, more than
      4,096 blocks and a block with contents are refused with the world untouched; a new world clears the ships.
    - The Ship Wand (sh_wand.js): corner, opposite corner, a right-click inside lifts (through doUse too); outside starts a
-     new box; sneak clears; a side over 64 and a chest are refused, saying why; no recipe makes it. */
+     new box; sneak clears; a side over 64 and a chest are refused, saying why; no recipe makes it.
+   - The Helm (sh_helm.js): block 217 and its boot tiles; a ship with one hovers; right-click takes it; W, Space, Shift and A
+     move and turn the ship with the pilot on its seat; letting go is refused in the air and works near the ground;
+     clearing the ships drops the pilot. */
 'use strict';
 const boot = require('../lib/c_boot.js'), { ok } = boot;
 const V = boot({});
@@ -164,6 +167,55 @@ step(40);   /* the chunks around the player, back after the loads above */
   P.inv[P.sel] = held;
   V.shipClearAll();
   ok('clearing the ships (a new world, a load) clears the wand\'s box too', S.a === null && !S.mesh.visible);
+}
+
+/* 6: the Helm (sh_helm.js) */
+step(40);
+{ const B = V.B, d = V.DEFS[217], R = V.SHP_RIGID, K = V.KEY, C = V.crCore(), T = ['sh_helm_t', 'sh_helm_s', 'sh_helm_b'];
+  const t0 = C.Tl.cr_c2b + 1;
+  ok('the Helm is block 217 (B.SHIP_HELM), solid, axe; its three tiles come after every other boot tile and resolve', !!d && !d.item && d.name === 'Helm' && B.SHIP_HELM === 217 && d.solid !== false && d.toolClass === 'axe' &&
+    T.every((n, i) => C.Tl[n] === t0 + i) && C.tn === t0 + 3 && !!d._t && d._t.top === C.Tl.sh_helm_t && d._t.side === C.Tl.sh_helm_s && d._t.bot === C.Tl.sh_helm_b);
+  ok('...and no recipe makes it (creative only for now)', !V.RECIPES.some((r) => r.o === 217));
+  const P0 = V.P, x0 = Math.floor(P0.x) + 8, z0 = Math.floor(P0.z) + 8;
+  let top = 79; while (top > 0 && !V.solidAt(x0 + 1, top, z0 + 1)) top--;
+  const y0 = top + 10;
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) V.setBlock(x0 + i, y0, z0 + k, B.PLANK_O);
+  V.setBlock(x0 + 1, y0 + 1, z0 + 1, B.SHIP_HELM);
+  const s = V.shipLift(x0, y0, z0, x0 + 2, y0 + 1, z0 + 2).ship, b = () => s.body, yA = b().x.y;
+  step(120);
+  ok('a ship with a Helm aboard (counted: ' + s.helms + ') hovers where it was lifted (120 frames, moved ' + (b().x.y - yA).toFixed(3) + ')', s.helms === 1 && Math.abs(b().x.y - yA) < 0.05);
+  /* stand on the Helm, look straight down at it, right-click */
+  const helmAt = () => R.toWorld(b(), R.v3(1.5, 2.5, 1.5));
+  const aim = () => { const P = V.P, h = helmAt(); P.x = h.x; P.y = h.y + 0.5; P.z = h.z; P.vx = P.vy = P.vz = 0; P.pitch = -1.55; P.sneak = false; };
+  const doUse = V.doUse(), click = () => { V.MB.r = false; doUse(0.016); V.MB.r = true; doUse(0.016); V.MB.r = false; };
+  const held = V.P.inv[V.P.sel]; V.P.inv[V.P.sel] = null;
+  aim(); V.P.yaw = 0; click();
+  const said = () => V.SHIPS.said || '';
+  ok('right-clicking the Helm takes it: a helm ride, the ship its own (' + said() + ')', !!V.P.ride && V.P.ride.t === 'helm' && V.SHIPS.pilot === V.P.ride && V.P.ride.ship === s && /take the Helm/.test(said()));
+  const seat = () => { const p = R.toWorld(b(), V.SHIPS.pilot.lp); return Math.hypot(p.x - V.P.x, p.y - V.P.y, p.z - V.P.z); };
+  const hold = (k, n) => { K[k] = true; step(n); K[k] = false; };
+  let p0 = { ...b().x }; hold('KeyW', 60);
+  ok('W at yaw 0 moves the ship -z (' + (b().x.z - p0.z).toFixed(2) + ' z, ' + (b().x.x - p0.x).toFixed(2) + ' x), the pilot on its seat (' + seat().toExponential(1) + ' off)', b().x.z - p0.z < -4 && Math.abs(b().x.x - p0.x) < 0.5 && seat() < 1e-6);
+  step(80); p0 = { ...b().x }; V.P.yaw = Math.PI / 2; hold('KeyW', 40); V.P.yaw = 0;
+  ok('...and at yaw 90 degrees it moves -x (' + (b().x.x - p0.x).toFixed(2) + ' x, ' + (b().x.z - p0.z).toFixed(2) + ' z)', b().x.x - p0.x < -3 && Math.abs(b().x.z - p0.z) < 2);
+  p0 = { ...b().x }; hold('Space', 40);
+  ok('Space lifts it (' + (b().x.y - p0.y).toFixed(2) + ' up)', b().x.y - p0.y > 1.5);
+  p0 = { ...b().x }; hold('ShiftLeft', 40);
+  ok('Shift sinks it (' + (b().x.y - p0.y).toFixed(2) + '), and the pilot stays at the Helm', b().x.y - p0.y < -1.5 && !!V.P.ride && V.P.ride.t === 'helm');
+  const hy0 = V.shipHeading(b().q), yaw0 = V.P.yaw; hold('KeyA', 40);
+  const dh = V.shipHeading(b().q) - hy0;
+  ok('A turns the ship left (' + dh.toFixed(2) + ' rad) and the pilot\'s yaw with it (' + (V.P.yaw - yaw0).toFixed(2) + ')', dh > 0.4 && Math.abs((V.P.yaw - yaw0) - dh) < 1e-6 && seat() < 1e-6);
+  b().q = R.qaxis(R.v3(1, 0, 1), 0.4); R.wake(b()); step(90);
+  ok('let go of the keys, tipped 0.4 rad, it stops and rights itself (speed ' + Math.hypot(b().v.x, b().v.y, b().v.z).toFixed(3) + ', tilt ' + Math.acos(Math.min(1, R.qrot(b().q, R.v3(0, 1, 0)).y)).toFixed(3) + ' rad)',
+    Math.hypot(b().v.x, b().v.y, b().v.z) < 0.5 && R.qrot(b().q, R.v3(0, 1, 0)).y > 0.99);
+  click();
+  ok('letting go in the air is refused, saying why (' + said() + ')', !V.shipHelmLanded() && /Land first/.test(said()) && !!V.P.ride && V.SHIPS.pilot === V.P.ride);
+  K.ShiftLeft = true; let f = 0; for (; f < 600 && !V.shipHelmLanded(); f++) step(1); K.ShiftLeft = false;
+  click();
+  ok('brought down within 3 blocks of the ground (' + f + ' frames), letting go works', V.P.ride === null && V.SHIPS.pilot === null && /let go/.test(said()));
+  aim(); click();
+  ok('taking it again, then clearing the ships (a new world, a load) drops the pilot', V.P.ride && V.P.ride.t === 'helm' && (V.shipClearAll(), V.P.ride === null && V.SHIPS.pilot === null));
+  V.P.inv[V.P.sel] = held;
 }
 
 boot.done ? boot.done() : null;

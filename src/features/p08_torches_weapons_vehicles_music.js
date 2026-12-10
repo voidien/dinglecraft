@@ -391,7 +391,7 @@ function dismountPlace(c){
 }
 function updateRide(dt){
   const c=P.ride;
-  if(KEY.ShiftLeft){
+  if(KEY.ShiftLeft&&c.t!=='helm'){   /* at a ship's Helm, Shift sinks the ship (src/ships/sh_helm.js) */
     if(!P._shl){P._shl=true;P.ride=null;dismountPlace(c);return;}
   }else P._shl=false;
   P.x=c.x;P.z=c.z;P.y=c.y+(c.seatY!=null?c.seatY:0.45);

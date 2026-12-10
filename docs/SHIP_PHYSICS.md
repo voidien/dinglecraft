@@ -1002,7 +1002,9 @@ works (`hs` rescales the warm impulses) but makes the results depend on the fram
 times the table's factor), registered only while a ship exists; the ship is drawn at the last state, not between two.
 Saved with the world since #141 (`save.ships`, written only while ships exist; `shipSaveFields`, `shipLoad`). The
 Ship Wand (item 366, `src/ships/sh_wand.js`, #142) makes ships in play: a right-click on a block for one corner, one on
-another for the opposite corner, and one inside the box calls `shipLift`.
+another for the opposite corner, and one inside the box calls `shipLift`. The Helm (block 217, `src/ships/sh_helm.js`,
+this PR) steers: a ship with one hovers (each step its velocity eases toward the pilot's wish, the step's gravity is
+cancelled and its spin eases toward upright), and the pilot rides at its place in ship space, turned with the ship.
 
 **A ship's blocks.** A ship's grid holds real block ids, not just solid or air. It is a second block source beside the
 world (`shipSource` is the spike's stand-in): the mesher draws it with the ship's transform, raycasts and the player's

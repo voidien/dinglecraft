@@ -219,6 +219,7 @@ let atlasCanvas=null, atlasTex=null;
 const AVGCOL={};
 function buildAtlas(){
   crTiles();
+  shipTiles();   /* the Void Mode ship tiles (src/ships/sh_helm.js), after every other */
   atlasCanvas=document.createElement('canvas');
   atlasCanvas.width=ATPX;atlasCanvas.height=ATPX;
   const g=atlasCanvas.getContext('2d');
