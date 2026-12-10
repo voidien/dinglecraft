@@ -304,11 +304,11 @@ step(20);
   V.setBlock(x0 + 2, y0 + 1, z0 + 2, B.SHIP_HELM); V.setBlock(x0, y0 + 1, z0, B.SHIP_MAGNET);
   const s = V.shipLift(x0, y0, z0, x0 + 4, y0 + 1, z0 + 4).ship;
   s.body.q = R.qaxis(R.v3(0, 1, 0), 0.6); R.wake(s.body);
-  { const p = R.toWorld(s.body, R.v3(2.5, 1.01, 4.5)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; }
+  { const p = R.toWorld(s.body, R.v3(2.5, 2.01, 4.5)), P = V.P; P.x = p.x; P.y = p.y; P.z = p.z; P.vx = P.vy = P.vz = 0; }
   step(40);
   const here = () => { const S = V.SHIPS.list[0], l = R.toShip(S.body, R.v3(V.P.x, V.P.y, V.P.z)); return { S, l, y: V.P.y, a: V.SHIPS.aboard }; };
   const h0 = here(), hp0 = V.P.hp;
-  ok('standing on a turned Helm ship with a Floor Magnet before the save (ship y ' + h0.l.y.toFixed(4) + ')', !!h0.a && h0.a.ship === s && V.P.onGround && Math.abs(h0.l.y - 1) < 1e-3);
+  ok('standing on a turned Helm ship with a Floor Magnet before the save (ship y ' + h0.l.y.toFixed(4) + ')', !!h0.a && h0.a.ship === s && V.P.onGround && Math.abs(h0.l.y - 2) < 1e-3);
   V.applySave(rt(V.snapshot('s8'))); step(60);
   const h1 = here(), d = Math.hypot(h1.l.x - h0.l.x, h1.l.y - h0.l.y, h1.l.z - h0.l.z);  ok('after the save loads, the player stands on the loaded ship at the same place (' + d.toFixed(4) + ' away), the same height, unhurt',
     V.SHIPS.list.length === 1 && h1.S !== s && !!h1.a && h1.a.ship === h1.S && V.P.onGround && d < 0.02 && Math.abs(h1.y - h0.y) < 0.02 && V.P.hp >= hp0);

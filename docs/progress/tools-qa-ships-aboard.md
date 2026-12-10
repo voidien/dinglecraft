@@ -12,12 +12,6 @@
   so both paths carry the player, as #144 meant.
 - Not in the gate: a browser run is a heavy job, and CI has no browser rig yet.
 
-## Ideas for the owner
-
-- (d1210-hr-ship-tiles) **Hyperreal art for the ship blocks**: the Floor Magnet's steel sides render nearly black in
-  Hyperreal (the Helm's and the magnet's tiles are painted at boot and have no Hyperreal maps). Needs art, so the owner's
-  call; this rig's `hr_*` views show it.
-
 ## Decisions pending (for the owner)
 
 - `p4-qa-aboard-rig` (Running Decisions page): the rig lives in `tools/qa/ships/` and stays out of the gate (run by
