@@ -680,6 +680,17 @@ each, at rest at the end (`tools/spike/stairs.mjs`):
 | flat | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 |
 | all 96 | 61 | 70 | 75 |
 
+Given longer (`--frames 1200` and `1800`, after #117), the gap on 1:6 closes: the custom cubes tumble a little longer
+before they settle, and then they all do.
+
+| Stairs (4, 8, 16-cubes) | Custom, 20 s | Rapier, 20 s | Custom, 30 s | Rapier, 30 s |
+|---|---|---|---|---|
+| 1:3 | 6, 3, 5 | 5, 2, 5 | 6, 3, 6 | 5, 2, 5 |
+| 1:4 | 8, 8, 6 | 8, 4, 6 | 8, 8, 8 | 8, 4, 6 |
+| 1:6 | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 |
+| flat | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 |
+| all 96 | 84 | 78 | 87 | 78 |
+
 Rapier tumbles down 1:3 and 1:4 stairs as often: that is the physics of a cube landing on an edge. The energy probe
 found no pumping: each cube's total energy never rises by more than 0.4 blocks²/s² a frame, against about 800 from the
 drop.
@@ -710,9 +721,13 @@ drop.
   contact at 0.05, 0.2 or 0.4 deep, and the first at about 0.4 to 0.6 (a probe after #115). Ships balanced edge on edge
   slide apart, so the cost is a brief overlap of up to half a block. The terrain has no corners of its own, so there a
   step's edge pressing into a ship's face between its corners goes unseen except where the edge contacts of section 4
-  apply (a corner inside one flat face). The likely cause of the gap on 1:6 stairs, where the 8 and 16-cubes come to rest
-  less often than on Rapier (11 of 16 against 15): a big face rides the step edges like a bumpy road. The fix for both is
-  an edge test (surface edges against edges), the next thing worth building in the body.
+  apply (a corner inside one flat face). On 1:6 stairs this costs time, not rest: the 8 and 16-cubes come to rest within
+  10 s less often than on Rapier (11 of 16 against 15), but within 20 s all 16 do, as on Rapier, and over all 96 drops
+  the custom body has more at rest than Rapier (84 against 78 at 20 s, 87 against 78 at 30 s; step 4 in 11.2). Terrain
+  points (the lattice points of a step's edge that lie inside a ship, each pushing it out along the ship's face) were
+  tried after #117 and did worse: 62 of 96 at rest at 10 s against 70, the new contacts having no warm start and
+  jittering at 0.01 to 0.07 blocks/s. An edge test (surface edges against edges) stays the fix for edges crossing
+  between ships; the stairs do not need it.
 - **`penInto`'s boundary case.** Cells are `floor`ed, and the entry-face test uses strict comparisons (`ox < cx`,
   `ox > cx + 1`), so a corner whose place a substep before lay exactly on a face plane finds no crossing on that axis and
   falls back to the nearest open face. Against another ship this happens when a corner first meets it exactly on a cell
@@ -772,7 +787,8 @@ Exit 0 means the suite failed with the fault, as it should. Two lessons from doi
 - `npm run build && node tools/spike/ship.mjs [--json]` (3-4 s): the game-booted bench of section 11.1; results in
   `out/spike/results.json`. `--no-warm`, `--no-sleep`, `--no-split`, `--no-edges` turn a feature off to compare. With
   Rapier installed (`npm install --prefix out/spike --no-save @dimforge/rapier3d-compat@0.21.0`) it runs Rapier too.
-- `node tools/spike/stairs.mjs`: the stairs table of step 4, custom against Rapier.
+- `node tools/spike/stairs.mjs [--frames N]`: the stairs tables of step 4, custom against Rapier (about 4 s for the
+  custom body alone, 20 s with Rapier); `--frames 1200` runs each drop 20 s, to tell a slow settle from a slide.
 
 ### 13.3 How the steps were measured
 
