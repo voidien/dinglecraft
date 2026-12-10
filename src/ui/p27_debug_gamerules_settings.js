@@ -2,7 +2,7 @@
 /* PART 27 — DEBUG MENU, GAMERULES & SETTINGS MEMORY  (2.3.1)            */
 /* ===================================================================== */
 function GR_DEF(){return {keepInv:false,god:false,mobGrief:true,mobSpawn:true,
-  dayCycle:true,fireTick:true,fallDmg:true,snail:true,jsc:0,instaKill:false,freezeMobs:false,ghosts:true,bots:false,botPvP:true,botGrief:true,botPurg:true,fbOK:true,store:true,powers:true,cheats:true};}
+  dayCycle:true,fireTick:true,fallDmg:true,snail:true,jsc:0,instaKill:false,freezeMobs:false,ghosts:true,others:true,bots:false,botPvP:true,botGrief:true,botPurg:true,fbOK:true,store:true,powers:true,cheats:true};}
 const GR=GR_DEF();
 let dbgmOpen=false;
 const GR_LABELS=[
@@ -17,6 +17,7 @@ const GR_LABELS=[
   ['instaKill','Instant Kill',              'Any hit you land kills a mob outright \u2014 guns, blades, tools, all of it.'],
   ['freezeMobs','Freeze All Mobs',          'Every mob stops where it stands \u2014 no moving, no attacking \u2014 until you turn this off.'],
   ['ghosts',  'Guilt Ghosts',              'Slain mobs sometimes return to guilt-trip you. Off keeps them away for good.'],
+  ['others',  'The Others',                'Torches that go out at night, someone underground who looks like you, notes nobody wrote. Off ends them now.'],
   ['bots',    'AI Players',                'BunkerBrad, xx_lilcreepah_xx and honeybee_mc live in this world. Off makes them log out.'],
   ['botPvP',  'AI Player PvP',             'The AI players can fight you and each other.'],
   ['botGrief','AI Player Griefing',        'The AI players can break, blow up and raid anyone\u2019s stuff.'],
@@ -37,12 +38,14 @@ function grToggle(k){
   GR[k]=!GR[k];
   if(k==='snail'&&!GR.snail&&SNL){removeEnt(SNL);SNL=null;} /* banish the one currently after you */
   if(k==='ghosts'&&!GR.ghosts)for(const e of entities)if(e.t==='ghost'&&!e.dead)removeEnt(e);
+  if(k==='others'&&!GR.others)horrorReset();             /* the twin goes and the torches come back */
   if(k==='bots'){if(GR.bots)agJoinAll(false);else agLeaveAll();}
   if(k==='fbOK'||k==='store'||k==='powers'||k==='cheats')grApplyUI();
   playS('click');
   renderDbgm();
   return GR[k];
 }
+VOX_EX.push({GR_DEF,GR_LABELS,grFromCreate});
 function openDbgm(){
   if(!GR.cheats)return;   /* the Cheats game rule */
   dbgmOpen=true;

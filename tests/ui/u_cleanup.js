@@ -1,0 +1,43 @@
+/* u_cleanup.js (core group, quick tier): the content cleanup's switches (docs/CONTENT_AUDIT.md section 10), one section each.
+   1 The Others (part50's tickHorror: the night torch blackout, the underground twin, the notes): a game rule, on in GR_DEF so a
+     world saved before it keeps them, unticked on Create New World. Off, no event starts and the dice still roll as before
+     (og_trace counts them); one under way ends, from tickHorror and from the Debug Menu's grToggle. */
+'use strict';
+const boot=require('../lib/c_boot.js'),{ok,skip}=boot;
+const fs=require('fs');
+const V=boot({});
+const step=boot.stepper(600000);
+const doc=global.document,el=id=>doc.getElementById(id);
+const HH=fs.readFileSync(boot.BUILD+'head.html','utf8');
+/* run fn with Math.random fixed at v, counting the rolls */
+function rolls(v,fn){const rnd=Math.random;let n=0;Math.random=()=>{n++;return v;};try{fn();}finally{Math.random=rnd;}return n;}
+
+boot.run(async()=>{
+  V.startNewWorld('cleanup','1337','s');Object.assign(V.GR,{mobSpawn:false,snail:false,jsc:0,ghosts:false,dayCycle:false});
+  V.setTime(0.75);step(160);
+
+  /* ===== 1. The Others ===== */
+  const H=V.getHRR(),GR=V.GR;
+  ok('GR_DEF has The Others on, so a world saved before the rule keeps them',V.GR_DEF().others===true);
+  {const d=V.snapshot('cleanup');delete d.gr.others;GR.others=false;V.applySave(d);step(30);
+    ok('a save with no others key loads with The Others on',GR.others===true);}
+  ok('Create New World has a The Others box, unticked',/<input id="tr_others" type="checkbox">/.test(HH));
+  {const b=el('tr_others');if(!b)skip('Create New World reads the box','no title DOM in this boot');
+    else{GR.others=true;b.checked=false;V.grFromCreate();ok('Create New World with the box unticked turns The Others off',GR.others===false);
+      b.checked=true;V.grFromCreate();ok('ticked, it turns them on',GR.others===true);}}
+  ok('the Debug Menu lists the rule',V.GR_LABELS.some(r=>r[0]==='others'));
+
+  GR.others=true;V.horrorReset();
+  rolls(0,()=>V.tickHorror(0.05));
+  ok('on: a blackout starts when the dice say so (the control)',H.muteT>0);
+  V.horrorReset();GR.others=false;
+  rolls(0,()=>V.tickHorror(0.05));
+  ok('off: no blackout starts, whatever the dice say',H.muteT===0&&H.twin===null);
+  {GR.others=true;V.horrorReset();const on=rolls(0.999,()=>V.tickHorror(0.05));GR.others=false;const off=rolls(0.999,()=>V.tickHorror(0.05));
+    ok('off: the dice roll as often as with the rule on ('+on+' and '+off+')',on>0&&on===off);}
+  GR.others=true;V.horrorTwinSpawn();H.muteT=5;GR.others=false;
+  rolls(0.999,()=>V.tickHorror(0.05));
+  ok('off: a twin and a blackout under way end on the next tick',H.twin===null&&H.muteT===0);
+  GR.others=true;V.horrorTwinSpawn();H.muteT=5;
+  ok('the Debug Menu toggle turns it off and ends a twin and a blackout under way',V.grToggle('others')===false&&H.twin===null&&H.muteT===0);
+});
